@@ -13,16 +13,19 @@ const WHAT = { sold: 'Bought', retained: 'Retained', rtm: 'Right to match', trad
   replacement: 'Replacement', unsold: 'Unsold' };
 const money = (lakh) => (lakh == null ? null : lakh >= 100 ? `₹${(lakh / 100).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')} cr` : `₹${Math.round(lakh)} L`);
 
-const AuctionCard = ({ player }) => {
-  const [lots, setLots] = useState(null);
+// lots: pass the history in (the /auction page has it already) and the card skips its fetch.
+const AuctionCard = ({ player, lots: given }) => {
+  const [fetched, setLots] = useState(null);
+  const lots = given || fetched;
   useEffect(() => {
+    if (given) return undefined;
     let cancelled = false;
     fetch(`${config.API_URL}/player/${encodeURIComponent(player)}/auctions`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!cancelled) setLots(d?.lots || []); })
       .catch(() => { if (!cancelled) setLots([]); });
     return () => { cancelled = true; };
-  }, [player]);
+  }, [player, given]);
   if (!lots?.length) return null;
   const max = Math.max(...lots.map((l) => l.price_lakh || 0), 1);
   const bids = lots.find((l) => l.status === 'sold' && l.bids > 1);

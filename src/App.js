@@ -53,6 +53,7 @@ const PlayerJourneysGame = lazyWithRetry(() => import('./components/games/Player
 const CallItGame = lazyWithRetry(() => import('./components/games/CallItGame'));
 const HigherLowerGame = lazyWithRetry(() => import('./components/games/HigherLowerGame'));
 const SeasonDraftGame = lazyWithRetry(() => import('./components/games/SeasonDraftGame'));
+const AuctionPage = lazyWithRetry(() => import('./components/pages/AuctionPage'));
 const CreditsPage = lazyWithRetry(() => import('./components/CreditsPage'));
 const FantasyPlanner = lazyWithRetry(() => import('./components/FantasyPlanner'));
 const MatchScorecardPage = lazyWithRetry(() => import('./components/scorecard/MatchScorecardPage'));
@@ -752,6 +753,7 @@ const AppContent = () => {
         <Route path="/matchups" element={<Navigate to="/compare?tab=matchup" replace />} />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/games" element={<GamesPage />} />
+        <Route path="/auction" element={<AuctionPage />} />
         <Route path="/connect" element={<ConnectPage />} />
         <Route path="/venues" element={<VenuesPage />} />
         <Route path="/query" element={<QueryPage isMobile={isMobile} />} />

@@ -33,6 +33,7 @@ import { Kicker, SectionHeader, chipSx, monoSx, sectionTitleSx } from './landing
 import TeamRatings from './landing/TeamRatings';
 import LeadCard from './landing/LeadCard';
 import { TAGLINE } from '../brand';
+import AuctionBanner from './auction/AuctionBanner';
 
 // Mapped onto the shared dark-theme tokens rather than redefining them; see
 // src/theme/hindsightDark.js. The names are kept short because they are used densely
@@ -1280,6 +1281,7 @@ const LandingPage = ({ showLeagueCounts = false }) => {
       <Box sx={{ maxWidth: 1220, mx: 'auto' }}>
         <TopBar navOpen={navOpen} setNavOpen={setNavOpen} isMobile={isMobile} hideExplore={isCompactNav} />
         <AskHero />
+        <AuctionBanner sx={{ mb: { xs: 2, md: 3 } }} />
         <Box sx={{ mb: { xs: 2, md: 3 } }}><LeadCard onKind={setLeadKind} /></Box>
         <TodaySection matches={fixtures} loading={fixturesLoading} error={fixturesError}
           onRetry={() => setFixturesTry((n) => n + 1)} isMobile={isMobile} />

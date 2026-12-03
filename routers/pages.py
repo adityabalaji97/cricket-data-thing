@@ -14,6 +14,27 @@ CACHE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
 BUSY = {"Retry-After": "10"}
 
 
+@router.get("/auction/data")
+def auction_data(request: Request, db: Session = Depends(get_session)):
+    """The /auction page (AUCTION_PAGE_PLAN.md): the IPL 2027 auction list with each player's numbers, one call. Built from the
+    database once per data version (the nightly load warms it), gzipped when the client accepts it."""
+    import gzip
+    import json
+
+    from services.auction_page import get_page
+    from services.page_builds import PageBuilding
+
+    try:
+        page = get_page(db)
+    except PageBuilding:
+        raise HTTPException(status_code=503, detail="Building the auction page; try again in a few seconds", headers=BUSY)
+    raw = json.dumps(page, separators=(",", ":")).encode()
+    headers = {"Cache-Control": CACHE, "Vary": "Accept-Encoding"}
+    if "gzip" in (request.headers.get("accept-encoding") or ""):
+        return Response(content=gzip.compress(raw, 6), media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(content=raw, media_type="application/json", headers=headers)
+
+
 @router.get("/venue-page")
 def venue_page(
     response: Response,

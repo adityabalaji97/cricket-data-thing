@@ -1,0 +1,283 @@
+sr,set_no,set,name,country,assoc,dob,age,role,bat,bowl,ipl2026,status,reserve_lakh,pid,db_name,match
+1,1,BA1,Bevon Jacobs,New Zealand,,06/05/2002,24,BATTER,RHB,Right Arm Medium Fast,,Capped,200,1410577,Bevon Jacobs,past auction
+2,1,BA1,Daryl Mitchell,New Zealand,,20/05/1991,35,BATTER,RHB,Right Arm Medium Fast,,Capped,200,381743,Daryl Mitchell,past auction
+3,1,BA1,Jake Fraser-McGurk,Australia,,11/04/2002,24,BATTER,RHB,,,Capped,200,1168049,Jake Fraser-McGurk,past auction
+4,1,BA1,Karun Nair,India,KSCA,06/12/1991,35,BATTER,RHB,Right Arm Off Spin,DC,Capped,75,398439,Karun Nair,past auction
+5,1,BA1,Pathum Nissanka,Sri Lanka,,18/05/1998,28,BATTER,RHB,,DC,Capped,75,1028655,Pathum Nissanka,past auction
+6,1,BA1,Shimron Hetmyer,West Indies,,26/12/1996,30,BATTER,LHB,,RR,Capped,200,670025,Shimron Hetmyer,past auction
+7,1,BA1,Sineth Jayawardena,Sri Lanka,,25/12/2004,22,BATTER,LHB,Right Arm Off Spin,,Capped,75,1302642,Sineth Jayawardena,exact name
+8,2,AL1,Ben Stokes,England,,04/06/1991,35,ALL-ROUNDER,LHB,Right Arm Medium Fast,,Capped,200,311158,Ben Stokes,past auction
+9,2,AL1,Deepak Hooda,India,RCA,19/04/1995,31,ALL-ROUNDER,RHB,Right Arm Off Spin,,Capped,75,497121,Deepak Hooda,past auction
+10,2,AL1,Dian Forrester,South Africa,,07/06/2000,26,ALL-ROUNDER,LHB,Right Arm Medium Fast,CSK,Capped,75,696471,Dian Forrester,exact name
+11,2,AL1,Duan Jansen,South Africa,,01/05/2000,26,ALL-ROUNDER,RHB,Left Arm Fast Medium,,Capped,100,595954,Duan Jansen,past auction
+12,2,AL1,Nathan Smith,New Zealand,,15/07/1998,28,ALL-ROUNDER,RHB,Right Arm Fast Medium,,Capped,100,959771,Nathan Smith,past auction
+13,2,AL1,Rachin Ravindra,New Zealand,,18/11/1999,27,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,KKR,Capped,200,959767,Rachin Ravindra,past auction
+14,2,AL1,Shamar Springer,West Indies,,26/11/1997,29,ALL-ROUNDER,RHB,Right Arm Fast Medium,,Capped,75,820689,Shamar Springer,exact name
+15,2,AL1,Wanindu Hasaranga,Sri Lanka,,29/07/1997,29,ALL-ROUNDER,RHB,Right Arm Leg Spin,LSG,Capped,200,784379,Wanindu Hasaranga,past auction
+16,3,WK1,Connor Esterhuizen,South Africa,,31/05/2001,25,WICKETKEEPER,RHB,,GT,Capped,75,1070997,Connor Esterhuizen,past auction
+17,3,WK1,Kusal Mendis,Sri Lanka,,02/02/1995,32,WICKETKEEPER,RHB,,,Capped,100,629074,Kusal Mendis,past auction
+18,3,WK1,Rahul Tripathi,India,MACA,02/03/1991,36,WICKETKEEPER,RHB,,KKR,Capped,75,446763,Rahul Tripathi,past auction
+19,3,WK1,Shai Hope,West Indies,,10/11/1993,33,WICKETKEEPER,RHB,,,Capped,200,581379,Shai Hope,past auction
+20,4,FA1,Akash Deep,India,CAB,15/12/1996,30,BOWLER,RHB,Right Arm Fast,KKR,Capped,100,1176959,Akash Deep,past auction
+21,4,FA1,Anrich Nortje,South Africa,,16/11/1993,33,BOWLER,RHB,Right Arm Fast,LSG,Capped,200,481979,Anrich Nortje,past auction
+22,4,FA1,Avesh Khan,India,MPCA,13/12/1996,30,BOWLER,RHB,Right Arm Fast,LSG,Capped,200,694211,Avesh Khan,past auction
+23,4,FA1,Deepak Chahar,India,RCA,07/08/1992,34,BOWLER,RHB,Right Arm Fast,MI,Capped,200,447261,Deepak Chahar,past auction
+24,4,FA1,Jaydev Unadkat,India,SCA,18/10/1991,35,BOWLER,RHB,Left Arm Fast Medium,SRH,Capped,100,390484,Jaydev Unadkat,past auction
+25,4,FA1,Matheesha Pathirana,Sri Lanka,,18/12/2002,24,BOWLER,RHB,Right Arm Fast,KKR,Capped,200,1194795,Matheesha Pathirana,past auction
+26,4,FA1,Trent Boult,New Zealand,,22/07/1989,37,BOWLER,RHB,Left Arm Fast,MI,Capped,200,277912,Trent Boult,past auction
+27,4,FA1,Tushar Deshpande,India,MCA,15/05/1995,31,BOWLER,LHB,Right Arm Fast,RR,Capped,100,822553,Tushar Deshpande,past auction
+28,5,SP1,Allah Mohammad Ghazanfar,Afghanistan,,20/03/2006,21,BOWLER,RHB,Right Arm Off Spin,MI,Capped,150,1326798,AM Ghazanfar,checked by hand
+29,5,SP1,Arab Gul,Afghanistan,,01/09/2005,21,BOWLER,RHB,Right Arm Leg Spin,,Capped,75,1361613,Arab Gul,exact name
+30,5,SP1,Maheesh Theekshana,Sri Lanka,,01/08/2000,26,BOWLER,RHB,Right Arm Off Spin,,Capped,100,1138316,Maheesh Theekshana,past auction
+31,5,SP1,Mujeeb Ur Rahman,Afghanistan,,28/03/2001,26,BOWLER,RHB,Right Arm Off Spin,,Capped,200,974109,Mujeeb Ur Rahman,past auction
+32,6,UBA1,Himmat Singh,India,DDCA,08/11/1996,30,BATTER,RHB,Right Arm Off Spin,LSG,Uncapped,30,805235,Himmat Singh,past auction
+33,6,UBA1,Mahipal Lomror,India,RCA,16/11/1999,27,BATTER,LHB,Left Arm Slow Orthodox,MI,Uncapped,40,853265,Mahipal Lomror,past auction
+34,6,UBA1,Nitish Rana,India,DDCA,27/12/1993,33,BATTER,LHB,Right Arm Off Spin,DC,Uncapped,50,604527,Nitish Rana,past auction
+35,6,UBA1,Pukhraj Mann,India,HPCA,07/06/2001,25,BATTER,LHB,Right Arm Off Spin,,Uncapped,30,1299843,Pukhraj Mann,past auction
+36,6,UBA1,Sahil Parakh,India,MACA,07/06/2007,19,BATTER,LHB,Right Arm Off Spin,DC,Uncapped,30,1451028,Sahil Parakh,past auction
+37,6,UBA1,Shahrukh Khan,India,TNCA,27/05/1995,31,BATTER,RHB,Right Arm Off Spin,GT,Uncapped,30,719719,Shahrukh Khan,past auction
+38,6,UBA1,Uday Saharan,India,PCA,08/09/2004,22,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,1292511,Uday Saharan,exact name
+39,6,UBA1,Yash Dhull,India,DDCA,11/11/2002,24,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,1292498,Yash Dhull,past auction
+40,7,UAL1,Khilan Patel,India,GUCA,26/11/2006,20,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1490148,Khilan Patel,exact name
+41,7,UAL1,Krish Bhagat,India,PCA,06/11/2004,22,ALL-ROUNDER,RHB,Right Arm Fast Medium,MI,Uncapped,30,1454586,Krish Bhagat,exact name
+42,7,UAL1,M Hemanth Reddy,India,ACA,28/10/2002,24,ALL-ROUNDER,RHB,Right Arm Leg Spin,,Uncapped,30,1324459,M Hemanth Reddy,exact name
+43,7,UAL1,Manvanth Kumar,India,KSCA,11/01/2004,23,ALL-ROUNDER,LHB,Right Arm Medium Fast,,Uncapped,30,1392186,Manvanth Kumar,exact name
+44,7,UAL1,Nehal Wadhera,India,HPCA,04/09/2000,26,ALL-ROUNDER,LHB,Right Arm Leg Spin,PBKS,Uncapped,30,1151273,Nehal Wadhera,past auction
+45,7,UAL1,Prashant Veer,India,UPCA,24/11/2005,21,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,CSK,Uncapped,30,1403197,Prashant Veer,past auction
+46,7,UAL1,Sukhdeep Singh Bajwa,India,PCA,11/11/2000,26,ALL-ROUNDER,RHB,Right Arm Fast Medium,,Uncapped,30,1319155,Sukhdeep Singh Bajwa,exact name
+47,7,UAL1,Vikalp Tiwari,India,CSCSCA,24/09/2009,17,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1490397,Vikalp Tiwari,exact name
+48,8,UWK1,Abishek Porel,India,CAB,17/10/2002,24,WICKETKEEPER,LHB,Right Arm Off Spin,DC,Uncapped,40,1277545,Abishek Porel,past auction
+49,8,UWK1,Bipin Saurabh,India,BICA,20/11/1999,27,WICKETKEEPER,RHB,,,Uncapped,30,1287029,Bipin Saurabh,past auction
+50,8,UWK1,Mohammed Azharuddeen,India,KCA,22/03/1994,33,WICKETKEEPER,RHB,,,Uncapped,30,940733,Mohammed Azharuddeen,past auction
+51,8,UWK1,Ravi Singh,India,RSPB,25/05/2001,25,WICKETKEEPER,LHB,,RR,Uncapped,30,1461577,Ravi Singh,past auction
+52,8,UWK1,SDNV Prasad,India,ACA,01/11/2003,23,WICKETKEEPER,LHB,,,Uncapped,30,1441764,SDNV Prasad,exact name
+53,8,UWK1,Siddharth Joon,India,DDCA,11/08/2006,20,WICKETKEEPER,LHB,,,Uncapped,30,,,no T20 data
+54,8,UWK1,Tejasvi Dahiya,India,DDCA,18/04/2002,24,WICKETKEEPER,RHB,Right Arm Off Spin,KKR,Uncapped,30,1460372,Tejasvi Dahiya,past auction
+55,8,UWK1,Yash Dalal,India,HCA,20/07/2005,21,WICKETKEEPER,RHB,,,Uncapped,30,1472392,Yashvardhan Dalal,checked by hand
+56,9,UFA1,Abhilash Shetty,India,KSCA,06/06/1998,28,BOWLER,LHB,Left Arm Fast,,Uncapped,30,1155401,Abhilash Shetty,exact name
+57,9,UFA1,Mohammed Izhar,India,BICA,01/01/2004,23,BOWLER,RHB,Left Arm Fast,,Uncapped,30,1512648,Mohammed Izhar,exact name
+58,9,UFA1,Money Grewal,India,DDCA,04/10/2000,26,BOWLER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+59,9,UFA1,Naman Tiwari,India,UPCA,08/11/2005,21,BOWLER,LHB,Left Arm Fast,LSG,Uncapped,30,,,no T20 data
+60,9,UFA1,Onkar Tarmale,India,MCA,22/08/2002,24,BOWLER,RHB,Right Arm Fast,SRH,Uncapped,30,,,no T20 data
+61,9,UFA1,Pratyush Kumar,India,JSCA,10/09/2007,19,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1540626,Pratyush Kumar,exact name
+62,9,UFA1,Raj Limbani,India,BCA,02/02/2005,22,BOWLER,LHB,Right Arm Fast,,Uncapped,30,1410814,Raj Limbani,exact name
+63,9,UFA1,Satyanarayana Raju,India,ACA,10/07/1999,27,BOWLER,RHB,Right Arm Medium Fast,,Uncapped,30,1392201,Satyanarayana Raju,past auction
+64,10,USP1,Badal Rawat,India,CAP,10/01/2009,18,BOWLER,RHB,Left Arm Unorthodox,,Uncapped,30,1562294,Badal Rawat,exact name
+65,10,USP1,Bailapudi Yeswanth,India,ACA,19/03/2005,22,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,1441778,Bailapudi Yeswanth,past auction
+66,10,USP1,Gurdeep Singh Sodhi,India,VCA,23/11/2000,26,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+67,10,USP1,Kartik Chadha,India,PCA,08/01/2004,23,BOWLER,LHB,Right Arm Leg Spin,,Uncapped,30,1460378,Kartik Chadha,exact name
+68,10,USP1,Kumar Kartikeya,India,MPCA,26/12/1997,29,BOWLER,RHB,Left Arm Slow Orthodox,,Uncapped,30,1159843,Kumar Kartikeya,past auction
+69,10,USP1,Mayank Markande,India,PCA,11/11/1997,29,BOWLER,RHB,Right Arm Leg Spin,MI,Uncapped,30,1081442,Mayank Markande,past auction
+70,10,USP1,Satvik Deswal,India,CAP,23/03/2007,20,BOWLER,RHB,Left Arm Unorthodox,RCB,Uncapped,30,,,no T20 data
+71,10,USP1,Shivam Shukla,India,MPCA,11/12/1995,31,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,1460342,Shivam Shukla,past auction
+72,11,AL2,Dan Lawrence,England,,12/07/1997,29,ALL-ROUNDER,RHB,Right Arm Off Spin,,Capped,200,641423,Dan Lawrence,past auction
+73,11,AL2,James Coles,England,,02/04/2004,22,ALL-ROUNDER,RHB,Left Arm Slow Orthodox,,Capped,75,1231590,James Coles,exact name
+74,11,AL2,Keemo Paul,West Indies,,21/02/1998,29,ALL-ROUNDER,RHB,Right Arm Fast Medium,,Capped,150,677081,Keemo Paul,past auction
+75,11,AL2,Michael Bracewell,New Zealand,,14/02/1991,36,ALL-ROUNDER,LHB,Right Arm Off Spin,,Capped,200,326968,Michael Bracewell,past auction
+76,11,AL2,Nikhil Chaudhary,Australia,,04/05/1996,30,ALL-ROUNDER,RHB,Right Arm Leg Spin,,Capped,100,1079380,Nikhil Chaudhary,exact name
+77,11,AL2,Tom Curran,England,,12/03/1995,32,ALL-ROUNDER,RHB,Right Arm Fast,,Capped,200,550235,Tom Curran,past auction
+78,11,AL2,Wiaan Mulder,South Africa,,19/02/1998,29,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Capped,200,698189,Wiaan Mulder,past auction
+79,11,AL2,Will Sutherland,Australia,,27/10/1999,27,ALL-ROUNDER,RHB,Right Arm Fast,,Capped,75,1076722,Will Sutherland,past auction
+80,12,FA2,Kuldeep Sen,India,MPCA,22/10/1996,30,BOWLER,RHB,Right Arm Fast,RR,Capped,75,1163695,Kuldeep Sen,past auction
+81,12,FA2,Mahli Beardman,Australia,,31/08/2005,21,BOWLER,RHB,Right Arm Fast,,Capped,200,1393948,Mahli Beardman,exact name
+82,12,FA2,Riley Meredith,Australia,,21/06/1996,30,BOWLER,RHB,Right Arm Fast,,Capped,150,961713,Riley Meredith,past auction
+83,12,FA2,Shamar Joseph,West Indies,,31/08/1999,27,BOWLER,LHB,Right Arm Fast,,Capped,75,1356971,Shamar Joseph,past auction
+84,12,FA2,Shivam Mavi,India,UPCA,26/11/1998,28,BOWLER,RHB,Right Arm Fast Medium,SRH,Capped,75,1079848,Shivam Mavi,past auction
+85,12,FA2,Sonny Baker,England,,13/03/2003,24,BOWLER,RHB,Right Arm Fast,,Capped,200,1191192,Sonny Baker,exact name
+86,12,FA2,Spencer Johnson,Australia,,16/12/1995,31,BOWLER,LHB,Left Arm Fast,CSK,Capped,200,1123718,Spencer Johnson,past auction
+87,12,FA2,Umran Malik,India,JKCA,22/11/1999,27,BOWLER,RHB,Right Arm Fast,KKR,Capped,75,1246528,Umran Malik,past auction
+88,13,UBA2,Aaryavir Sehwag,India,DDCA,19/10/2007,19,BATTER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+89,13,UBA2,Abhinav Manohar,India,KSCA,16/09/1994,32,BATTER,RHB,Right Arm Leg Spin,,Uncapped,30,778963,Abhinav Manohar,past auction
+90,13,UBA2,Ashwin Hebbar,India,ACA,15/11/1995,31,BATTER,RHB,Right Arm Medium Fast,,Uncapped,30,801019,Ashwin Hebbar,past auction
+91,13,UBA2,Atharva Taide,India,VCA,26/04/2000,26,BATTER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1125958,Atharva Taide,past auction
+92,13,UBA2,Balasubramaniam Sachin,India,TNCA,30/08/2003,23,BATTER,LHB,Right Arm Off Spin,,Uncapped,30,1380104,Balasubramaniam Sachin,exact name
+93,13,UBA2,Kodimela Himateja,India,HYCA,06/09/2001,25,BATTER,LHB,Right Arm Off Spin,,Uncapped,30,1454578,Kodimela Himateja,exact name
+94,13,UBA2,Shikhar Mohan,India,JSCA,18/05/2005,21,BATTER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1460696,Shikhar Mohan,exact name
+95,13,UBA2,Vihaan Malhotra,India,PCA,01/01/2007,20,BATTER,LHB,Right Arm Off Spin,RCB,Uncapped,30,1354132,Vihaan Malhotra,exact name
+96,14,UAL2,Emanjot Singh Chahal,India,PCA,17/08/2004,22,ALL-ROUNDER,RHB,Left Arm Slow Orthodox,RR,Uncapped,30,1454587,Emanjot Singh Chahal,exact name
+97,14,UAL2,Karan Lal,India,CAB,19/10/2000,26,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,1175495,Karan Lal,past auction
+98,14,UAL2,Mangesh Yadav,India,MPCA,10/10/2002,24,ALL-ROUNDER,LHB,Left Arm Fast,RCB,Uncapped,30,1515303,Mangesh Yadav,past auction
+99,14,UAL2,Md Kounain Quraishi,India,JSCA,29/09/2002,24,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,1512254,Md Kounain Quraishi,exact name
+100,14,UAL2,Nachiket Bhute,India,VCA,01/11/1999,27,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1210279,Nachiket Bhute,exact name
+101,14,UAL2,Samant Jakhar,India,HCA,28/01/2004,23,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1512662,Samant Jakhar,exact name
+102,14,UAL2,Sanvir Singh,India,PCA,12/10/1996,30,ALL-ROUNDER,RHB,Right Arm Fast,,Uncapped,30,1132219,Sanvir Singh,past auction
+103,14,UAL2,Yudhvir Singh,India,JKCA,13/09/1997,29,ALL-ROUNDER,RHB,Right Arm Fast,RR,Uncapped,30,1206052,Yudhvir Singh,past auction
+104,15,UWK2,Andries Gous,USA,,24/11/1993,33,WICKETKEEPER,RHB,,,Associate,50,485379,Andries Gous,exact name
+105,15,UWK2,Aryan Juyal,India,UPCA,11/11/2001,25,WICKETKEEPER,RHB,,,Uncapped,30,1130300,Aryan Juyal,past auction
+106,15,UWK2,Harvansh Pangalia,India,SCA,03/11/2006,20,WICKETKEEPER,LHB,,,Uncapped,30,1450636,Harvansh Pangalia,exact name
+107,15,UWK2,Harvik Desai,India,SCA,04/10/1999,27,WICKETKEEPER,RHB,,,Uncapped,30,1070195,Harvik Desai,past auction
+108,15,UWK2,Kunal Chandela,India,CAU,07/07/1994,32,WICKETKEEPER,RHB,Right Arm Off Spin,,Uncapped,30,1121574,Kunal Chandela,exact name
+109,15,UWK2,Kunal Singh Rathore,India,RCA,09/10/2002,24,WICKETKEEPER,LHB,,,Uncapped,30,1339031,Kunal Singh Rathore,past auction
+110,15,UWK2,Robin Minz,India,JSCA,13/09/2002,24,WICKETKEEPER,LHB,,MI,Uncapped,30,1350762,Robin Minz,past auction
+111,15,UWK2,Ruchit Ahir,India,SCA,28/10/2000,26,WICKETKEEPER,RHB,,MI,Uncapped,30,1395884,Ruchit Ahir,past auction
+112,16,UFA2,Chetan Sakariya,India,SCA,28/02/1998,29,BOWLER,LHB,Left Arm Medium Fast,,Uncapped,30,1131754,Chetan Sakariya,past auction
+113,16,UFA2,Harsh Raj,India,JSCA,09/11/2004,22,BOWLER,RHB,Left Arm Fast,,Uncapped,30,1403211,Harsh Raj,exact name
+114,16,UFA2,Ishant Sharma,India,DDCA,02/09/1988,38,BOWLER,RHB,Right Arm Fast,GT,Uncapped,50,236779,Ishant Sharma,past auction
+115,16,UFA2,M Nidheesh,India,KCA,05/09/1991,35,BOWLER,RHB,Right Arm Fast,,Uncapped,30,822703,MD Nidheesh,checked by hand
+116,16,UFA2,Rishabh Rajput,India,UPCA,30/12/2004,22,BOWLER,LHB,Left Arm Fast,,Uncapped,30,,,no T20 data
+117,16,UFA2,Safvan Patel,India,BCA,03/10/1998,28,BOWLER,RHB,Left Arm Medium Fast,,Uncapped,30,1168639,Safvan Patel,checked by hand
+118,16,UFA2,Simarjeet Singh,India,DDCA,17/01/1998,29,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1159722,Simarjeet Singh,past auction
+119,16,UFA2,Vivek Shelar,India,MACA,11/03/2000,27,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1518676,Vivek Shelar,exact name
+120,17,USP2,Amit Kumar,India,JSCA,02/11/2002,24,BOWLER,RHB,Right Arm Leg Spin,SRH,Uncapped,30,1512257,Amit Kumar,past auction
+121,17,USP2,Jhathavedh Subramanyan,India,TNCA,16/09/1999,27,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,919531,Jhathavedh Subramanyan,exact name
+122,17,USP2,Karthik B Nair,India,KCA,04/08/1996,30,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,1273911,Karthik B Nair,exact name
+123,17,USP2,Mohit Rathee,India,HCA,13/01/1999,28,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,1349361,Mohit Rathee,past auction
+124,17,USP2,Rahul Bhutra,India,TNCA,30/03/2002,25,BOWLER,LHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+125,17,USP2,Rohan Bhutra,India,TNCA,30/03/2002,25,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+126,17,USP2,Vignesh Puthur,India,KCA,02/03/2001,26,BOWLER,RHB,Left Arm Unorthodox,RR,Uncapped,30,1460388,Vignesh Puthur,past auction
+127,17,USP2,Vishal Nishad,India,UPCA,01/04/2005,22,BOWLER,RHB,Right Arm Leg Spin,PBKS,Uncapped,30,,,no T20 data
+128,18,AL3,Daniel Sams,Australia,,27/10/1992,34,ALL-ROUNDER,RHB,Left Arm Fast,,Capped,150,826901,Daniel Sams,past auction
+129,18,AL3,David Wiese,South Africa,,18/05/1985,41,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Capped,150,221140,David Wiese,past auction
+130,18,AL3,Matthew Forde,West Indies,,29/04/2002,24,ALL-ROUNDER,RHB,Right Arm Fast,,Capped,125,1209190,Matthew Forde,past auction
+131,18,AL3,Mohammad Nabi,Afghanistan,,01/01/1985,42,ALL-ROUNDER,RHB,Right Arm Off Spin,,Capped,100,25913,Mohammad Nabi,past auction
+132,18,AL3,Nqobani Mokoena,South Africa,,05/05/2006,20,ALL-ROUNDER,RHB,Right Arm Fast,,Capped,75,1414819,Nqobani Mokoena,exact name
+133,18,AL3,Roston Chase,West Indies,,22/03/1992,35,ALL-ROUNDER,RHB,Right Arm Off Spin,,Capped,75,391832,Roston Chase,past auction
+134,19,FA3,Adam Milne,New Zealand,,13/04/1992,34,BOWLER,RHB,Right Arm Fast,RR,Capped,200,450860,Adam Milne,past auction
+135,19,FA3,Blessing Muzarabani,Zimbabwe,,02/10/1996,30,BOWLER,RHB,Right Arm Fast,KKR,Capped,75,827051,Blessing Muzarabani,past auction
+136,19,FA3,Dilshan Madushanka,Sri Lanka,,18/09/2000,26,BOWLER,RHB,Left Arm Fast,SRH,Capped,75,793007,Dilshan Madushanka,past auction
+137,19,FA3,Fazalhaq Farooqi,Afghanistan,,22/09/2000,26,BOWLER,RHB,Left Arm Fast Medium,,Capped,200,974175,Fazalhaq Farooqi,past auction
+138,19,FA3,Gerald Coetzee,South Africa,,02/10/2000,26,BOWLER,RHB,Right Arm Fast,SRH,Capped,200,596010,Gerald Coetzee,past auction
+139,19,FA3,Ottneil Baartman,South Africa,,18/03/1993,34,BOWLER,RHB,Right Arm Fast Medium,,Capped,100,535353,Ottneil Baartman,past auction
+140,19,FA3,Umesh Yadav,India,PCA,25/10/1987,39,BOWLER,RHB,Right Arm Fast Medium,,Capped,100,376116,Umesh Yadav,past auction
+141,19,FA3,Will O'Rourke,New Zealand,,06/08/2001,25,BOWLER,RHB,Right Arm Fast,,Capped,200,1211825,Will O’Rourke,exact name
+142,20,UBA3,Ajay Mandal,India,CSCSCA,25/02/1996,31,BATTER,LHB,Left Arm Unorthodox,DC,Uncapped,30,1059570,Ajay Mandal,exact name
+143,20,UBA3,Aman Mokhade,India,VCA,16/01/2001,26,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,1216158,Aman Mokhade,exact name
+144,20,UBA3,Ankit Kumar,India,HCA,01/11/1997,29,BATTER,RHB,Right Arm Medium Fast,,Uncapped,30,1168733,Ankit Kumar,exact name
+145,20,UBA3,Anmolpreet Singh,India,PCA,28/03/1998,29,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,851261,Anmolpreet Singh,past auction
+146,20,UBA3,Jay Jain,India,MCA,31/01/2003,24,BATTER,LHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+147,20,UBA3,Manan Vohra,India,UTCA,18/07/1993,33,BATTER,RHB,,,Uncapped,30,532856,Manan Vohra,past auction
+148,20,UBA3,Paul Walter,England,,28/05/1994,32,BATTER,LHB,Left Arm Medium Fast,,Uncapped,50,909225,Paul Walter,exact name
+149,20,UBA3,Rahul Kumar,India,PCA,01/05/2007,19,BATTER,LHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+150,21,UAL3,Arjun Rajput,India,PCA,25/09/2007,19,ALL-ROUNDER,LHB,Right Arm Off Spin,,Uncapped,30,1354134,Arjun Rajput,exact name
+151,21,UAL3,Ayush Vartak,India,MCA,29/10/2004,22,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+152,21,UAL3,Deepesh Devendran,India,TNCA,04/01/2008,19,ALL-ROUNDER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+153,21,UAL3,Kartik Yadav,India,UPCA,11/11/2006,20,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1449094,Kartik Yadav,exact name
+154,21,UAL3,Mohit Ulva,India,SCA,30/12/2007,19,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1544190,Mohit Ulva,exact name
+155,21,UAL3,R S Ambrish,India,TNCA,28/05/2007,19,ALL-ROUNDER,LHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+156,21,UAL3,Tripuresh Singh,India,MPCA,13/04/2002,24,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1460345,Tripuresh Singh,exact name
+157,21,UAL3,Varun Bisht,India,VCA,05/01/2004,23,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,1512354,Varun Bisht,exact name
+158,22,UWK3,Abhishek Pathak,India,MPCA,17/02/1997,30,WICKETKEEPER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+159,22,UWK3,Aditya Raval,India,GCA,16/02/2005,22,WICKETKEEPER,RHB,,,Uncapped,30,,,no T20 data
+160,22,UWK3,Ashish Siwach,India,HCA,22/12/2006,20,WICKETKEEPER,RHB,,,Uncapped,30,1512660,Ashish Siwach,exact name
+161,22,UWK3,Athish SR,India,TNCA,17/07/2004,22,WICKETKEEPER,LHB,,,Uncapped,30,,,no T20 data
+162,22,UWK3,Dinesh Bana,India,HCA,15/09/2004,22,WICKETKEEPER,RHB,,,Uncapped,30,1292500,Dinesh Bana,past auction
+163,22,UWK3,Hardik Tamore,India,MCA,20/10/1997,29,WICKETKEEPER,RHB,,,Uncapped,30,1212583,Hardik Tamore,past auction
+164,22,UWK3,Rituraj Sharma,India,UPCA,27/11/2002,24,WICKETKEEPER,LHB,,,Uncapped,30,,,no T20 data
+165,22,UWK3,Tushar Raheja,India,TNCA,07/02/2001,26,WICKETKEEPER,LHB,,,Uncapped,30,1151295,Tushar Raheja,exact name
+166,23,UFA3,Jakeem Pollard,West Indies,,26/02/2008,19,BOWLER,LHB,Left Arm Fast,,Uncapped,40,1500761,Jakeem Pollard,exact name
+167,23,UFA3,KM Asif,India,KCA,24/07/1993,33,BOWLER,RHB,Right Arm Fast Medium,,Uncapped,30,1083030,KM Asif,past auction
+168,23,UFA3,Kuldip Yadav,India,CAM,15/10/1996,30,BOWLER,LHB,Left Arm Medium Fast,CSK,Uncapped,30,1206495,Kuldip Yadav,past auction
+169,23,UFA3,Navpreet Singh,India,PCA,18/03/2002,25,BOWLER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+170,23,UFA3,Pranav Ragavendra,India,TNCA,25/02/2008,19,BOWLER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+171,23,UFA3,Sahil Bhaskar,India,PCA,30/08/2004,22,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1562269,Sahil Bhaskar,exact name
+172,23,UFA3,Sayan Ghosh,India,CAB,16/09/1992,34,BOWLER,RHB,Right Arm Fast Medium,,Uncapped,30,736413,Sayan Ghosh,past auction
+173,23,UFA3,Tom Balkin,Australia,,08/01/2004,23,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1356604,Thomas Balkin,checked by hand
+174,24,USP3,Aniket Rahal,India,CAU,30/12/2003,23,BOWLER,RHB,Left Arm Unorthodox,,Uncapped,30,,,no T20 data
+175,24,USP3,Jassinder Singh,India,PCA,14/12/1996,30,BOWLER,RHB,Right Arm Off Spin,,Uncapped,30,1300585,Jassinder Singh,exact name
+176,24,USP3,Jikku Bright,India,KCA,16/01/1997,30,BOWLER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+177,24,USP3,Jishan Adil,India,CAP,02/09/2000,26,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+178,24,USP3,Khairullah Nikmal,Afghanistan,,20/03/2008,19,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+179,24,USP3,Mayur Patel,India,MPCA,01/01/2002,25,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+180,24,USP3,Ramesh Kumar,India,PCA,01/01/1999,28,BOWLER,LHB,Left Arm Slow Orthodox,,Uncapped,30,273753,Ramesh Kumar,past auction
+181,24,USP3,Tejpreet Singh,India,PCA,11/08/2000,26,BOWLER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+182,25,AL4,Chris Green,Australia,,01/10/1993,33,ALL-ROUNDER,RHB,Right Arm Off Spin,,Capped,75,787073,Chris Green,past auction
+183,25,AL4,Dunith Wellalage,Sri Lanka,,09/01/2003,24,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Capped,100,1152427,Dunith Wellalage,past auction
+184,25,AL4,Eathan Bosch,South Africa,,27/04/1998,28,ALL-ROUNDER,RHB,Right Arm Fast Medium,,Capped,75,698343,Eathan Bosch,exact name
+185,25,AL4,Jason Smith,South Africa,,11/10/1994,32,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Capped,75,498582,Jason Smith,exact name
+186,25,AL4,Zak Foulkes,New Zealand,,05/06/2002,24,ALL-ROUNDER,RHB,Right Arm Fast Medium,CSK,Capped,100,1202098,Zakary Foulkes,checked by hand
+187,26,FA4,Billy Stanlake,Australia,,04/11/1994,32,BOWLER,LHB,Right Arm Fast,,Capped,125,533042,Billy Stanlake,past auction
+188,26,FA4,Dushmantha Chameera,Sri Lanka,,11/01/1992,35,BOWLER,RHB,Right Arm Fast,DC,Capped,100,552152,Dushmantha Chameera,past auction
+189,26,FA4,Kwena Maphaka,South Africa,,08/04/2006,20,BOWLER,LHB,Left Arm Fast,RR,Capped,75,1294342,Kwena Maphaka,past auction
+190,26,FA4,Lizaad Williams,South Africa,,01/10/1993,33,BOWLER,LHB,Right Arm Fast,,Capped,75,379887,Lizaad Williams,past auction
+191,26,FA4,Matthew Fisher,New Zealand,,10/11/1999,27,BOWLER,RHB,Right Arm Fast Medium,,Capped,100,1129635,Matthew Fisher,name + country
+192,27,UBA4,Aarya Desai,India,GUCA,03/04/2003,23,BATTER,LHB,Right Arm Off Spin,,Uncapped,30,1353014,Aarya Desai,past auction
+193,27,UBA4,Adarsh Singh,India,UPCA,03/12/2005,21,BATTER,RHB,,,Uncapped,30,1408678,Adarsh Singh,exact name
+194,27,UBA4,Danish Malewar,India,VCA,08/10/2003,23,BATTER,RHB,Right Arm Leg Spin,MI,Uncapped,30,1421992,Danish Malewar,past auction
+195,27,UBA4,Parth Choudhary,India,MPCA,15/03/2005,22,BATTER,RHB,,,Uncapped,30,,,no T20 data
+196,27,UBA4,Rohan Kunnummal,India,KCA,10/05/1998,28,BATTER,RHB,Right Arm Leg Spin,,Uncapped,30,1079382,Rohan Kunnummal,past auction
+197,27,UBA4,Sachin Yadav,India,RCA,14/10/2004,22,BATTER,LHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+198,27,UBA4,Salman Nizar,India,KCA,30/06/1997,29,BATTER,LHB,,,Uncapped,30,826349,Salman Nizar,past auction
+199,27,UBA4,Yajas Sharma,India,DDCA,21/08/2005,21,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+200,28,UAL4,Aman Bhadoriya,India,MPCA,15/10/2001,25,ALL-ROUNDER,RHB,Left Arm Slow Orthodox,,Uncapped,30,1292716,Aman Bhadoriya,exact name
+201,28,UAL4,Arjun Azad,India,UTCA,08/08/2001,25,ALL-ROUNDER,RHB,Right Arm Leg Spin,,Uncapped,30,1175464,Arjun Azad,exact name
+202,28,UAL4,Aryaman Singh,India,HPCA,30/04/2002,24,ALL-ROUNDER,RHB,Left Arm Slow Orthodox,,Uncapped,30,1319150,Aryaman Singh,exact name
+203,28,UAL4,Maxwell Swaminathan,India,MCA,18/01/1999,28,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,1299925,Maxwell Swaminathan,exact name
+204,28,UAL4,Pugazhendi Akash,India,CAP,28/11/2003,23,ALL-ROUNDER,LHB,Right Arm Off Spin,,Uncapped,30,1324969,Pugazhendi Akash,exact name
+205,28,UAL4,Ritik Tada,India,MPCA,10/10/2002,24,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1512088,Ritik Tada,exact name
+206,28,UAL4,Sunny Sandhu,India,TNCA,15/10/2003,23,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1320766,Sunny Sandhu,exact name
+207,28,UAL4,Yash Kadam,India,VCA,29/12/1999,27,ALL-ROUNDER,LHB,Right Arm Off Spin,,Uncapped,30,1409965,Yash Kadam,exact name
+208,29,UFA4,Anshuman Hooda,India,DDCA,04/01/2001,26,BOWLER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+209,29,UFA4,Arbind Rai,India,KSCA,26/10/2001,25,BOWLER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+210,29,UFA4,Atif Mushtaq,India,JKCA,20/03/2003,24,BOWLER,LHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+211,29,UFA4,Ishant Bhardwaj,India,HCA,13/10/2003,23,BOWLER,RHB,Left Arm Fast,,Uncapped,30,1514619,Ishant Bhardwaj,exact name
+212,29,UFA4,JJ Basson,South Africa,,07/04/2008,18,BOWLER,LHB,Left Arm Fast,,Uncapped,30,1451587,JJ Basson,exact name
+213,29,UFA4,Rakshan Readdi,India,HYCA,29/09/2000,26,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1246438,Rakshan Readdi,exact name
+214,29,UFA4,Vidwath Kaverappa,India,KSCA,25/02/1999,28,BOWLER,RHB,Right Arm Fast Medium,,Uncapped,30,1155262,Vidwath Kaverappa,exact name
+215,29,UFA4,Vijay Kumar,India,UPCA,24/12/2005,21,BOWLER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+216,30,FA5,Blair Tickner,New Zealand,,13/10/1993,33,BOWLER,RHB,Right Arm Fast Medium,,Capped,100,854909,Blair Tickner,exact name
+217,30,FA5,Jayden Seales,West Indies,,10/09/2001,25,BOWLER,LHB,Right Arm Fast Medium,,Capped,150,1199304,Jayden Seales,exact name
+218,30,FA5,Matthew Potts,England,,29/10/1998,28,BOWLER,RHB,Right Arm Fast Medium,,Capped,75,1027781,Matthew Potts,exact name
+219,30,FA5,Reece Topley,England,,21/02/1994,33,BOWLER,RHB,Left Arm Fast,,Capped,75,461632,Reece Topley,past auction
+220,30,FA5,Richard Gleeson,England,,02/12/1987,39,BOWLER,RHB,Right Arm Fast,RCB,Capped,150,473191,Richard Gleeson,past auction
+221,31,UBA5,Anirudh Singh,India,RCA,15/10/2002,24,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,1300581,Anirudh Singh,exact name
+222,31,UBA5,Anmol Sharma,India,DDCA,10/12/2000,26,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+223,31,UBA5,Matthew de Villiers,South Africa,,21/11/2000,26,BATTER,RHB,,,Uncapped,30,1088085,Matthew de Villiers,exact name
+224,31,UBA5,Musaif Ajaz,India,JKCA,03/08/2002,24,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+225,31,UBA5,Rahul Raj Namala,India,CAU,10/05/2000,26,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,1449098,Rahul Namala,checked by hand
+226,32,UAL5,Atharva Ankolekar,India,MCA,26/09/2000,26,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,MI,Uncapped,30,1175467,Atharva Ankolekar,past auction
+227,32,UAL5,Daksh Kamra,India,HCA,09/01/2003,24,ALL-ROUNDER,RHB,Right Arm Leg Spin,KKR,Uncapped,30,,,no T20 data
+228,32,UAL5,Dev Lakra,India,DDCA,27/01/2003,24,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1299881,Dev Lakra,exact name
+229,32,UAL5,Eden Apple Tom,India,KCA,02/07/2005,21,ALL-ROUNDER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+230,32,UAL5,Jordan Thompson,England,,09/10/1996,30,ALL-ROUNDER,LHB,Right Arm Fast Medium,,Uncapped,50,766809,Jordan Thompson,exact name
+231,32,UAL5,Madhav Singh Pathania,India,PCA,02/10/2000,26,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,,,no T20 data
+232,32,UAL5,Sairaj Patil,India,MCA,31/10/1996,30,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1079560,Sairaj Patil,past auction
+233,32,UAL5,Swapnil Singh,India,TNCA,22/01/1991,36,ALL-ROUNDER,RHB,Left Arm Slow Orthodox,RCB,Uncapped,30,232292,Swapnil Singh,past auction
+234,33,UFA5,Divansh Rawat,India,DDCA,18/09/2005,21,BOWLER,RHB,Right Arm Fast,,Uncapped,50,,,no T20 data
+235,33,UFA5,Ganesh Suthar,India,HCA,24/10/2003,23,BOWLER,RHB,Right Arm Fast Medium,,Uncapped,30,,,no T20 data
+236,33,UFA5,Jitender Rana,India,HPCA,29/05/1998,28,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1557484,Jitender Rana,exact name
+237,33,UFA5,Lalit Yadav,India,OCA,17/12/1995,31,BOWLER,RHB,Right Arm Fast,,Uncapped,30,930189,Lalit Yadav,past auction
+238,33,UFA5,Manit Jasrotia,India,JKCA,19/11/2003,23,BOWLER,RHB,Right Arm Fast Medium,,Uncapped,30,,,no T20 data
+239,33,UFA5,Parush Mandal,India,MPCA,24/08/2003,23,BOWLER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+240,34,UBA6,Dheeraj Kumar,India,ACA,04/09/1999,27,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,1246430,Dheeraj Kumar,past auction
+241,34,UBA6,S Sooraj Varma,India,ACA,24/11/2002,24,BATTER,RHB,,,Uncapped,30,,,no T20 data
+242,34,UBA6,Shubham Khajuria,India,JKCA,13/09/1995,31,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,543078,Shubham Khajuria,past auction
+243,34,UBA6,Sumeir Zaveri,India,MCA,09/11/2002,24,BATTER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+244,34,UBA6,Yash Bhatia,India,DDCA,09/01/2005,22,BATTER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+245,35,UAL6,Aman Khan,India,CAP,23/11/1996,30,ALL-ROUNDER,RHB,Right Arm Medium Fast,CSK,Uncapped,30,1254269,Aman Hakim Khan,checked by hand
+246,35,UAL6,Atit Sheth,India,BCA,03/02/1996,31,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,652361,Atit Sheth,past auction
+247,35,UAL6,Chiragvir Dhindsa,India,UTCA,30/01/2001,26,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,1460559,Chiragvir Dhindsa,exact name
+248,35,UAL6,Hrithik Shokeen,India,DDCA,14/08/2000,26,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,1175423,Hrithik Shokeen,past auction
+249,35,UAL6,Mayank Rawat,India,DDCA,04/12/1999,27,ALL-ROUNDER,RHB,Right Arm Off Spin,MI,Uncapped,30,1079847,Mayank Rawat (Delhi),past auction
+250,35,UAL6,Praveen Dubey,India,KSCA,01/07/1993,33,ALL-ROUNDER,RHB,Right Arm Leg Spin,PBKS,Uncapped,30,777515,Praveen Dubey,past auction
+251,35,UAL6,Tanush Kotian,India,MCA,16/10/1998,28,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,1125960,Tanush Kotian,past auction
+252,35,UAL6,Yuvraj Chaudhary,India,CAU,06/10/2001,25,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1175463,Yuvraj Chaudhary,exact name
+253,36,UFA6,Ajay Yadav,India,DDCA,09/09/2000,26,BOWLER,LHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+254,36,UFA6,Gideon Peters,South Africa,,06/08/1999,27,BOWLER,RHB,Right Arm Fast,,Uncapped,30,1072026,Gideon Peters,exact name
+255,36,UFA6,Harsh Tanna,India,MCA,09/11/1998,28,BOWLER,LHB,Left Arm Fast,,Uncapped,30,,,no T20 data
+256,36,UFA6,Irfan Umair,India,MCA,27/07/1996,30,BOWLER,LHB,Left Arm Medium Fast,,Uncapped,30,,,no T20 data
+257,36,UFA6,Sayed Irfan Aftab,India,CAB,20/11/2003,23,BOWLER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+258,36,UFA6,Sunil Kumar,India,JKCA,11/03/1997,30,BOWLER,RHB,Left Arm Medium Fast,,Uncapped,30,1339048,Sunil Kumar,exact name
+259,37,UAL7,Divyansh Joshi,India,UPCA,24/09/2001,25,ALL-ROUNDER,RHB,Right Arm Fast Medium,,Uncapped,30,1207296,Divyansh Joshi,exact name
+260,37,UAL7,Kartik Siddhu,India,UPCA,24/09/2005,21,ALL-ROUNDER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+261,37,UAL7,R Rajkumar,India,TNCA,21/09/1993,33,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1048869,R Rajkumar,exact name
+262,37,UAL7,Rajandeep Singh,India,JSCA,05/09/2002,24,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,1216140,Rajandeep Singh,exact name
+263,37,UAL7,Sammar Gajjar,India,SCA,14/08/2003,23,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1350773,Sammar Gajjar,exact name
+264,37,UAL7,Shubhang Hegde,India,KSCA,30/03/2001,26,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1119008,Shubhang Hegde,past auction
+265,37,UAL7,Vanshaj Sharma,India,JKCA,11/08/2003,23,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1410595,Vanshaj Sharma,exact name
+266,37,UAL7,Yash Dabas,India,DDCA,08/12/2004,22,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+267,38,UAL8,Amshi de Silva,USA,,11/11/2001,25,ALL-ROUNDER,RHB,Right Arm Fast,,Associate,40,1194775,Amshi de Silva,exact name
+268,38,UAL8,Aryan Pandey,India,MPCA,23/01/2004,23,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+269,38,UAL8,Ashwanth Valthapa,India,TNCA,16/06/2001,25,ALL-ROUNDER,LHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+270,38,UAL8,Harsh Tyagi,India,DDCA,23/12/1999,27,ALL-ROUNDER,LHB,Left Arm Slow Orthodox,,Uncapped,30,1081444,Harsh Tyagi,past auction
+271,38,UAL8,Luckyraj Vaghela,India,SCA,14/04/2002,24,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+272,38,UAL8,Mopada Ravikiran,India,ACA,20/07/2002,24,ALL-ROUNDER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+273,38,UAL8,Rohit Kumar,India,CAB,19/11/2001,25,ALL-ROUNDER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data
+274,38,UAL8,Yash Rathod,India,VCA,16/05/2000,26,ALL-ROUNDER,LHB,Right Arm Leg Spin,,Uncapped,30,1151269,Yash Rathod,exact name
+275,39,UAL9,Ankit Dabas,India,DDCA,14/11/1992,34,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+276,39,UAL9,Irfan ul-Haq,India,CAP,08/04/1996,30,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+277,39,UAL9,Jitender Pal,India,CAU,20/12/1999,27,ALL-ROUNDER,RHB,Right Arm Off Spin,,Uncapped,30,,,no T20 data
+278,39,UAL9,Jonty Sidhu,India,DDCA,09/12/1997,29,ALL-ROUNDER,LHB,Right Arm Off Spin,,Uncapped,30,1081438,Jonty Sidhu,exact name
+279,39,UAL9,Pavan Shankar,India,CAP,27/12/1998,28,ALL-ROUNDER,RHB,Right Arm Leg Spin,,Uncapped,30,,,no T20 data
+280,39,UAL9,Rohan Rana,India,DDCA,12/01/2002,25,ALL-ROUNDER,RHB,Right Arm Medium Fast,,Uncapped,30,,,no T20 data
+281,39,UAL9,Siddhant Bansal,India,DDCA,15/03/1999,28,ALL-ROUNDER,RHB,Left Arm Unorthodox,,Uncapped,30,,,no T20 data
+282,39,UAL9,Sumit Sharma,India,PCA,09/07/2000,26,ALL-ROUNDER,RHB,Right Arm Fast,,Uncapped,30,,,no T20 data

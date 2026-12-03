@@ -177,6 +177,12 @@ jobs:
         continue-on-error: true
         run: python scripts/warm_verdict.py --hours 36
 
+      # The IPL 2027 auction page (AUCTION_PAGE_PLAN.md): the list with every player's numbers, ~30 s cold, so SMAT and
+      # overseas form is current each morning. Never blocks the rest of the run. Remove after the auction (16 Dec 2026).
+      - name: Warm the auction page
+        continue-on-error: true
+        run: python scripts/build_auction_page.py --warm
+
       # The IPL squad on each team page (XI_BUILDER_PLAN.md X3): ~40 s a side cold. Never blocks the rest of the run.
       - name: Warm IPL squads
         continue-on-error: true

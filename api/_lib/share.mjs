@@ -435,6 +435,56 @@ async function homeSummary() {
 }
 
 /** Summary for a site path + query string, or null for the site-wide card. */
+// The IPL 2027 auction list (/auction, AUCTION_PAGE_PLAN.md). The page's one call has everything: the list card shows the size of
+// the list and this SMAT season's standouts in it; ?p=<list number> shows that player. Descriptive, like the page: no "value".
+const lakh = (l) => (l >= 100 ? `₹${(l / 100).toFixed(2).replace(/\.?0+$/, '')} cr` : `₹${l} L`);
+async function auctionSummary(params) {
+  const data = await getJSON('/auction/data', 8000);
+  const fallback = {
+    kind: 'text', title: `IPL 2027 auction list, set by set | ${SITE_NAME}`,
+    description: 'All 282 players in the IPL 2027 auction (16 December), in the order they come up, with each one\'s T20 numbers.',
+    card: { kicker: 'IPL 2027 auction · 16 Dec', headline: 'All 282 players, set by set', sub: 'In auction order, with each one\'s numbers' },
+  };
+  if (!data?.players) return fallback;
+  const sets = Object.fromEntries(data.sets.map((x) => [x.code, x.label]));
+  const p = data.players.find((x) => String(x.sr) === params.get('p'));
+  if (p) {
+    const s = p.lead && p[p.lead];
+    const bowlFirst = p.role === 'bowl' || (p.role === 'ar' && (s?.bowl?.balls || 0) > (s?.bat?.balls || 0));
+    const stats = !s ? [] : bowlFirst && s.bowl
+      ? [{ label: `Wickets · ${s.label}`, value: String(s.bowl.wkts) }, { label: 'Economy', value: s.bowl.econ != null ? s.bowl.econ.toFixed(2) : '–' },
+        { label: 'Balls', value: String(s.bowl.balls) }]
+      : s.bat ? [{ label: `Runs · ${s.label}`, value: String(s.bat.runs) }, { label: 'Strike rate', value: s.bat.sr != null ? String(s.bat.sr) : '–' },
+        { label: 'Balls', value: String(s.bat.balls) }] : [];
+    const where = p.overseas ? p.country : (p.state || p.country);
+    return {
+      kind: 'auction',
+      title: `${p.name}: #${p.sr} in the IPL 2027 auction, ${lakh(p.base_lakh)} base | ${SITE_NAME}`,
+      description: `${p.name} (${where}, ${p.age}) is #${p.sr} on the IPL 2027 auction list: ${sets[p.set] || p.set}, ${lakh(p.base_lakh)} base.`
+        + (stats.length ? ` ${stats[0].label.split(' · ')[1]}: ${stats.map((x) => `${x.label.split(' · ')[0].toLowerCase()} ${x.value}`).join(', ')}.` : ''),
+      card: { kicker: `IPL 2027 auction · #${p.sr} · ${lakh(p.base_lakh)} base`, headline: p.name,
+        stats: stats.length ? stats : [{ label: 'Set', value: p.set }, { label: 'Base price', value: lakh(p.base_lakh) }],
+        rows: [{ rank: '', name: sets[p.set] || p.set, sub: `${where} · ${p.age}`, value: '' }] },
+    };
+  }
+  const bySr = Object.fromEntries(data.players.map((x) => [x.sr, x]));
+  const top = data.rank.smat.slice(0, 3).map((sr, i) => bySr[sr]).filter(Boolean);
+  const n = data.players.length;
+  return {
+    kind: 'auction',
+    title: `IPL 2027 auction list: all ${n} players, set by set | ${SITE_NAME}`,
+    description: `All ${n} players in the IPL 2027 auction (16 December), in the order they come up, with each one's T20 numbers. `
+      + `This SMAT season's top three by Impact on the list: ${top.map((x) => x.name).join(', ')}.`,
+    card: {
+      kicker: 'IPL 2027 auction · 16 Dec', headline: `All ${n} players, set by set`,
+      stats: [{ label: 'Players', value: String(n) }, { label: 'Sets', value: String(data.sets.length) },
+        { label: 'At ₹2 cr base', value: String(data.players.filter((x) => x.base_lakh === 200).length) }],
+      rowsTitle: 'SMAT 2026 Impact (runs), on the list',
+      rows: top.map((x, i) => ({ rank: String(i + 1), name: x.name, sub: `${x.state || x.country} · ${lakh(x.base_lakh)}`, value: `+${Math.round(x.smat.impact)}` })),
+    },
+  };
+}
+
 export async function summarize(pathname, search) {
   if (pathname === '/' || /^\/links\/?$/.test(pathname)) return homeSummary();
   if (/^\/connect\/?$/.test(pathname)) {
@@ -462,6 +512,7 @@ export async function summarize(pathname, search) {
   if (/^\/team\/?$/.test(pathname) && params.get('team')) return teamSummary(params.get('team'));
   if (/^\/team-builder\/?$/.test(pathname)) return builderSummary(params);
   { const m = pathname.match(/^\/games\/(19-0|15-0|season-draft)\/?$/); if (m) return draftSummary(params, m[1]); }
+  if (/^\/auction\/?$/.test(pathname)) return auctionSummary(params);
   if (pathname.startsWith('/venue')) return venueSummary(params);
   if (pathname.startsWith('/query')) return querySummary(params);
   const note = pathname.match(/^\/notes\/([a-z0-9-]+)\/?$/);

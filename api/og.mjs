@@ -266,6 +266,24 @@ function homeCard(card) {
     h('div', { alignItems: 'flex-start' }, tiles, latest)));
 }
 
+// /auction (AUCTION_PAGE_PLAN.md): three tiles, then a short ranked list (the list's SMAT standouts, or one player's lines).
+function auctionCard(card) {
+  const tiles = h('div', { gap: 22, marginTop: 28 },
+    (card.stats || []).map((s) => h('div', { flexDirection: 'column', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: '16px 24px', minWidth: 230 },
+      h('div', { color: C.low, fontSize: 22 }, s.label),
+      h('div', { fontSize: 44, fontFamily: MONO, fontWeight: 500, color: C.lime }, s.value))));
+  const rows = card.rows?.length
+    ? h('div', { flexDirection: 'column', marginTop: 24, gap: 6 },
+      card.rowsTitle ? h('div', { color: C.low, fontSize: 20, letterSpacing: 3, fontFamily: MONO }, card.rowsTitle.toUpperCase()) : null,
+      card.rows.map((r) => h('div', { alignItems: 'baseline', gap: 16, fontSize: 30 },
+        r.rank ? h('div', { color: C.low, fontFamily: MONO, width: 34 }, r.rank) : null,
+        h('div', { fontWeight: 600 }, r.name),
+        h('div', { color: C.low, fontSize: 24 }, r.sub),
+        h('div', { marginLeft: 'auto', color: C.lime, fontFamily: MONO }, r.value))))
+    : null;
+  return frame(card.kicker, card.headline, h('div', { flexDirection: 'column' }, tiles, rows));
+}
+
 function textCard(card) {
   return frame(card?.kicker || 'T20 analytics', card?.headline || 'Every ball, in context', card?.sub
     ? h('div', { color: C.mid, fontSize: 32, marginTop: 18 }, card.sub)
@@ -289,6 +307,7 @@ export default async function handler(req, res) {
     : summary?.kind === 'xi' ? xiCard(card)
     : summary?.kind === 'xi_tab' ? xiTabCard(card)
     : summary?.kind === 'draft' ? draftCard(card)
+    : summary?.kind === 'auction' ? auctionCard(card)
       : textCard(card);
 
   const image = new ImageResponse(element, { width: 1200, height: 630, fonts: FONTS });
