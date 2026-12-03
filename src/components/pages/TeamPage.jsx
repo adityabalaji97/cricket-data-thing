@@ -13,6 +13,10 @@ import {
   Eyebrow, PageFooter, PageHeader, PageSkeleton, SummaryRows, ValueList, ordinal, readWindow, signed, usePageData, windowChip,
   windowQuery, writeSearch,
 } from '../pageKit/pageKit';
+import AuctionBanner from '../auction/AuctionBanner';
+
+const IPL_TEAMS = new Set(['Chennai Super Kings', 'Delhi Capitals', 'Gujarat Titans', 'Kolkata Knight Riders', 'Lucknow Super Giants',
+  'Mumbai Indians', 'Punjab Kings', 'Royal Challengers Bengaluru', 'Rajasthan Royals', 'Sunrisers Hyderabad']);
 // The sides with Pick your XI (services/intl_xi.py TEAMS): the top 10 T20I sides.
 const PICK_XI = ['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'Pakistan', 'West Indies', 'Sri Lanka', 'Afghanistan', 'Bangladesh'];
 
@@ -229,6 +233,7 @@ const TeamPage = () => {
       <Box sx={{ px: 2, pt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <PageHeader name={data?.team || team} meta={meta} win={win} onWindow={changeWindow} onFilters={() => setFiltersOpen(true)} chip={chip}
           shareKind="team" shareTitle={`${team} on Hindsight`} />
+        {IPL_TEAMS.has(data?.team || team) && <AuctionBanner />}
         {status === 'ready' && (
           <>
             <Eyebrow>{`Ranked among ${data.scope.label}`}</Eyebrow>
