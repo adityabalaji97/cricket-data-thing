@@ -18,6 +18,8 @@ STATUSES = ("ready", "posted", "skipped", "expired")
 
 
 CHANNELS = ("reddit", "instagram")
+#: How far back the Instagram planner reads (the "Earlier" fold). Older posts stay in the table, off the page.
+PLANNER_DAYS_BACK = 28
 
 
 @router.get("/packs")
@@ -32,6 +34,10 @@ def list_packs(status: str = "ready", channel: str = "reddit", limit: int = 60, 
 
         expire(db)
     where = "WHERE p.channel = :channel" + ("" if status == "all" else " AND p.status = :status")
+    if channel == "instagram" and status == "all":
+        # The planner's read: the last four weeks, what's ahead and the bench. Read in date order from the first pack
+        # ever made, the oldest 200 filled the limit and today's posts dropped off the page (5 Dec 2026).
+        where += f" AND (p.planned_for >= CURRENT_DATE - {PLANNER_DAYS_BACK} OR (p.planned_for IS NULL AND p.status = 'ready'))"
     order = ("p.planned_for ASC NULLS LAST, p.created_at" if channel == "instagram"
              else "(p.status = 'ready') DESC, p.post_by ASC NULLS LAST, p.created_at DESC")
     rows = db.execute(text(f"""
