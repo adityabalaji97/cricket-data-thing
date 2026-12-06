@@ -25,12 +25,17 @@ _URL_ASKER = ("bool_and(COALESCE(referrer, '') = '' AND event IN ('page_view', '
 # themselves. Crawlers from Nov 2026 passed the old 2-events rule: a US bot opening one /query?batters= link each
 # (a page view + its query run, 640 "people" in the week of 30 Nov) and a sitemap crawl logging two page views per
 # scorecard (1,035 in the week of 23 Nov).
+# game_start counts as a load too: the games fire it on opening a fresh deal or puzzle. A preview story's first card is
+# automatic; swiping to a second is not.
 _ENGAGED = ("(COUNT(DISTINCT split_part(path, '?', 1)) >= 2 OR COUNT(*) FILTER (WHERE event = 'query_run') >= 2 "
-            "OR bool_or(event NOT IN ('page_view', 'query_run', 'note_view', 'card_view')))")
+            "OR COUNT(DISTINCT props->>'card') FILTER (WHERE event = 'card_view') >= 2 "
+            "OR bool_or(event NOT IN ('page_view', 'query_run', 'note_view', 'card_view', 'game_start')))")
+# Arrived from another site, or on one of our own tagged links (Instagram and WhatsApp often send no referrer).
+_FROM_OUTSIDE = f"({_EXTERNAL_REFERRER} OR path LIKE '%utm_source=%')"
 # Last 7 days' people (see `people` below), for the top pages, sources and countries.
 _PEOPLE_7D = f"""
     anon_id IN (SELECT anon_id FROM app_events WHERE ts >= now() - interval '7 days' AND anon_id NOT LIKE 'embed-%'
-                GROUP BY anon_id HAVING ({_ENGAGED} OR bool_or({_EXTERNAL_REFERRER})) AND NOT {_URL_ASKER})
+                GROUP BY anon_id HAVING ({_ENGAGED} OR bool_or({_FROM_OUTSIDE})) AND NOT {_URL_ASKER})
 """
 
 
@@ -50,7 +55,7 @@ def build_usage_report(db: Session, weeks: int = 8) -> Dict[str, Any]:
     people = rows(f"""
         WITH v AS (
             SELECT date_trunc('week', ts)::date AS week, anon_id, {_ENGAGED} AS engaged,
-                   bool_or({_EXTERNAL_REFERRER}) AS from_outside, {_URL_ASKER} AS url_asker
+                   bool_or({_FROM_OUTSIDE}) AS from_outside, {_URL_ASKER} AS url_asker
             FROM app_events WHERE ts >= date_trunc('week', now()) - (:since)::interval AND anon_id NOT LIKE 'embed-%'
             GROUP BY 1, 2
         )
@@ -139,7 +144,7 @@ def build_usage_report(db: Session, weeks: int = 8) -> Dict[str, Any]:
     # URL were counted (Q11). Model calls and their cost stay in nl_query_log.
     nl = rows(f"""
         WITH v AS (
-            SELECT date_trunc('week', ts)::date AS week, anon_id, {_ENGAGED} AS engaged, bool_or({_EXTERNAL_REFERRER}) AS from_outside,
+            SELECT date_trunc('week', ts)::date AS week, anon_id, {_ENGAGED} AS engaged, bool_or({_FROM_OUTSIDE}) AS from_outside,
                    {_URL_ASKER} AS url_asker, COUNT(*) FILTER (WHERE event = 'nl_search') AS asked
             FROM app_events WHERE ts >= date_trunc('week', now()) - (:since)::interval AND anon_id NOT LIKE 'embed-%'
             GROUP BY 1, 2

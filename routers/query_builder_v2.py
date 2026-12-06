@@ -14,7 +14,7 @@ from datetime import date
 from database import get_session
 from services.query_builder_v2 import GROUP_BY_COLUMNS, QueryValidationError, run_deliveries_query
 from services.shot_families import FAMILIES as SHOT_FAMILIES
-from services.query_dimensions import DIMENSION_NAMES as _DIMENSION_NAMES
+from services.query_dimensions import DIMENSION_NAMES as _DIMENSION_NAMES, FILTER_ONLY as _FILTER_ONLY
 from services.team_innings import FILTERS as _TEAM_INNINGS_FILTERS, GROUP_BY as _TEAM_INNINGS_GROUP_BY
 try:
     from venue_standardization import VENUE_STANDARDIZATION
@@ -483,7 +483,7 @@ def get_available_columns(
             
             "group_by_columns": list(GROUP_BY_COLUMNS),
             # Match-context dimensions (also filterable via dimension_filters) and the team_innings mode.
-            "dimension_columns": list(_DIMENSION_NAMES),
+            "dimension_columns": [*_DIMENSION_NAMES, *_FILTER_ONLY],  # batting_position: a filter here, a plain group-by elsewhere
             "team_innings_group_by_columns": list(_TEAM_INNINGS_GROUP_BY),
             "team_innings_filter_columns": list(_TEAM_INNINGS_FILTERS),
 
