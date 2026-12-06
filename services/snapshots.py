@@ -167,6 +167,34 @@ def _filter_phrase(params: Dict[str, Any]) -> str:
     return out
 
 
+_BAT_SIDE_GROUPS = {"batter", "non_striker", "partnership"}
+_BOWL_SIDE_GROUPS = {"bowler"}
+
+
+def _team_short(names: List[str]) -> str:
+    from models import teams_mapping
+    return " & ".join(teams_mapping.get(n, n) for n in names[:2])
+
+
+def _team_scope(params: Dict[str, Any], league: str, groups: str) -> Dict[str, str]:
+    """Where a team filter goes in a ranking headline. A team's own players are the scope ("RCB batters in IPL");
+    the other side is a filter ("IPL bowlers against RCB"); either side is "in RCB matches"."""
+    group_by = set(params.get("group_by") or [])
+    bat, bowl, either = params.get("batting_teams") or [], params.get("bowling_teams") or [], params.get("teams") or []
+    own = bat if group_by & _BAT_SIDE_GROUPS else bowl if group_by & _BOWL_SIDE_GROUPS else []
+    other = bowl if group_by & _BAT_SIDE_GROUPS else bat if group_by & _BOWL_SIDE_GROUPS else []
+    scope = " ".join(filter(None, [_team_short(own), groups])) + (f" in {league}" if league else "") if own and groups else ""
+    phrase = ""
+    if other:
+        phrase += f" against {_team_short(other)}"
+    if either:
+        phrase += f" in {_team_short(either)} matches"
+    if not own and not other and (bat or bowl):
+        # Grouped by year, phase...: say whose innings these are.
+        phrase += f" for {_team_short(bat)}" if bat else f" for {_team_short(bowl)} bowling"
+    return {"team_scope": scope, "team_filter": phrase}
+
+
 def title_parts(params: Dict[str, Any], coverage: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
     """Pieces of a chart headline: who, scope ("ODI partnerships"), venue, window, minimum."""
     who = (params.get("batters") or params.get("bowlers") or params.get("players") or params.get("teams")
@@ -190,7 +218,10 @@ def title_parts(params: Dict[str, Any], coverage: Optional[Dict[str, Any]] = Non
         lo, hi = params.get("over_min"), params.get("over_max")
         overs = (f" in overs {lo + 1}-{hi + 1}" if lo is not None and hi is not None
                  else f" from over {lo + 1}" if lo is not None else f" up to over {hi + 1}")
+    league = ", ".join(params.get("leagues") or []) or _FORMAT_LABELS.get(str(params.get("fmt") or "").upper()) or ""
+    groups = " & ".join(_plural(g) for g in params.get("group_by") or [] if g != "match_id")
     return {
+        **_team_scope(params, league, groups),
         "who": ", ".join(who[:2]),
         "overs": overs,
         "filters": _filter_phrase(params),

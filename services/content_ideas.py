@@ -434,6 +434,11 @@ def _poss_team(name: str) -> str:
     return f"{name}'" if name.endswith("s") else f"{name}'s"
 
 
+def _scope(parts: Dict[str, str]) -> str:
+    """"RCB batters in IPL", "IPL bowlers against RCB": the scope with any team filter in it."""
+    return (parts.get("team_scope") or parts["scope"]) + parts.get("team_filter", "")
+
+
 def _form_base(data: Dict[str, Any], **extra) -> Dict[str, Any]:
     keep = ("kicker", "subtitle", "filter_chips", "group_by", "hindsight_url", "total_rows", "source", "metric_label",
             "footnote")
@@ -496,7 +501,7 @@ def _scatter_form(rows, label_key, axes, idx, data, name, total, parts, also=())
                                           parts["window"].strip(", ")]))
     key_caption = None
     if subj is not None and also:
-        who = f"{shown - 1:,} {parts['scope']}"
+        who = f"{shown - 1:,} {_scope(parts)}"
         labels = [metric_label(m).lower() for m in (y, x, *also)]
         listed = ", ".join(labels[:-1]) + f" and {labels[-1]}"
         title = (f"{on_all} of {who} beat {name} on {listed}" if on_all
@@ -506,14 +511,14 @@ def _scatter_form(rows, label_key, axes, idx, data, name, total, parts, also=())
             key_caption = (f"Ahead on {labels[0]} and {labels[1]}" +
                            ("" if on_all else f", behind on {extra}") + ":")
     elif subj is not None:
-        who = f"{shown - 1:,} {parts['scope']}"
+        who = f"{shown - 1:,} {_scope(parts)}"
         if dominators:
             title = (f"{dominators} of {who} beat {name} on both {metric_label(y).lower()} "
                      f"and {metric_label(x).lower()}")
         else:
             title = f"None of {who} beats {name} on both {metric_label(y).lower()} and {metric_label(x).lower()}"
     else:
-        title = f"{metric_label(y)} v {metric_label(x)}: {parts['scope']}"
+        title = f"{metric_label(y)} v {metric_label(x)}: {_scope(parts)}"
     # The better-on-both rows, best by the y axis first, numbered on the chart.
     order = sorted((p for p in points if p.get("dominates")), key=lambda p: -p["y"] if y not in LOWER_BETTER_AXES else p["y"])
     for n, p in enumerate(order, 1):
@@ -530,7 +535,7 @@ def _stat_form(rows, label_key, metric, idx, total, data, name, parts, title):
     value = float(rows[i][metric])
     context = [{"rank": j + 1, "label": _row_name(rows[j], label_key), "display": _value_text(metric, float(rows[j][metric]))}
                for j in range(len(rows)) if j != i][:3]
-    rank_text = f"{ordinal(i + 1)} of {total:,} {parts['scope']}{parts['minimum']}{parts['window']}"
+    rank_text = f"{ordinal(i + 1)} of {total:,} {_scope(parts)}{parts['minimum']}{parts['window']}"
     return _form_base(data, layout="stat", title=title, metric=metric, value_display=_value_text(metric, value),
                       subject=name, rank_text=rank_text, context=context), title
 
@@ -649,7 +654,8 @@ def _diverging_form(rows, label_key, metric, data, parts, title, split_rows):
         title = (f"{parts['who']}: {metric_label(metric).lower()} {_value_text(metric, float(best[metric]))} "
                  f"{_split_label(label_key, best.get(label_key)).lower()}, {_value_text(metric, float(worst[metric]))} "
                  f"{_split_label(label_key, worst.get(label_key)).lower()}")
-    return _form_base(data, layout="diverging", title=title, metric=metric, rows=data["rows"]), title
+        return _form_base(data, layout="diverging", title=title, metric=metric, rows=data["rows"]), title
+    return _form_base(data, layout="diverging", title=data["title"], metric=metric, rows=data["rows"]), title
 
 
 def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: str = "idea") -> Dict[str, Any]:
@@ -748,18 +754,25 @@ def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: st
     name = _row_name(row, label_key).replace(" & ", " and ")
     # One subject "ranks"; a pair ("Gill and Kohli") "rank".
     verb = "rank" if " and " in name else "ranks"
-    title = (f"{name} {verb} {ordinal(idx + 1)} of {total:,} {parts['scope']}{parts['filters']}{parts['minimum']}{parts['venue']}"
-             f"{parts['overs']} for {metric_label(metric)}{parts['window'].replace(',', '')}, {_value_phrase(metric, value)}")
+    ranked_as = (f"{ordinal(idx + 1)} of {total:,} {_scope(parts)}{parts['filters']}{{minimum}}{parts['venue']}"
+                 f"{parts['overs']} for {metric_label(metric)}{parts['window'].replace(',', '')}, {_value_phrase(metric, value)}")
+    # The full sentence is the snapshot's title: the share caption and the image's alt text.
+    title = f"{name} {verb} {ranked_as.format(minimum=parts['minimum'])}"
+    # The headline on the image says what the chart is; the bars already show who leads and by how much, and the
+    # sample floor goes in the footer. When the question named a player, their rank is the point, so it stays.
+    scope = f"{_scope(parts)}{parts['filters']}{parts['venue']}{parts['overs']}"
+    headline = (f"{name} {verb} {ranked_as.format(minimum='')}" if highlight
+                else f"{scope[:1].upper()}{scope[1:]} by {metric_label(metric)}{parts['window']}")
     if time_rows and parts["who"]:
         # Rows are seasons / phases / zones of one player: "2026 rank 1st of 7 T20 years" read badly.
-        title = (f"{parts['who']}'s best {readable[0].replace('_', ' ')} for {metric_label(metric).lower()}"
-                 f"{parts['window']}: {_split_label(label_key, row.get(label_key))}, {_value_phrase(metric, value)}")
+        title = headline = (f"{parts['who']}'s best {readable[0].replace('_', ' ')} for {metric_label(metric).lower()}"
+                            f"{parts['window']}: {_split_label(label_key, row.get(label_key))}, {_value_phrase(metric, value)}")
 
     # The image: the top rows, with the subject swapped in at its true rank when it is lower.
     shown = list(range(min(8, len(rows)))) if idx < 8 else list(range(7)) + [idx]
     fmt_label = {"ODI": "ODI", "T20": "T20"}.get(params.get("fmt"), "")
     data = {
-        "title": title, "kicker": " · ".join(filter(None, [fmt_label, *(g.replace("_", " ") + "s" for g in params["group_by"])])),
+        "title": headline, "kicker": " · ".join(filter(None, [fmt_label, *(g.replace("_", " ") + "s" for g in params["group_by"])])),
         "subtitle": full.get("subtitle"), "filter_chips": full.get("filter_chips") or [],
         "group_by": params["group_by"], "query_mode": "ranking",
         "columns": ["rank", "label", metric, "display"], "metric_columns": [metric], "metric_label": metric_label(metric),
@@ -828,7 +841,7 @@ def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: st
         "kind": "idea", "subject": name, "title": title,
         "numbers": {"value": round(value, 2), "rank": idx + 1, "total": total, "min_balls": params.get("min_balls"),
                     "years": [d.year for d in (params.get("start_date"), params.get("end_date")) if d]},
-        "method": f"Ranked by {metric_label(metric)} among {total:,} {parts['scope']}{parts['overs']}{parts['minimum']}{parts['window']}, "
+        "method": f"Ranked by {metric_label(metric)} among {total:,} {_scope(parts)}{parts['overs']}{parts['minimum']}{parts['window']}, "
                   "from ball-by-ball data on Hindsight's query builder.",
         "chart_options": chart_options, "chart_picked_by": ranking["by"],
     }
@@ -846,11 +859,16 @@ def _footnote(params, row, name, coverage, tags, chips, metric: Optional[str] = 
     from services.coverage import TAG_LABELS
     from services.shot_families import FAMILIES
 
+    from services.snapshots import _minimum_phrase
+
+    floor = _minimum_phrase(params).strip()[1:-1]   # "300+ balls, average 50+": moved off the headline
     parts = [c for c in chips if c and not str(c).startswith("All formats")][:3]
     if metric in _SIGNED_DP:
         # Impact, RAA and WPA follow Himanish Ganjoo's T20 Primer: credit it on every image. The chips are already
         # on the line above the chart, so the credit takes their place instead of wrapping onto a third line.
         parts = ["Impact & WPA: Himanish Ganjoo's T20 Primer"]
+    if floor:
+        parts.insert(0, floor)
     for tag in _tag_columns(row, coverage, tags):
         pct = row.get(f"{tag}_coverage_pct")
         if pct is not None:
