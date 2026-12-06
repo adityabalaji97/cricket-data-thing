@@ -968,7 +968,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     scope_where = where_clause  # before the dimension filters, whose columns need the dimension joins
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
-            query_dimensions.filter_sql(dimension_filters, ldims, query_params, prefix="ldimf"))
+            query_dimensions.filter_sql(dimension_filters, {**ldims, **query_dimensions.FILTER_ONLY}, query_params, prefix="ldimf"))
     dim_cte_prefix = (",\n        ".join(dim_ctes) + ",\n        ") if dim_ctes else ""
     dim_join = " ".join(dim_joins)
 
@@ -982,7 +982,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
         parent_partition_sql = "NULL::bigint"
     final_select_groups = ", ".join(f"g.{col} as {col}" for col in group_by)
 
-    needs_bat_pos = "batting_position" in group_by
+    needs_bat_pos = "batting_position" in group_by or any(f[0] == "batting_position" for f in dimension_filters)
     bat_pos_cte = ""
     bat_pos_join = ""
     if needs_bat_pos:
@@ -3664,7 +3664,7 @@ def handle_grouped_query(
 
     # batting_position needs an aux CTE that ranks batters by first-ball order
     # within each innings. Compute it once over the full table and LEFT JOIN.
-    needs_bat_pos = "batting_position" in group_by
+    needs_bat_pos = "batting_position" in group_by or any(f[0] == "batting_position" for f in (dimension_filters or []))
     bat_pos_cte = ""
     bat_pos_join = ""
     if needs_bat_pos:
@@ -3723,9 +3723,10 @@ def handle_grouped_query(
     computed_joins.extend(dim_joins)
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
-            query_dimensions.filter_sql(dimension_filters, dims, params)
+            query_dimensions.filter_sql(dimension_filters, {**dims, **query_dimensions.FILTER_ONLY}, params)
         )
-    uses_dimensions = any(n in dims for n in dim_names)
+    # A filter-only name counts too: the summary rows don't carry its joins.
+    uses_dimensions = any(n in dims or n in query_dimensions.FILTER_ONLY for n in [f[0] for f in dimension_filters]) or any(n in dims for n in dim_names)
 
     computed_cte_prefix = ""
     if computed_ctes:
@@ -4455,7 +4456,7 @@ def _run_deliveries_query_uncached(
                             exclude_bowlers=exclude_bowlers, having=having),
         )
     try:
-        parsed_dimension_filters = query_dimensions.parse_filters(dimension_filters, query_dimensions.DIMENSION_NAMES)
+        parsed_dimension_filters = query_dimensions.parse_filters(dimension_filters, query_dimensions.FILTER_NAMES)
     except query_dimensions.DimensionFilterError as exc:
         raise QueryValidationError(str(exc))
     from services.metric_thresholds import ThresholdError, parse as parse_thresholds

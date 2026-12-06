@@ -151,6 +151,12 @@ DIMENSION_NAMES = (
     "batter_innings_strike_rate_bucket", "impact_player_era", "season",
 )
 
+# Filter-only names: columns the query builder already groups by through its own joins, not a dimension CTE family.
+# batting_position is the bat_pos CTE's rank by first ball faced in the innings (1 and 2 = the openers), as a group-by
+# on it shows. Claude kept asking for 'batting_position:lte:2' and got "Unknown dimension" (Dec 2026).
+FILTER_ONLY: Dict[str, "Dimension"] = {"batting_position": Dimension("bp.pos", None, True)}
+FILTER_NAMES = DIMENSION_NAMES + tuple(FILTER_ONLY)
+
 
 # ----------------------------------------------------------------------------------------------
 # dimension_filters: 'name:op:value'

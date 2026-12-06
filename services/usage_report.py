@@ -20,10 +20,17 @@ _EXTERNAL_REFERRER = ("COALESCE(NULLIF(split_part(split_part(referrer, '://', 2)
 # 2026: five ids, US, a page view and a question each). Two events, so it passed the people rule.
 _URL_ASKER = ("bool_and(COALESCE(referrer, '') = '' AND event IN ('page_view', 'nl_search') "
               "AND (path LIKE '/query?nl=%' OR path LIKE '/query?q=%'))")
+# Did something a page load doesn't do on its own: two different pages, two query runs, or any other action (a question,
+# a game, a share...). Page views, the query a /query link runs on load, and note or card views don't count by
+# themselves. Crawlers from Nov 2026 passed the old 2-events rule: a US bot opening one /query?batters= link each
+# (a page view + its query run, 640 "people" in the week of 30 Nov) and a sitemap crawl logging two page views per
+# scorecard (1,035 in the week of 23 Nov).
+_ENGAGED = ("(COUNT(DISTINCT split_part(path, '?', 1)) >= 2 OR COUNT(*) FILTER (WHERE event = 'query_run') >= 2 "
+            "OR bool_or(event NOT IN ('page_view', 'query_run', 'note_view', 'card_view')))")
 # Last 7 days' people (see `people` below), for the top pages, sources and countries.
 _PEOPLE_7D = f"""
     anon_id IN (SELECT anon_id FROM app_events WHERE ts >= now() - interval '7 days' AND anon_id NOT LIKE 'embed-%'
-                GROUP BY anon_id HAVING (COUNT(*) >= 2 OR bool_or({_EXTERNAL_REFERRER})) AND NOT {_URL_ASKER})
+                GROUP BY anon_id HAVING ({_ENGAGED} OR bool_or({_EXTERNAL_REFERRER})) AND NOT {_URL_ASKER})
 """
 
 
@@ -39,16 +46,16 @@ def build_usage_report(db: Session, weeks: int = 8) -> Dict[str, Any]:
 
     # People, not crawlers: search engines rendering the scorecard sitemaps (from 23 Oct 2026) arrive as one page view
     # under a brand-new id with no referrer, ~14,000 in a day, and swamped the weekly users (18,586 v Vercel's 192). A
-    # visitor counts as a person in a week with 2+ events there, or on arriving from another site.
+    # visitor counts as a person in a week they did something there (_ENGAGED), or on arriving from another site.
     people = rows(f"""
         WITH v AS (
-            SELECT date_trunc('week', ts)::date AS week, anon_id, COUNT(*) AS n,
+            SELECT date_trunc('week', ts)::date AS week, anon_id, {_ENGAGED} AS engaged,
                    bool_or({_EXTERNAL_REFERRER}) AS from_outside, {_URL_ASKER} AS url_asker
             FROM app_events WHERE ts >= date_trunc('week', now()) - (:since)::interval AND anon_id NOT LIKE 'embed-%'
             GROUP BY 1, 2
         )
-        SELECT week, COUNT(*) FILTER (WHERE (n >= 2 OR from_outside) AND NOT url_asker) AS users,
-               COUNT(*) FILTER (WHERE (n = 1 AND NOT from_outside) OR url_asker) AS crawler_visits,
+        SELECT week, COUNT(*) FILTER (WHERE (engaged OR from_outside) AND NOT url_asker) AS users,
+               COUNT(*) FILTER (WHERE NOT ((engaged OR from_outside) AND NOT url_asker)) AS crawler_visits,
                COUNT(*) AS all_visitor_ids
         FROM v GROUP BY 1 ORDER BY 1 DESC
     """)
@@ -132,12 +139,12 @@ def build_usage_report(db: Session, weeks: int = 8) -> Dict[str, Any]:
     # URL were counted (Q11). Model calls and their cost stay in nl_query_log.
     nl = rows(f"""
         WITH v AS (
-            SELECT date_trunc('week', ts)::date AS week, anon_id, COUNT(*) AS n, bool_or({_EXTERNAL_REFERRER}) AS from_outside,
+            SELECT date_trunc('week', ts)::date AS week, anon_id, {_ENGAGED} AS engaged, bool_or({_EXTERNAL_REFERRER}) AS from_outside,
                    {_URL_ASKER} AS url_asker, COUNT(*) FILTER (WHERE event = 'nl_search') AS asked
             FROM app_events WHERE ts >= date_trunc('week', now()) - (:since)::interval AND anon_id NOT LIKE 'embed-%'
             GROUP BY 1, 2
         )
-        SELECT week, SUM(asked) FILTER (WHERE (n >= 2 OR from_outside) AND NOT url_asker)::int AS nl_searches
+        SELECT week, SUM(asked) FILTER (WHERE (engaged OR from_outside) AND NOT url_asker)::int AS nl_searches
         FROM v GROUP BY 1 ORDER BY 1 DESC
     """)
     top_pages = rows(f"""
