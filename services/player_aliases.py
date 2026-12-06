@@ -323,6 +323,10 @@ def search_players_with_aliases(
 
     except Exception as e:
         logger.error(f"Error in search_players_with_aliases: {e}")
+        try:
+            db.rollback()  # an aborted transaction would fail every later statement on this session
+        except Exception:
+            pass
         return []
 
 
