@@ -1601,8 +1601,12 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
     return result
 
 
+_MOHAMMAD = {"mohd", "md", "mohammed", "muhammad", "mohamed", "mohammad", "muhammed"}
+
+
 def _name_tokens(name: str) -> List[str]:
-    return [t for t in re.sub(r"[^a-z ]+", " ", (name or "").lower()).split() if t]
+    tokens = [t for t in re.sub(r"[^a-z ]+", " ", (name or "").lower()).split() if t]
+    return ["mohammad" if t in _MOHAMMAD else t for t in tokens]  # "Mohd Nabi" is Mohammad Nabi
 
 
 def _similar(a: str, b: str) -> float:
@@ -1615,24 +1619,30 @@ def plausible_player_match(asked: str, found: str) -> bool:
     """Whether a nearby name the search found is plausibly the player asked about, not a namesake.
 
     "noor ahmda" ~ Noor Ahmad, "Cam Green" ~ Cameron Green and "Varun chakraborty" ~ Varun Chakaravarthy pass; "Sahil Parakh"
-    -> Sahil Lotra, "Luvnith Sisodiya" -> Prem Sisodiya and "Siddharth Joon" -> S Siddharth (3 Dec 2026) don't.
+    -> Sahil Lotra, "Luvnith Sisodiya" -> Prem Sisodiya and "Siddharth Joon" -> S Siddharth (3 Dec 2026) don't, nor does
+    "Rohit Sharma" -> Mohit Sharma or "Mohammad Nabi" -> Mohammad Naim.
     """
     a, f = _name_tokens(asked), _name_tokens(found)
     if not a or not f:
         return False
     if len(a) == 1:  # a surname or a known-as name: "Narine", "Raghuvanshi"
         return any(_similar(a[0], t) >= 0.8 for t in f)
+    # A leading initial on the stored name the question didn't give: "Sai Sudharsan" ~ "B Sai Sudharsan".
+    if len(f) > len(a) and len(f[0]) <= 2 and len(a[0]) > 2:
+        f = f[1:]
     a_first, a_last, f_first, f_last = a[0], a[-1], f[0], f[-1]
     first_ok = (
         a_first == f_first
         or ((len(a_first) <= 2 or len(f_first) <= 2) and a_first[0] == f_first[0])  # initials: "JJ Bumrah"
         or a_first.startswith(f_first) or f_first.startswith(a_first)  # "Cam" / "Cameron"
-        or _similar(a_first, f_first) >= 0.8  # "Fin" / "Finn", "Gurjanpeet" / "Gurjapneet"
+        # A slip, same first letter: "Fin" / "Finn", "Gurjanpeet" / "Gurjapneet" (not Rohit / Mohit)
+        or (a_first[0] == f_first[0] and _similar(a_first, f_first) >= 0.8)
     )
     if first_ok and _similar(a_last, f_last) >= 0.8:
         return True
-    # Same first name, a surname spelt several ways: "Chakraborty" / "Chakaravarthy".
-    return a_first == f_first and len(a_first) > 2 and _similar(a_last, f_last) >= 0.7
+    # Same first name, a long surname spelt several ways: "Chakraborty" / "Chakaravarthy" (not Nabi / Naim).
+    return (a_first == f_first and len(a_first) > 2 and len(a_last) >= 6 and a_last[0] == f_last[0]
+            and _similar(a_last, f_last) >= 0.7)
 
 
 def stored_player_name(name: str, db: Session) -> Optional[str]:
@@ -1656,7 +1666,20 @@ def stored_player_name(name: str, db: Session) -> Optional[str]:
     return None
 
 
-def resolve_player_name(name: str, db: Session) -> Optional[str]:
+def player_ball_counts(name: str, db: Session) -> Dict[str, int]:
+    """Balls faced and bowled in the ball data (both indexed; no cap, so all-rounders don't tie)."""
+    return {column: int(db.execute(text(f"SELECT COUNT(*) FROM delivery_details WHERE {column} = :n"), {"n": name}).scalar() or 0)
+            for column in ("bat", "bowl")}
+
+
+def _rollback(db: Session) -> None:
+    try:
+        db.rollback()  # a failed statement leaves the transaction aborted for every later lookup
+    except Exception:
+        pass
+
+
+def resolve_player_name(name: str, db: Session, errors: Optional[List[str]] = None) -> Optional[str]:
     """One asked-for player as the data names him, or None when nobody plausible matches."""
     from services.player_aliases import search_players_with_aliases
 
@@ -1664,24 +1687,33 @@ def resolve_player_name(name: str, db: Session) -> Optional[str]:
         exact = stored_player_name(name, db)
         if exact:
             return exact
-        for candidate in search_players_with_aliases(name, db, limit=5):
-            if plausible_player_match(name, candidate["display_name"]):
-                return candidate["display_name"]
+        found = [c["display_name"] for c in search_players_with_aliases(name, db, limit=20)]
+        plausible = [c for c in dict.fromkeys(found) if plausible_player_match(name, c)]
+        # Whole-word hits first ("Narine" is Sunil Narine, not Narsingh Deonarine); among several ("kohli": Taruwar and Virat,
+        # "chahar", "pandya") the one with the most balls, as the search itself sorts alphabetically.
+        asked = set(_name_tokens(name))
+        pool = [c for c in plausible if asked <= set(_name_tokens(c))] or plausible
+        if len(pool) > 1:
+            pool.sort(key=lambda c: -sum(player_ball_counts(c, db).values()))
+        return pool[0] if pool else None
     except Exception as e:
         logger.warning(f"Failed to resolve player name '{name}': {e}")
+        _rollback(db)
+        if errors is not None:
+            errors.append(name)
         return name  # the database is unreachable: leave the name as asked, the run will say
-    return None
 
 
-def resolve_player_names(names: List[str], db: Session, unmatched: Optional[List[str]] = None) -> List[str]:
+def resolve_player_names(names: List[str], db: Session, unmatched: Optional[List[str]] = None,
+                         errors: Optional[List[str]] = None) -> List[str]:
     """Resolve LLM-generated player names against the database.
 
     A name nobody plausible matches stays as asked (it finds no balls) and goes on `unmatched`, so the answer can say so
-    instead of quietly showing another player.
+    instead of quietly showing another player. A name whose lookup failed goes on `errors` (the parse isn't cached).
     """
     resolved = []
     for name in names:
-        found = resolve_player_name(name, db)
+        found = resolve_player_name(name, db, errors)
         if found is None:
             resolved.append(name)
             if unmatched is not None:
@@ -1959,27 +1991,35 @@ def update_nl_query_feedback(
 
 
 _BARE_NAME = re.compile(r"^[a-z][a-z .'-]{1,40}$")
-# Words that make a short question something other than a name ("ipl 2026", "India", "Chatgpt" stay as they were).
-_NOT_A_NAME = re.compile(r"\b(ipl|bbl|psl|cpl|smat|t20i?s?|odis?|world|cup|final|india|vs|v|team|venue|stadium|batters?|bowlers?)\b")
+# Words that make a short question something other than a name ("ipl 2026", "India", "eden gardens" stay as they were).
+_NOT_A_NAME = re.compile(
+    r"\b(ipl|bbl|psl|cpl|smat|t20i?s?|odis?|world|cup|final|india|vs|v|team|teams|venue|stadium|ground|gardens|kings|"
+    r"indians|royals|capitals|titans|giants|riders|challengers|sunrisers|batters?|bowlers?|overs?|death|powerplay|middle|"
+    r"spin|spinners?|pace|pacers?|seam|sixes|fours|runs|wickets?|strike|economy|average|impact|wpa|raa|chase|chasing)\b"
+)
 
 
-def _bare_player_name(query: str, result: Dict[str, Any], db: Session) -> None:
+def _bare_player_name(query: str, result: Dict[str, Any], db: Session, errors: Optional[List[str]] = None) -> None:
     """A question that is only a player's name ("Jasprit Bumrah", "kohli", "Narine") is his record, as a batter or a bowler
     by where most of his balls are. The model used to return nothing for these, and the page showed nothing (5 Dec 2026).
     """
     filters = result.get("filters") or {}
-    if any(filters.get(k) for k in ("batters", "bowlers", "batting_teams", "bowling_teams", "venue", "leagues")):
-        return
+    if any(v not in (None, [], "", False) for k, v in filters.items() if k != "query_mode"):
+        return  # the model read something: leave it
     q = re.sub(r"\s+", " ", (query or "").strip().lower())
     if not _BARE_NAME.match(q) or len(q.split()) > 4 or _NOT_A_NAME.search(q):
         return
-    name = resolve_player_name(q, db)
-    if not name:
+    name = resolve_player_name(q, db, errors)
+    if not name or (errors and q in errors):
         return
-    counts = {}
-    for column in ("bat", "bowl"):
-        counts[column] = db.execute(text(
-            f"SELECT COUNT(*) FROM (SELECT 1 FROM delivery_details WHERE {column} = :n LIMIT 3000) x"), {"n": name}).scalar() or 0
+    try:
+        counts = player_ball_counts(name, db)
+    except Exception as e:
+        logger.warning(f"Failed to count balls for '{name}': {e}")
+        _rollback(db)
+        if errors is not None:
+            errors.append(name)
+        return
     if not counts["bat"] and not counts["bowl"]:
         return
     key, group = ("bowlers", "bowler") if counts["bowl"] > counts["bat"] else ("batters", "batter")
@@ -2044,12 +2084,13 @@ def parse_nl_query(query: str, db: Optional[Session] = None, fmt: Optional[str] 
 
         # Resolve player names against DB if session available
         unmatched: List[str] = []
+        lookup_errors: List[str] = []
         if db is not None:
             filters = result["filters"]
             for key in ["batters", "bowlers", "players"]:
                 if key in filters and isinstance(filters[key], list):
-                    filters[key] = resolve_player_names(filters[key], db, unmatched)
-            _bare_player_name(query, result, db)
+                    filters[key] = resolve_player_names(filters[key], db, unmatched, lookup_errors)
+            _bare_player_name(query, result, db, lookup_errors)
 
         result = _post_process_result(query, result, page_format=page_format)
         if unmatched:
@@ -2057,7 +2098,8 @@ def parse_nl_query(query: str, db: Optional[Session] = None, fmt: Optional[str] 
                                   *(f"No player called {name} in our data" for name in unmatched)]
         result["success"] = True
 
-        _set_cache(cache_query, result)
+        if not lookup_errors:  # a name the database couldn't look up this time shouldn't stick for the cache's life
+            _set_cache(cache_query, result)
         return result
 
     except json.JSONDecodeError as e:

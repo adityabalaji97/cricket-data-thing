@@ -73,6 +73,9 @@ LEGACY_BOWL_STYLE_CANONICAL_MAP = {
     "-": "UNKNOWN",
 }
 
+# And back, for the ball-data filter: some older delivery_details rows still carry the legacy code.
+_MODERN_TO_LEGACY_STYLE = {"OB": "RO", "LB": "RL", "SLA": "LO", "LWS": "LC"}
+
 VALID_QUERY_MODES = {"delivery", "batting_stats", "bowling_stats"}
 VALID_MATCH_OUTCOMES = {"win", "loss", "tie", "no_result"}
 VALID_TOSS_DECISIONS = {"bat", "field"}
@@ -2990,6 +2993,7 @@ def build_where_clause(
         # alone found only pre-2015 balls (Kohli v left-arm orthodox stopped in 2014, Dec 2026).
         styles = {str(v).strip().upper() for v in bowl_style if str(v).strip()}
         styles |= {LEGACY_BOWL_STYLE_CANONICAL_MAP[s] for s in styles if s in LEGACY_BOWL_STYLE_CANONICAL_MAP}
+        styles |= {_MODERN_TO_LEGACY_STYLE[s] for s in styles if s in _MODERN_TO_LEGACY_STYLE}  # older rows say LO
         conditions.append("dd.bowl_style = ANY(:bowl_style)")
         params["bowl_style"] = sorted(styles)
     

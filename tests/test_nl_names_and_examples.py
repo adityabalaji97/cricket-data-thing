@@ -26,13 +26,20 @@ class FakeDB:
 
     def __init__(self, alias=None, bat=(), bowl=(), balls=None, good=()):
         self.alias, self.bat, self.bowl, self.balls, self.good = alias or {}, set(bat), set(bowl), balls or {}, list(good)
+        self.fail_on, self.rollbacks = None, 0
+
+    def rollback(self):
+        self.rollbacks += 1
 
     def execute(self, sql, params=None):
         q, params = str(sql), params or {}
+        if self.fail_on and self.fail_on in q:
+            raise RuntimeError("statement timeout")
         if "FROM player_alias_map" in q:
             hit = self.alias.get(params["k"])
             return _Result([(hit,)] if hit else [])
         if "COUNT(*)" in q:
+            assert "LIMIT" not in q, "ball counts must not be capped"
             column = "bowl" if "WHERE bowl" in q else "bat"
             return _Result(scalar=self.balls.get((column, params["n"]), 0))
         if "FROM delivery_details WHERE bat" in q or "FROM delivery_details WHERE bowl" in q:
@@ -58,13 +65,16 @@ def test_plausible_match_accepts_spelling_slips():
     for asked, found in [("noor ahmda", "Noor Ahmad"), ("Cam Green", "Cameron Green"), ("Fin allen", "Finn Allen"),
                          ("Varun chakraborty", "Varun Chakaravarthy"), ("Vaibhav suryanvanshi", "Vaibhav Sooryavanshi"),
                          ("Gurjanpeet singh", "Gurjapneet Singh"), ("Raghuvanshi", "Angkrish Raghuvanshi"),
-                         ("JJ Bumrah", "Jasprit Bumrah")]:
+                         ("JJ Bumrah", "Jasprit Bumrah"), ("Mohd Nabi", "Mohammad Nabi"),
+                         ("Sai Sudharsan", "B Sai Sudharsan"), ("Mahendra Singh Dhoni", "MS Dhoni")]:
         assert nl2query.plausible_player_match(asked, found), (asked, found)
 
 
 def test_plausible_match_rejects_other_players():
     for asked, found in [("Sahil Parakh", "Sahil Lotra"), ("Luvnith Sisodiya", "Prem Sisodiya"),
-                         ("Siddharth Joon", "S Siddharth"), ("Sarthak Ranjan", "Sai Sarthak")]:
+                         ("Siddharth Joon", "S Siddharth"), ("Sarthak Ranjan", "Sai Sarthak"),
+                         ("Rohit Sharma", "Mohit Sharma"), ("Mohammad Nabi", "Mohammad Naim"),
+                         ("Rahul Chahar", "Deepak Chahar"), ("Tom Curran", "Sam Curran")]:
         assert not nl2query.plausible_player_match(asked, found), (asked, found)
 
 
@@ -185,5 +195,48 @@ def test_legacy_style_codes_also_match_the_modern_ones():
     assert _where(["RO", "RL", "LC"])["bowl_style"] == sorted(["RO", "RL", "LC", "OB", "LB", "LWS"])
 
 
-def test_modern_style_codes_are_unchanged():
-    assert _where(["SLA"])["bowl_style"] == ["SLA"]
+def test_other_style_codes_are_unchanged():
+    assert _where(["RFM"])["bowl_style"] == ["RFM"]
+
+
+def test_whole_word_hit_beats_a_near_one(monkeypatch):
+    _no_fuzzy(monkeypatch, ["Narsingh Deonarine", "Shivnarine Chanderpaul", "Sunil Narine"])
+    assert nl2query.resolve_player_names(["Narine"], FakeDB()) == ["Sunil Narine"]
+
+
+def test_several_whole_word_hits_pick_the_player_with_most_balls(monkeypatch):
+    _no_fuzzy(monkeypatch, ["Taruwar Kohli", "Virat Kohli"])
+    db = FakeDB(balls={("bat", "Taruwar Kohli"): 400, ("bat", "Virat Kohli"): 9000, ("bowl", "Virat Kohli"): 50})
+    assert nl2query.resolve_player_names(["kohli"], db) == ["Virat Kohli"]
+
+
+def test_all_rounder_with_thousands_of_balls_each_way_goes_by_the_larger(monkeypatch):
+    _no_fuzzy(monkeypatch)
+    db = FakeDB(alias={"hardik pandya": "Hardik Pandya"},
+                balls={("bat", "Hardik Pandya"): 4200, ("bowl", "Hardik Pandya"): 4900})
+    result = _parse(monkeypatch, "Hardik Pandya", db)
+    assert result["filters"]["bowlers"] == ["Hardik Pandya"]
+
+
+def test_a_failed_lookup_rolls_back_and_is_not_cached(monkeypatch):
+    _no_fuzzy(monkeypatch)
+    db = FakeDB(bat={"Atharva Taide"})
+    db.fail_on = "player_alias_map"
+    result = _parse(monkeypatch, "Atharva Taide v spin", db, {"batters": ["Atharva Taide"]})
+    assert result["filters"]["batters"] == ["Atharva Taide"] and db.rollbacks >= 1
+    assert not result.get("warnings")
+    assert nl2query._get_cached("ALL|Atharva Taide v spin") is None
+
+
+def test_bare_name_rescue_leaves_questions_the_model_read(monkeypatch):
+    _no_fuzzy(monkeypatch, ["Jasprit Bumrah"])
+    db = FakeDB(alias={"spin": "Should Not Be Used"})
+    result = _parse(monkeypatch, "spin", db, {"bowl_kind": ["spin bowler"]})
+    assert result["filters"].get("bowl_kind") == ["spin bowler"] and not result["filters"].get("bowlers")
+    for question in ("eden gardens", "death overs", "chennai super kings"):
+        result = _parse(monkeypatch, question, FakeDB())
+        assert not result["filters"].get("batters") and not result["filters"].get("bowlers"), question
+
+
+def test_modern_codes_also_match_older_rows_with_legacy_codes():
+    assert _where(["SLA"])["bowl_style"] == ["LO", "SLA"]
