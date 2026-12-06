@@ -658,6 +658,33 @@ def _diverging_form(rows, label_key, metric, data, parts, title, split_rows):
     return _form_base(data, layout="diverging", title=data["title"], metric=metric, rows=data["rows"]), title
 
 
+PAGE_ROWS = 10
+
+
+def _ranking_pages(rows, label_key, metric, data) -> List[Dict[str, Any]]:
+    """Ranks 1-10 and 11-20 as two images: same headline, "1/2" and "2/2" in the kicker, and one shared scale so
+    the second image's bars aren't stretched to fill it. A signed metric crossing zero is drawn diverging on both."""
+    from services.pack_charts import SIGNED
+
+    top = rows[:2 * PAGE_ROWS]
+    values = [float(r[metric]) for r in top]
+    diverging = metric in SIGNED and min(values) < 0 < max(values)
+    scale = max(abs(v) for v in values) or 1e-9
+    pages = []
+    for n, start in enumerate(range(0, len(top), PAGE_ROWS)):
+        chunk = top[start:start + PAGE_ROWS]
+        page_rows = [{"rank": start + i + 1, "label": _row_name(r, label_key), metric: float(r[metric]),
+                      "display": _value_text(metric, float(r[metric])), "highlight": start + i == 0}
+                     for i, r in enumerate(chunk)]
+        extra = {"kicker": f"{data['kicker']} · {n + 1}/{-(-len(top) // PAGE_ROWS)}", "scale_max": scale,
+                 "row_limit": PAGE_ROWS, "title": data["title"], "scope_in_title": data.get("scope_in_title")}
+        if diverging:
+            pages.append(_form_base(data, layout="diverging", metric=metric, rows=page_rows, **extra))
+        else:
+            pages.append({**data, **extra, "rows": page_rows})
+    return pages
+
+
 def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: str = "idea") -> Dict[str, Any]:
     """Run a planned idea. Returns {status: 'resolved', fact, snapshot} or {status: 'parked', note}."""
     from services.snapshots import create_static_snapshot
@@ -839,6 +866,16 @@ def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: st
     title = form_data[lead][1]
     chart_options = [{"form": f, "snapshot_id": snaps[f]["id"], "title": form_data[f][1],
                       "p": ranking["probabilities"].get(f)} for f in ranking["order"] if f in snaps]
+    # Make a graphic on a ranking longer than ten: ranks 1-10 and 11-20 as two images on one scale, offered first.
+    ranked_rows = [r for r in rows if not r.get("coverage_excluded")]
+    if created_by == "graphic" and not highlight and not time_rows and len(ranked_rows) > PAGE_ROWS:
+        pages = _ranking_pages(ranked_rows, label_key, metric, data)
+        page_snaps = [create_static_snapshot(
+            db, "ranking", page, title,
+            {"idea": idea_text, "params": query_params, "metric": metric, "title": title, "form": "pages", "page": n + 1},
+            created_by=created_by) for n, page in enumerate(pages)]
+        chart_options.insert(0, {"form": "pages", "snapshot_id": page_snaps[0]["id"], "title": title, "p": None,
+                                 "pages": [p["id"] for p in page_snaps]})
     fact = {
         "kind": "idea", "subject": name, "title": title,
         "numbers": {"value": round(value, 2), "rank": idx + 1, "total": total, "min_balls": params.get("min_balls"),

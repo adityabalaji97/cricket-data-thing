@@ -113,7 +113,9 @@ const QueryPage = ({ isMobile }) => {
   const filters = useMemo(() => parseUrlParams(location.search), [location.search]);
   const groupBy = useMemo(() => params.getAll('group_by'), [params]);
   const question = params.get('q') || '';
-  const measure = params.get('m');
+  // A link without ?m= (saved before measures like Impact existed, or from "Recently asked") reads the measure
+  // from its question, so "Highest aggregate batting impact…" ranks by Impact, not strike rate.
+  const measure = params.get('m') || measureAsked(params.get('q'));
   const live = hasQuery(filters, groupBy);
 
   const [text, setText] = useState(question || params.get('nl') || '');

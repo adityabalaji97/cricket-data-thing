@@ -58,9 +58,9 @@ export const fetchImageFiles = async (urls, baseName) => Promise.all(urls.map(as
 }));
 
 /** Share files (true), fall back to downloading them ('downloaded'), or false if the viewer cancelled. */
-export const shareFiles = async (files, title) => {
+export const shareFiles = async (files, title, { download = false } = {}) => {
   try {
-    if (navigator.canShare && navigator.canShare({ files })) {
+    if (!download && navigator.canShare && navigator.canShare({ files })) {
       await navigator.share({ files, title: title || 'Hindsight' });
       return true;
     }

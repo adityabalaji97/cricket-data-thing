@@ -95,10 +95,11 @@ function barsBody(size, data) {
   const hi = all.findIndex((r) => r.highlight === true);
   if (hi >= maxRows) rows = [...rows.slice(0, maxRows - 1), all[hi]];
   const values = rows.map((r) => r[metric]);
-  const max = Math.max(...values.map(Math.abs), 1e-9);
+  // data.scale_max: one of two images (ranks 1-10, 11-20) keeps the first image's scale, uncompressed.
+  const max = data.scale_max || Math.max(...values.map(Math.abs), 1e-9);
   const min = Math.min(...values);
   // Compress the axis when all values are close (e.g. control % 80-90) so differences show.
-  const floor = min > 0 && (max - min) / max < 0.25 ? min * 0.9 : 0;
+  const floor = !data.scale_max && min > 0 && (max - min) / max < 0.25 ? min * 0.9 : 0;
   const highlight = (data.highlight || '').toLowerCase();
   return h('div', { flexDirection: 'column', marginTop: size.height < size.width ? 24 : 34, gap: extra ? Math.round(size.gap * 0.5) : size.gap },
     // The line under the headline repeats it when the headline already says what the chart is.
@@ -248,9 +249,11 @@ function statBody(size, data) {
 // Bars either side of zero for signed metrics (Impact, RAA, WPA): below-average reads as below.
 function divergingBody(size, data) {
   const metric = data.metric;
-  const rows = (data.rows || []).filter((r) => typeof r[metric] === 'number').slice(0, size.rows);
-  const max = Math.max(...rows.map((r) => Math.abs(r[metric])), 1e-9);
-  return h('div', { flexDirection: 'column', marginTop: 34, gap: size.gap },
+  // A full page (data.row_limit) gets up to two extra rows on the tall sizes, drawn tighter, like the bars.
+  const extra = data.row_limit && size.height >= size.width ? Math.min(2, Math.max(0, data.row_limit - size.rows)) : 0;
+  const rows = (data.rows || []).filter((r) => typeof r[metric] === 'number').slice(0, size.rows + extra);
+  const max = data.scale_max || Math.max(...rows.map((r) => Math.abs(r[metric])), 1e-9);
+  return h('div', { flexDirection: 'column', marginTop: 34, gap: extra ? Math.round(size.gap * 0.5) : size.gap },
     data.scope_in_title ? null : h('div', { color: C.mid, fontSize: size.small }, [data.metric_label || metricLabel(metric), ...chipsFor(data)].join(' · ')),
     rows.map((r, i) => {
       const v = r[metric];
