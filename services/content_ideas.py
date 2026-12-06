@@ -441,7 +441,7 @@ def _scope(parts: Dict[str, str]) -> str:
 
 def _form_base(data: Dict[str, Any], **extra) -> Dict[str, Any]:
     keep = ("kicker", "subtitle", "filter_chips", "group_by", "hindsight_url", "total_rows", "source", "metric_label",
-            "footnote")
+            "footnote", "scope_in_title")
     return {**{k: data[k] for k in keep if k in data}, **extra}
 
 
@@ -769,10 +769,12 @@ def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: st
                             f"{parts['window']}: {_split_label(label_key, row.get(label_key))}, {_value_phrase(metric, value)}")
 
     # The image: the top rows, with the subject swapped in at its true rank when it is lower.
-    shown = list(range(min(8, len(rows)))) if idx < 8 else list(range(7)) + [idx]
+    # A one-line headline leaves room for ten rows (img.mjs draws them tighter); a named subject keeps eight.
+    cap = 8 if highlight or time_rows else 10
+    shown = list(range(min(cap, len(rows)))) if idx < cap else list(range(cap - 1)) + [idx]
     fmt_label = {"ODI": "ODI", "T20": "T20"}.get(params.get("fmt"), "")
     data = {
-        "title": headline, "kicker": " · ".join(filter(None, [fmt_label, *(g.replace("_", " ") + "s" for g in params["group_by"])])),
+        "title": headline, "scope_in_title": not highlight and not (time_rows and parts["who"]), "kicker": " · ".join(filter(None, [fmt_label, *(g.replace("_", " ") + "s" for g in params["group_by"])])),
         "subtitle": full.get("subtitle"), "filter_chips": full.get("filter_chips") or [],
         "group_by": params["group_by"], "query_mode": "ranking",
         "columns": ["rank", "label", metric, "display"], "metric_columns": [metric], "metric_label": metric_label(metric),

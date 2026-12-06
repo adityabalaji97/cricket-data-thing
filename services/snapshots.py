@@ -145,7 +145,8 @@ def _filter_phrase(params: Dict[str, Any]) -> str:
         out += f" off {_and([FAMILIES[f.upper()][0].lower() for f in params['shot_family'] if f.upper() in FAMILIES])} shots"
     if params.get("shot"):
         out += f" off {_and(params['shot'])} shots"
-    if params.get("bowl_kind"):
+    # Ranking bowlers, the kind describes them ("pace bowlers", in title_parts), not who they bowled against.
+    if params.get("bowl_kind") and "bowler" not in (params.get("group_by") or []):
         kinds = [k.split()[0] for k in params["bowl_kind"]]  # "pace bowler" -> "pace"
         out += f" against {_and(kinds)}"
     if params.get("bowl_style"):
@@ -183,7 +184,10 @@ def _team_scope(params: Dict[str, Any], league: str, groups: str) -> Dict[str, s
     bat, bowl, either = params.get("batting_teams") or [], params.get("bowling_teams") or [], params.get("teams") or []
     own = bat if group_by & _BAT_SIDE_GROUPS else bowl if group_by & _BOWL_SIDE_GROUPS else []
     other = bowl if group_by & _BAT_SIDE_GROUPS else bat if group_by & _BOWL_SIDE_GROUPS else []
-    scope = " ".join(filter(None, [_team_short(own), groups])) + (f" in {league}" if league else "") if own and groups else ""
+    # A franchise implies its league ("RCB batters", not "RCB batters in IPL"); a national side doesn't imply the
+    # format, so "India batters in T20I" keeps it.
+    shown_league = "" if params.get("leagues") else league
+    scope = " ".join(filter(None, [_team_short(own), groups])) + (f" in {shown_league}" if shown_league else "") if own and groups else ""
     phrase = ""
     if other:
         phrase += f" against {_team_short(other)}"
@@ -220,6 +224,9 @@ def title_parts(params: Dict[str, Any], coverage: Optional[Dict[str, Any]] = Non
                  else f" from over {lo + 1}" if lo is not None else f" up to over {hi + 1}")
     league = ", ".join(params.get("leagues") or []) or _FORMAT_LABELS.get(str(params.get("fmt") or "").upper()) or ""
     groups = " & ".join(_plural(g) for g in params.get("group_by") or [] if g != "match_id")
+    if params.get("bowl_kind") and "bowler" in (params.get("group_by") or []):
+        groups = f"{_and([k.split()[0] for k in params['bowl_kind']])} {groups}"   # "pace bowlers"
+        scope = " ".join(filter(None, [league, groups]))
     return {
         **_team_scope(params, league, groups),
         "who": ", ".join(who[:2]),
