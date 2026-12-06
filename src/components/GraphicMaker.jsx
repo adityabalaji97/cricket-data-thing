@@ -20,7 +20,12 @@ const SHOWN = 8;
 // a bowler's average / strike rate.
 const ascending = (metric, groupBy) => metric === 'economy'
   || (groupBy.some((g) => g === 'bowler' || g === 'bowling_team') && ['average', 'strike_rate'].includes(metric));
-const fmt = (v) => (Number.isInteger(v) ? String(v) : Number(v).toFixed(Math.abs(v) >= 100 ? 0 : 1));
+// Signed measures (Impact, WPA, RAA) keep their sign and enough decimals: WPA -0.01 isn't "-0.0".
+const SIGNED_DP = { wpa: 2, waa: 2, waa_per_100: 2, impact: 1, impact_per_100: 1, impact_per_innings: 1, raa: 1, raa_per_100: 1 };
+const fmt = (v, metric) => {
+  if (metric in SIGNED_DP) return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Number(v)).toFixed(SIGNED_DP[metric])}`;
+  return Number.isInteger(v) ? String(v) : Number(v).toFixed(Math.abs(v) >= 100 ? 0 : 1);
+};
 
 /**
  * "Make a graphic" from the result on screen: the same chart forms and phone-sized share images
@@ -109,7 +114,7 @@ const GraphicMaker = ({ open, onClose, apiQueryString, rows, groupBy, defaultMet
                       color: on ? qbColors.accent : qbColors.textHi, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {r.name}
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: qbColors.textLo, fontVariantNumeric: 'tabular-nums' }}>{fmt(r.value)}</Typography>
+                    <Typography sx={{ fontSize: 13, color: qbColors.textLo, fontVariantNumeric: 'tabular-nums' }}>{fmt(r.value, metric)}</Typography>
                   </ButtonBase>
                 );
               })}

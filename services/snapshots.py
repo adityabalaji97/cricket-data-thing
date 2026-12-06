@@ -93,7 +93,8 @@ def params_from_query_string(query_string: str) -> Dict[str, Any]:
     raw: Dict[str, list] = {}
     for key, value in parse_qsl(query_string.lstrip("?"), keep_blank_values=False):
         raw.setdefault(key, []).append(value)
-    for key in ("limit", "offset", "show_summary_rows", "striker_batter_type", "non_striker_batter_type"):
+    # nl_ref ties a run to the typed question's log row (routers/nl2query.py): bookkeeping, not part of the query.
+    for key in ("limit", "offset", "show_summary_rows", "striker_batter_type", "non_striker_batter_type", "nl_ref"):
         raw.pop(key, None)
     params: Dict[str, Any] = {}
     for key, values in raw.items():
