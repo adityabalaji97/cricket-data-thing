@@ -69,7 +69,9 @@ def valid_forms(shape: Dict[str, Any]) -> List[str]:
 # is a scatter, a two-way split is a dumbbell, parts of a whole are a stacked bar, zones are a field.
 # In production Jev ranked bars over the line for "impact by season" (59/41) and over the scatter for
 # "average v strike rate" (88/1), so a structural form leads and Jev orders the rest.
-STRUCTURAL = ("field", "line", "scatter", "dumbbell", "stacked")
+# A signed metric (Impact, WPA) with players on both sides of zero is a diverging chart: above or below average is
+# the reading, and ranked bars from zero would hide everyone below it.
+STRUCTURAL = ("field", "diverging", "line", "scatter", "dumbbell", "stacked")
 
 
 def rank_forms(idea: str, shape: Dict[str, Any], forms: List[str]) -> Dict[str, Any]:

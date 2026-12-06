@@ -34,11 +34,21 @@ const Rows = ({ rows }) => (
   </Box>
 );
 
-const Ranked = ({ rows, lowerBetter }) => {
+// Signed measures (Impact, WPA) draw from a centre line: right of it is above average, left below.
+const barSx = (r, max, signed) => {
+  const share = Math.min(1, Math.abs(r.num || 0) / max);
+  const color = r.rank === 1 ? colors.accent : signed && (r.num || 0) < 0 ? '#e66767' : '#5b6b85';
+  if (!signed) return { left: 0, width: `${Math.max(4, 100 * share)}%`, bgcolor: color };
+  const w = Math.max(2, 50 * share);
+  return { left: (r.num || 0) >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, bgcolor: color };
+};
+
+const Ranked = ({ rows, lowerBetter, signed }) => {
   const nums = rows.map((r) => r.num).filter((n) => n != null);
-  const max = Math.max(...nums, 1);
+  const max = Math.max(...nums.map((n) => (signed ? Math.abs(n) : n)), signed ? 1e-9 : 1);
   return (
-    <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+    // Ten rows tall, then it scrolls: the whole ranking in order, not a top ten.
+    <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, maxHeight: rows.length > 10 ? 560 : 'none', overflowY: 'auto', overscrollBehavior: 'contain' }}>
       {rows.map((r) => (
         <Box component="li" key={r.label}
           sx={{ display: 'grid', gridTemplateColumns: '18px minmax(0, 1fr) 64px 50px', columnGap: 1, alignItems: 'center', py: 0.8,
@@ -48,8 +58,9 @@ const Ranked = ({ rows, lowerBetter }) => {
             <Box sx={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.label}</Box>
             <Box sx={{ color: colors.textLo, fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.detail}</Box>
           </Box>
-          <Box sx={{ height: 10, bgcolor: 'rgba(255,255,255,.05)', borderRadius: '4px', overflow: 'hidden' }}>
-            <Box sx={{ height: '100%', width: `${Math.max(4, (100 * (r.num || 0)) / max)}%`, borderRadius: '4px', bgcolor: r.rank === 1 ? colors.accent : '#5b6b85' }} />
+          <Box sx={{ position: 'relative', height: 10, bgcolor: 'rgba(255,255,255,.05)', borderRadius: '4px', overflow: 'hidden' }}>
+            {signed && <Box sx={{ position: 'absolute', left: 'calc(50% - 1px)', top: 0, width: 2, height: '100%', bgcolor: 'rgba(255,255,255,.35)' }} />}
+            <Box sx={{ position: 'absolute', top: 0, height: '100%', borderRadius: '4px', ...barSx(r, max, signed) }} />
           </Box>
           <Box sx={{ fontFamily: fonts.mono, fontSize: 14, textAlign: 'right' }}>{r.value}</Box>
         </Box>
@@ -115,7 +126,7 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
       )}
       {answer.type === 'zones' && <ScoringWheel zones={answer.zones} hand={answer.hand} strikeRate={answer.overallSr} />}
       {answer.type === 'single' && answer.tiles && <Tiles r={answer.tiles} measure={answer.measure} />}
-      {answer.type === 'ranked' && <Ranked rows={answer.rows} lowerBetter={lowerBetter} />}
+      {answer.type === 'ranked' && <Ranked rows={answer.rows} lowerBetter={lowerBetter} signed={Boolean(MEASURES[answer.measure]?.signed)} />}
       {answer.type !== 'ranked' && answer.rows?.length > 0 && <Rows rows={answer.rows} />}
       {answer.type !== 'empty' && (
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, color: colors.textLo, fontSize: 11.5 }}>
