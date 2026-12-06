@@ -826,6 +826,39 @@ def _match_and_exclusion_conditions(params, db, match_col, bat_col, bowl_col, ma
     return conditions
 
 
+
+def bat_pos_cte_sql(legacy: bool = False, scope: str = "") -> str:
+    """The bat_pos CTE: each batter's place in the order, from when he first stood at the crease (on strike or at the
+    non-striker's end; on the same ball the striker comes first). Ranking by first ball faced put a No. 3 who came in
+    on strike after an early wicket ahead of the non-striking opener, and left an opener run out before facing
+    unranked. delivery_details spells non-strikers the old way ('V Kohli' beside bat 'Virat Kohli'), so both ends go
+    through player_alias_map before ranking; rows come back keyed by the stored bat name, as the joins expect.
+    `scope` (an 'AND ...' clause) limits it to the query's matches instead of the whole table."""
+    if legacy:  # one spelling per player in the legacy table
+        return f"""bat_pos AS (
+            SELECT match_id, innings, batter, DENSE_RANK() OVER (PARTITION BY match_id, innings ORDER BY MIN(k)) AS pos
+            FROM (SELECT match_id, innings, batter, (over * 100 + ball) * 2 AS k FROM deliveries WHERE batter IS NOT NULL{scope}
+                  UNION ALL
+                  SELECT match_id, innings, non_striker, (over * 100 + ball) * 2 + 1 FROM deliveries WHERE non_striker IS NOT NULL{scope}) x
+            GROUP BY match_id, innings, batter
+        ),
+        """
+    canon = lambda col: f"COALESCE((SELECT am.canonical_name FROM player_alias_map am WHERE am.name_key = LOWER({col})), {col})"
+    return f"""bat_pos AS (
+            SELECT b.p_match, b.inns, b.bat, r.pos
+            FROM (SELECT DISTINCT p_match, inns, bat FROM delivery_details WHERE bat IS NOT NULL{scope}) b
+            JOIN (SELECT p_match, inns, who, DENSE_RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(k)) AS pos
+                  FROM (SELECT p_match, inns, {canon("bat")} AS who, (over * 100 + ball) * 2 AS k
+                        FROM delivery_details WHERE bat IS NOT NULL{scope}
+                        UNION ALL
+                        SELECT p_match, inns, {canon("non_striker")}, (over * 100 + ball) * 2 + 1
+                        FROM delivery_details WHERE non_striker IS NOT NULL{scope}) x
+                  GROUP BY p_match, inns, who) r
+              ON r.p_match = b.p_match AND r.inns = b.inns AND r.who = {canon("b.bat")}
+        ),
+        """
+
+
 def query_legacy_ungrouped(where_clause, params, limit, offset, db, merge_order=False):
     """Query legacy deliveries table for individual records.
 
@@ -968,7 +1001,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     scope_where = where_clause  # before the dimension filters, whose columns need the dimension joins
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
-            query_dimensions.filter_sql(dimension_filters, ldims, query_params, prefix="ldimf"))
+            query_dimensions.filter_sql(dimension_filters, {**ldims, **query_dimensions.FILTER_ONLY}, query_params, prefix="ldimf"))
     dim_cte_prefix = (",\n        ".join(dim_ctes) + ",\n        ") if dim_ctes else ""
     dim_join = " ".join(dim_joins)
 
@@ -982,18 +1015,11 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
         parent_partition_sql = "NULL::bigint"
     final_select_groups = ", ".join(f"g.{col} as {col}" for col in group_by)
 
-    needs_bat_pos = "batting_position" in group_by
+    needs_bat_pos = "batting_position" in group_by or any(f[0] == "batting_position" for f in dimension_filters)
     bat_pos_cte = ""
     bat_pos_join = ""
     if needs_bat_pos:
-        bat_pos_cte = """bat_pos AS (
-            SELECT match_id, innings, batter,
-                   DENSE_RANK() OVER (PARTITION BY match_id, innings ORDER BY MIN(over*6 + ball)) AS pos
-            FROM deliveries
-            WHERE batter IS NOT NULL
-            GROUP BY match_id, innings, batter
-        ),
-        """
+        bat_pos_cte = bat_pos_cte_sql(legacy=True)
         bat_pos_join = "LEFT JOIN bat_pos bp ON bp.match_id = d.match_id AND bp.innings = d.innings AND bp.batter = d.batter"
 
     needs_partner_canon = ("partnership" in group_by) or ("non_striker" in group_by)
@@ -3664,18 +3690,11 @@ def handle_grouped_query(
 
     # batting_position needs an aux CTE that ranks batters by first-ball order
     # within each innings. Compute it once over the full table and LEFT JOIN.
-    needs_bat_pos = "batting_position" in group_by
+    needs_bat_pos = "batting_position" in group_by or any(f[0] == "batting_position" for f in (dimension_filters or []))
     bat_pos_cte = ""
     bat_pos_join = ""
     if needs_bat_pos:
-        bat_pos_cte = """bat_pos AS (
-            SELECT p_match, inns, bat,
-                   DENSE_RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(over*6 + ball)) AS pos
-            FROM delivery_details
-            WHERE bat IS NOT NULL
-            GROUP BY p_match, inns, bat
-        ),
-        """
+        bat_pos_cte = bat_pos_cte_sql(scope=f" AND p_match IN (SELECT DISTINCT dd.p_match FROM delivery_details dd {join_clause} {where_clause})")
         bat_pos_join = "LEFT JOIN bat_pos bp ON bp.p_match = dd.p_match AND bp.inns = dd.inns AND bp.bat = dd.bat"
 
     # Partnership / non_striker grouping: player_aliases JOIN canonicalizes
@@ -3723,9 +3742,10 @@ def handle_grouped_query(
     computed_joins.extend(dim_joins)
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
-            query_dimensions.filter_sql(dimension_filters, dims, params)
+            query_dimensions.filter_sql(dimension_filters, {**dims, **query_dimensions.FILTER_ONLY}, params)
         )
-    uses_dimensions = any(n in dims for n in dim_names)
+    # A filter-only name counts too: the summary rows don't carry its joins.
+    uses_dimensions = any(n in dims or n in query_dimensions.FILTER_ONLY for n in [f[0] for f in dimension_filters]) or any(n in dims for n in dim_names)
 
     computed_cte_prefix = ""
     if computed_ctes:
@@ -4190,14 +4210,7 @@ def generate_summary_data(where_clause, params, group_by, ball_defs, db, total_b
             summary_bat_pos_cte = ""
             summary_bat_pos_join = ""
             if summary_needs_bat_pos:
-                summary_bat_pos_cte = """WITH bat_pos AS (
-                    SELECT p_match, inns, bat,
-                           DENSE_RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(over*6 + ball)) AS pos
-                    FROM delivery_details
-                    WHERE bat IS NOT NULL
-                    GROUP BY p_match, inns, bat
-                )
-                """
+                summary_bat_pos_cte = "WITH " + bat_pos_cte_sql().rstrip().rstrip(",") + "\n                "
                 summary_bat_pos_join = "LEFT JOIN bat_pos bp ON bp.p_match = dd.p_match AND bp.inns = dd.inns AND bp.bat = dd.bat"
 
             summary_needs_partner_canon = ("partnership" in summary_group_by) or ("non_striker" in summary_group_by)
@@ -4230,7 +4243,7 @@ def generate_summary_data(where_clause, params, group_by, ball_defs, db, total_b
                 if summary_bat_pos_cte:
                     # Strip the trailing newline/whitespace from bat_pos block,
                     # extract its CTE body, and merge.
-                    bat_pos_body = "bat_pos AS (SELECT p_match, inns, bat, DENSE_RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(over*6 + ball)) AS pos FROM delivery_details WHERE bat IS NOT NULL GROUP BY p_match, inns, bat)"
+                    bat_pos_body = bat_pos_cte_sql().rstrip().rstrip(",")
                     all_ctes = [bat_pos_body] + summary_computed_ctes
                     summary_bat_pos_cte = "WITH " + ",\n                ".join(all_ctes) + "\n                "
                 else:
@@ -4455,7 +4468,7 @@ def _run_deliveries_query_uncached(
                             exclude_bowlers=exclude_bowlers, having=having),
         )
     try:
-        parsed_dimension_filters = query_dimensions.parse_filters(dimension_filters, query_dimensions.DIMENSION_NAMES)
+        parsed_dimension_filters = query_dimensions.parse_filters(dimension_filters, query_dimensions.FILTER_NAMES)
     except query_dimensions.DimensionFilterError as exc:
         raise QueryValidationError(str(exc))
     from services.metric_thresholds import ThresholdError, parse as parse_thresholds
