@@ -218,7 +218,14 @@ COUNT_METRICS = {"runs", "balls", "wickets", "sixes", "fours", "dots", "boundari
                  "fifties", "hundreds", "catches", "dismissals"}
 
 
+# Signed contextual metrics read as above or below average: always carry the sign, one fixed precision.
+_SIGNED_DP = {"impact": 1, "impact_per_100": 1, "impact_per_innings": 1, "raa": 1, "raa_per_100": 1,
+              "waa": 2, "waa_per_100": 2, "wpa": 2}
+
+
 def _value_text(metric: str, value: float) -> str:
+    if metric in _SIGNED_DP:
+        return f"{value:+.{_SIGNED_DP[metric]}f}"
     if metric.endswith("percentage"):
         return f"{value:.1f}%"
     if metric in COUNT_METRICS or float(value).is_integer():
@@ -642,7 +649,23 @@ def _diverging_form(rows, label_key, metric, data, parts, title, split_rows):
         title = (f"{parts['who']}: {metric_label(metric).lower()} {_value_text(metric, float(best[metric]))} "
                  f"{_split_label(label_key, best.get(label_key)).lower()}, {_value_text(metric, float(worst[metric]))} "
                  f"{_split_label(label_key, worst.get(label_key)).lower()}")
-    return _form_base(data, layout="diverging", title=title, metric=metric, rows=data["rows"]), title
+    return _form_base(data, layout="diverging", title=title, metric=metric,
+                      rows=_diverging_rows(rows, label_key, metric, data)), title
+
+
+def _diverging_rows(rows, label_key, metric, data, cap: int = 8):
+    """The top of the ranking and its bottom: for Impact or WPA the players below zero are the other half of
+    the story, so they keep their place (with their true rank) instead of being cut after the top eight."""
+    if len(rows) <= cap:
+        idx = list(range(len(rows)))
+    else:
+        negatives = [i for i, r in enumerate(rows) if float(r[metric]) < 0]
+        tail = negatives[-3:]
+        idx = list(range(cap - len(tail))) + tail
+    subject = next((r["label"] for r in data["rows"] if r.get("highlight")), None)
+    return [{"rank": i + 1, "label": _row_name(rows[i], label_key), metric: float(rows[i][metric]),
+             "display": _value_text(metric, float(rows[i][metric])),
+             "highlight": subject is not None and _row_name(rows[i], label_key) == subject} for i in idx]
 
 
 def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: str = "idea") -> Dict[str, Any]:
@@ -762,7 +785,8 @@ def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: st
         "hindsight_url": full.get("hindsight_url"), "total_rows": total, "source": "ball-by-ball",
         # Next to "Data as of" on the image: what was filtered, how complete the tagged data is for
         # the subject, and what a shot family contains.
-        "footnote": _footnote(params, row, name, coverage, full.get("coverage_tags") or [], full.get("filter_chips") or []),
+        "footnote": _footnote(params, row, name, coverage, full.get("coverage_tags") or [], full.get("filter_chips") or [],
+                              metric=metric),
     }
     # Chart forms (services/pack_charts): every form the data supports gets its own snapshot so the
     # admin page can switch; Jev (or the rule order) picks which one the pack leads with.
@@ -774,7 +798,8 @@ def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: st
              "has_subject": bool(highlight or mentions), "scatter": axes,
              "entities": len({r.get(label_key) for r in rows}),
              "split_values": len({r.get(split_key) for r in rows}) if split_key else 0,
-             "mixed_signs": any(float(r[metric]) < 0 for r in rows[:8]) and any(float(r[metric]) > 0 for r in rows[:8])}
+             # Across every ranked row: a list of positives with one player below zero is still a diverging story.
+             "mixed_signs": any(float(r[metric]) < 0 for r in rows) and any(float(r[metric]) > 0 for r in rows)}
     forms = pack_charts.valid_forms(shape) or ["bars"]
     ranking = pack_charts.rank_forms(idea_text, shape, forms)
     form_data = {"bars": (data, title)}
@@ -833,12 +858,16 @@ def _tag_columns(row: Dict[str, Any], coverage: Optional[Dict[str, Any]], tags: 
     return cols + [t for t in tags if t not in cols]
 
 
-def _footnote(params, row, name, coverage, tags, chips) -> str:
+def _footnote(params, row, name, coverage, tags, chips, metric: Optional[str] = None) -> str:
     """"ODI · 2001–2026 · control data: 99.9% of Gill and Kohli's balls (90% min) · Pull / hook = ..."."""
     from services.coverage import TAG_LABELS
     from services.shot_families import FAMILIES
 
     parts = [c for c in chips if c and not str(c).startswith("All formats")][:3]
+    if metric in _SIGNED_DP:
+        # Impact, RAA and WPA follow Himanish Ganjoo's T20 Primer: credit it on every image. The chips are already
+        # on the line above the chart, so the credit takes their place instead of wrapping onto a third line.
+        parts = ["Impact & WPA: Himanish Ganjoo's T20 Primer"]
     for tag in _tag_columns(row, coverage, tags):
         pct = row.get(f"{tag}_coverage_pct")
         if pct is not None:

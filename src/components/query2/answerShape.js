@@ -17,13 +17,24 @@ export const MEASURES = {
   wickets: { label: 'Wickets', short: 'wkts', format: 'int', better: 'higher' },
   // A team's score: runs (extras included) over innings. The query builder's rows carry innings_count (Q9).
   runs_per_innings: { label: 'Runs an innings', short: 'an innings', format: 'dec1', better: 'higher' },
+  // Himanish Ganjoo's T20 Primer measures: signed, above or below an average player in the same game state.
+  impact: { label: 'Impact', short: 'Impact', format: 'signed1', better: 'higher', signed: true },
+  wpa: { label: 'WPA', short: 'WPA', format: 'signed2', better: 'higher', signed: true },
+  raa: { label: 'Runs above average', short: 'RAA', format: 'signed1', better: 'higher', signed: true },
 };
 
 /** The measure a question's words name when the parser can't: "average score", "runs per innings" (13 Nov 2026:
  * "Average scores in powerplay of all teams in IPL 2026" was asked three ways and answered with strike rate). */
-export const measureAsked = (text) => (
-  /\b(average|avg|mean)\s+(\w+\s+)?(score|total)s?\b|\b(score|total|runs)s?\s+(per|an?|each)\s+innings\b/i.test(text || '')
-    ? 'runs_per_innings' : null);
+export const measureAsked = (text) => {
+  const t = text || '';
+  if (/\b(average|avg|mean)\s+(\w+\s+)?(score|total)s?\b|\b(score|total|runs)s?\s+(per|an?|each)\s+innings\b/i.test(t)) return 'runs_per_innings';
+  // The Primer measures by name: "highest impact", "most WPA", "win probability added", "runs above average".
+  if (/\bwpa\b|win\s+prob(ability)?\s+added/i.test(t)) return 'wpa';
+  if (/\braa\b|runs\s+above\s+average/i.test(t)) return 'raa';
+  // "the impact player era" / "impact subs" is a rule change, not the measure.
+  if (/\bimpact\b(?!\s+(player|sub))/i.test(t)) return 'impact';
+  return null;
+};
 
 export const fmtValue = (v, format) => {
   if (v == null || Number.isNaN(Number(v))) return '–';
@@ -31,6 +42,7 @@ export const fmtValue = (v, format) => {
   if (format === 'dec2') return n.toFixed(2);
   if (format === 'dec1') return n.toFixed(1);
   if (format === 'pct0') return `${Math.round(n)}%`;
+  if (format === 'signed1' || format === 'signed2') return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(format === 'signed1' ? 1 : 2)}`;
   return Math.round(n).toLocaleString('en-US');
 };
 
@@ -88,11 +100,21 @@ const subjectOf = (filters) => {
   return null;
 };
 
+/** Which ranks a ranked answer lists: the top ten, or for a signed measure (Impact, WPA) the top seven and the three
+ * lowest when they're below zero, so the players who cost their side aren't cut off the bottom. */
+export const shownRanks = (rows, mKey, M) => {
+  const n = rows.length;
+  if (!M?.signed || n <= 10) return [...Array(Math.min(10, n)).keys()];
+  const tail = [n - 3, n - 2, n - 1].filter((i) => (metricOf(rows[i], mKey) ?? 0) < 0);
+  return [...Array(10 - tail.length).keys(), ...tail];
+};
+
 /**
  * The answer for a result: {type, measure, sentence:[[text, strong?]...], chart:{visual, payload}|null, rows, note}.
  * type: 'single' | 'time' | 'pitch' | 'ranked' | 'bars' | 'table'.
  */
-export const ASKABLE = ['wickets', 'economy', 'strike_rate', 'average', 'dot_percentage', 'boundary_percentage', 'runs_per_innings'];
+export const ASKABLE = ['wickets', 'economy', 'strike_rate', 'average', 'dot_percentage', 'boundary_percentage', 'runs_per_innings',
+  'impact', 'wpa', 'raa'];
 
 export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null) => {
   // A group with one value across every row (by batter when the question names one batter) says nothing: drop it.
@@ -205,6 +227,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null)
     const what = GROUP_WORDS[g[0]] || g[0];
     const how = mKey === 'economy' ? ['is the cheapest', `${val(top)} an over`] : mKey === 'wickets' ? ['has the most wickets', val(top)]
       : mKey === 'runs_per_innings' ? [lowerBetter ? 'concedes fewest' : 'scores most', `${val(top)} an innings`]
+      : M.signed ? ['leads', `${M.short} ${val(top)}`]
       : [lowerBetter ? 'is lowest' : 'leads', `${M.label.toLowerCase()} ${val(top)}`];
     // Too close to call a leader: 3 strike-rate points, 0.3 an over, or about 2% of anything else.
     const gap = second ? Math.abs(num(top) - num(second)) : Infinity;
@@ -217,7 +240,10 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null)
         S(second ? `, then ${String(second[g[0]]).split(' ').slice(-1)[0]} (${val(second)}).` : '.')];
     return {
       type: 'ranked', measure: mKey, sentence,
-      rows: rows.slice(0, 10).map((r, i) => ({ rank: i + 1, label: String(r[g[0]]), detail: detailOf(r, persp, mKey), value: val(r), num: metricOf(r, mKey), row: r })),
+      rows: shownRanks(rows, mKey, M).map((i) => {
+        const r = rows[i];
+        return { rank: i + 1, label: String(r[g[0]]), detail: detailOf(r, persp, mKey), value: val(r), num: metricOf(r, mKey), row: r };
+      }),
       note: `${rows.length} ${what}s${floor ? `, ${floor}+ balls` : ''} · ${lowerBetter ? 'lower is better' : 'higher is better'}`,
     };
   }
