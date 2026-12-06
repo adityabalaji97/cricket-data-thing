@@ -104,16 +104,15 @@ test('one row states its value with its scope, not "X leads"', () => {
   expect(a.sentence.map(([t]) => t).join('')).toBe('Virat Kohli, IPL, v spin: strike rate 125 from 2,697 balls, 3,370 runs.');
 });
 
-test('Impact ranks with signs, keeps the players below zero, and is picked from the question', () => {
+test('Impact ranks with signs, lists the whole ranking in order, and is picked from the question', () => {
   const { measureAsked } = require('../answerShape');
   const rows = Array.from({ length: 14 }, (_, i) => ({ batter: `P${i}`, balls: 400, runs: 500, impact: 100 - i * 12 }));
   const a = shapeAnswer(rows, { batting_teams: ['RCB'] }, ['batter'], 'impact');
   expect(a.measure).toBe('impact');
-  expect(a.rows).toHaveLength(10);
+  expect(a.rows).toHaveLength(14);
   expect(a.rows[0].value).toBe('+100.0');
-  // Top seven, then the three lowest (all below zero) at their true ranks.
-  expect(a.rows.map((r) => r.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 12, 13, 14]);
-  expect(a.rows[9].value).toBe('−56.0');
+  expect(a.rows.map((r) => r.rank)).toEqual([...Array(14).keys()].map((i) => i + 1));
+  expect(a.rows[13].value).toBe('−56.0');
   expect(a.sentence.map(([t]) => t).join('')).toContain('leads: Impact +100.0');
   expect(measureAsked('Highest impact in IPL since 2015 for RCB batters')).toBe('impact');
   expect(measureAsked('most WPA for MI')).toBe('wpa');

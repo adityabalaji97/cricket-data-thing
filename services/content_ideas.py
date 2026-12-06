@@ -649,23 +649,7 @@ def _diverging_form(rows, label_key, metric, data, parts, title, split_rows):
         title = (f"{parts['who']}: {metric_label(metric).lower()} {_value_text(metric, float(best[metric]))} "
                  f"{_split_label(label_key, best.get(label_key)).lower()}, {_value_text(metric, float(worst[metric]))} "
                  f"{_split_label(label_key, worst.get(label_key)).lower()}")
-    return _form_base(data, layout="diverging", title=title, metric=metric,
-                      rows=_diverging_rows(rows, label_key, metric, data)), title
-
-
-def _diverging_rows(rows, label_key, metric, data, cap: int = 8):
-    """The top of the ranking and its bottom: for Impact or WPA the players below zero are the other half of
-    the story, so they keep their place (with their true rank) instead of being cut after the top eight."""
-    if len(rows) <= cap:
-        idx = list(range(len(rows)))
-    else:
-        negatives = [i for i, r in enumerate(rows) if float(r[metric]) < 0]
-        tail = negatives[-3:]
-        idx = list(range(cap - len(tail))) + tail
-    subject = next((r["label"] for r in data["rows"] if r.get("highlight")), None)
-    return [{"rank": i + 1, "label": _row_name(rows[i], label_key), metric: float(rows[i][metric]),
-             "display": _value_text(metric, float(rows[i][metric])),
-             "highlight": subject is not None and _row_name(rows[i], label_key) == subject} for i in idx]
+    return _form_base(data, layout="diverging", title=title, metric=metric, rows=data["rows"]), title
 
 
 def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: str = "idea") -> Dict[str, Any]:
@@ -798,8 +782,7 @@ def attempt(db: Session, idea_text: str, planned: Dict[str, Any], created_by: st
              "has_subject": bool(highlight or mentions), "scatter": axes,
              "entities": len({r.get(label_key) for r in rows}),
              "split_values": len({r.get(split_key) for r in rows}) if split_key else 0,
-             # Across every ranked row: a list of positives with one player below zero is still a diverging story.
-             "mixed_signs": any(float(r[metric]) < 0 for r in rows) and any(float(r[metric]) > 0 for r in rows)}
+             "mixed_signs": any(float(r[metric]) < 0 for r in rows[:8]) and any(float(r[metric]) > 0 for r in rows[:8])}
     forms = pack_charts.valid_forms(shape) or ["bars"]
     ranking = pack_charts.rank_forms(idea_text, shape, forms)
     form_data = {"bars": (data, title)}

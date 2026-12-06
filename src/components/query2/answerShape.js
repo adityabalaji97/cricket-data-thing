@@ -6,6 +6,7 @@ import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, queryChips, valueWor
 const TIME = ['year', 'season'];
 const RANKED = ['batter', 'bowler', 'venue', 'batting_team', 'bowling_team', 'partnership', 'non_striker', 'competition', 'country'];
 const RANK_FLOOR = 30;   // balls a row needs to be ranked when the query sets no minimum
+const RANK_LIST = 100;   // rows a ranked answer lists; the card scrolls after ten
 
 export const MEASURES = {
   strike_rate: { label: 'Strike rate', short: 'SR', format: 'int', better: 'higher' },
@@ -98,15 +99,6 @@ const subjectOf = (filters) => {
   if (teams.length === 1) return teams[0];
   if (f.venue) return `At ${f.venue}`;
   return null;
-};
-
-/** Which ranks a ranked answer lists: the top ten, or for a signed measure (Impact, WPA) the top seven and the three
- * lowest when they're below zero, so the players who cost their side aren't cut off the bottom. */
-export const shownRanks = (rows, mKey, M) => {
-  const n = rows.length;
-  if (!M?.signed || n <= 10) return [...Array(Math.min(10, n)).keys()];
-  const tail = [n - 3, n - 2, n - 1].filter((i) => (metricOf(rows[i], mKey) ?? 0) < 0);
-  return [...Array(10 - tail.length).keys(), ...tail];
 };
 
 /**
@@ -240,10 +232,8 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null)
         S(second ? `, then ${String(second[g[0]]).split(' ').slice(-1)[0]} (${val(second)}).` : '.')];
     return {
       type: 'ranked', measure: mKey, sentence,
-      rows: shownRanks(rows, mKey, M).map((i) => {
-        const r = rows[i];
-        return { rank: i + 1, label: String(r[g[0]]), detail: detailOf(r, persp, mKey), value: val(r), num: metricOf(r, mKey), row: r };
-      }),
+      // The whole ranking in order (the card scrolls), up to RANK_LIST rows.
+      rows: rows.slice(0, RANK_LIST).map((r, i) => ({ rank: i + 1, label: String(r[g[0]]), detail: detailOf(r, persp, mKey), value: val(r), num: metricOf(r, mKey), row: r })),
       note: `${rows.length} ${what}s${floor ? `, ${floor}+ balls` : ''} · ${lowerBetter ? 'lower is better' : 'higher is better'}`,
     };
   }

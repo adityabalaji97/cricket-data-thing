@@ -47,7 +47,8 @@ const Ranked = ({ rows, lowerBetter, signed }) => {
   const nums = rows.map((r) => r.num).filter((n) => n != null);
   const max = Math.max(...nums.map((n) => (signed ? Math.abs(n) : n)), signed ? 1e-9 : 1);
   return (
-    <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+    // Ten rows tall, then it scrolls: the whole ranking in order, not a top ten.
+    <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, maxHeight: rows.length > 10 ? 560 : 'none', overflowY: 'auto', overscrollBehavior: 'contain' }}>
       {rows.map((r) => (
         <Box component="li" key={r.label}
           sx={{ display: 'grid', gridTemplateColumns: '18px minmax(0, 1fr) 64px 50px', columnGap: 1, alignItems: 'center', py: 0.8,
