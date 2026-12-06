@@ -59,13 +59,19 @@ export function formatValue(metric, v) {
   return v.toFixed(Math.abs(v) >= 100 ? 0 : 1);
 }
 
-function frame(size, kicker, headline, body, source) {
-  const long = (headline || '').length > 70;
+// A headline that only names the chart ("RCB batters by Impact, since 2015") sits on one line: the font shrinks to
+// fit the width, down to a floor, below which it wraps rather than becomes unreadable. ~0.44em a character is
+// Barlow Semi Condensed Bold with a margin for capitals.
+const oneLineSize = (size, headline) => Math.round(Math.max(44 * (size.width / 1080),
+  Math.min(size.headline, (size.width - 120) / (Math.max(1, (headline || '').length) * 0.44))));
+
+function frame(size, kicker, headline, body, source, oneLine = false) {
+  const long = !oneLine && (headline || '').length > 70;
   return h('div', { width: '100%', height: '100%', flexDirection: 'column', background: C.bg, color: C.text, padding: 60, fontFamily: 'Barlow' },
     h('div', { justifyContent: 'space-between', alignItems: 'center' },
       h('div', { color: C.lime, fontSize: size.small + 2, letterSpacing: 5, fontWeight: 600 }, 'HINDSIGHT'),
       h('div', { color: C.low, fontSize: size.small }, kicker || '')),
-    h('div', { fontFamily: DISPLAY, flexShrink: 0, fontSize: long ? Math.max(size.headline - 8, MIN_FONT.headline * (size.width / 1080)) : size.headline, fontWeight: 700, marginTop: 30, lineHeight: 1.08 }, headline || ''),
+    h('div', { fontFamily: DISPLAY, flexShrink: 0, fontSize: oneLine ? oneLineSize(size, headline) : long ? Math.max(size.headline - 8, MIN_FONT.headline * (size.width / 1080)) : size.headline, fontWeight: 700, marginTop: 30, lineHeight: 1.08 }, headline || ''),
     body,
     h('div', { marginTop: 'auto', paddingTop: 24, justifyContent: 'space-between', alignItems: 'flex-end', gap: 20 },
       h('div', { color: C.low, fontSize: size.small, maxWidth: '70%' }, source || 'Hindsight · ball-by-ball cricket data'),
@@ -79,8 +85,10 @@ function barsBody(size, data) {
   // A three-line headline leaves room for one bar fewer. A full league table (data.row_limit, e.g. 10
   // teams in a playoff race) must show every team, so on the tall sizes it gets up to two extra rows,
   // drawn tighter, whatever the headline length.
-  const extra = data.row_limit && size.height >= size.width ? Math.min(2, Math.max(0, data.row_limit - size.rows)) : 0;
-  const maxRows = extra ? size.rows + extra : size.rows - ((data.title || '').length > 70 ? 1 : 0);
+  // A one-line headline (data.scope_in_title) frees the same room: up to two more rows on the tall sizes.
+  const want = data.row_limit || (data.scope_in_title ? (data.rows || []).length : 0);
+  const extra = want && size.height >= size.width ? Math.min(2, Math.max(0, want - size.rows)) : 0;
+  const maxRows = extra ? size.rows + extra : size.rows - (!data.scope_in_title && (data.title || '').length > 70 ? 1 : 0);
   const all = (data.rows || []).filter((r) => typeof r[metric] === 'number');
   let rows = all.slice(0, maxRows);
   // The highlighted row is the point of the chart: never let the row limit cut it off.
@@ -93,7 +101,8 @@ function barsBody(size, data) {
   const floor = min > 0 && (max - min) / max < 0.25 ? min * 0.9 : 0;
   const highlight = (data.highlight || '').toLowerCase();
   return h('div', { flexDirection: 'column', marginTop: size.height < size.width ? 24 : 34, gap: extra ? Math.round(size.gap * 0.5) : size.gap },
-    h('div', { color: C.mid, fontSize: size.small }, [data.metric_label ? data.metric_label[0].toUpperCase() + data.metric_label.slice(1) : metricLabel(metric), ...chipsFor(data)].join(' · ')),
+    // The line under the headline repeats it when the headline already says what the chart is.
+    data.scope_in_title ? null : h('div', { color: C.mid, fontSize: size.small }, [data.metric_label ? data.metric_label[0].toUpperCase() + data.metric_label.slice(1) : metricLabel(metric), ...chipsFor(data)].join(' · ')),
     rows.map((r, i) => {
       const label = String(r[labelKey] ?? '');
       // Ranking snapshots (content packs) flag their row and carry the true rank and a display
@@ -242,7 +251,7 @@ function divergingBody(size, data) {
   const rows = (data.rows || []).filter((r) => typeof r[metric] === 'number').slice(0, size.rows);
   const max = Math.max(...rows.map((r) => Math.abs(r[metric])), 1e-9);
   return h('div', { flexDirection: 'column', marginTop: 34, gap: size.gap },
-    h('div', { color: C.mid, fontSize: size.small }, [data.metric_label || metricLabel(metric), ...chipsFor(data)].join(' · ')),
+    data.scope_in_title ? null : h('div', { color: C.mid, fontSize: size.small }, [data.metric_label || metricLabel(metric), ...chipsFor(data)].join(' · ')),
     rows.map((r, i) => {
       const v = r[metric];
       const w = Math.max(1, (Math.abs(v) / max) * 50);
@@ -600,13 +609,13 @@ export function renderSnapshot(snap, sizeName = 'portrait') {
   if (body) {
     const fmtChip = (data.filter_chips || []).find((c) => /^(T20I?|ODI|Test|T20s?)$/i.test(c));
     const kick = data.kicker || [fmtChip, ...(data.group_by || []).map((g) => g.replace(/_/g, ' ') + (g.endsWith('s') ? '' : 's'))].filter(Boolean).join(' · ');
-    return frame(size, kick, data.title || snap.title, body(size, data), sourceLine(snap, data));
+    return frame(size, kick, data.title || snap.title, body(size, data), sourceLine(snap, data), Boolean(data.scope_in_title));
   }
   // "ODI · partnerships": the format chip, then what each bar is.
   const fmt = (data.filter_chips || []).find((c) => /^(T20I?|ODI|Test|T20s?)$/i.test(c));
   const kicker = data.kicker || [fmt, ...(data.group_by || []).map((g) => g.replace(/_/g, ' ') + (g.endsWith('s') ? '' : 's'))]
     .filter(Boolean).join(' · ');
-  return frame(size, kicker, data.title || snap.title, barsBody(size, data), sourceLine(snap, data));
+  return frame(size, kicker, data.title || snap.title, barsBody(size, data), sourceLine(snap, data), Boolean(data.scope_in_title));
 }
 
 export default async function handler(req, res) {
