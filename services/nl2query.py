@@ -373,13 +373,27 @@ def _serialize_few_shot_output(example: Dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=True)
 
 
+# A past question is an example for a new one only when they share real words: at least two, and a fifth of the two
+# questions' words together. Filler and the follow-up wording every refined question carries don't count.
+FEW_SHOT_MIN_OVERLAP = 2
+FEW_SHOT_MIN_SCORE = 0.2
+_EXAMPLE_FILLER = frozenset(
+    "a an and the of in on at by for to vs v versus with from is are was were what who whose which how most best "
+    "top highest lowest show me list since till until than follow up keeping everything above unless it says otherwise "
+    "this that his her their player players".split()
+)
+
+
+def _example_tokens(text_value: str) -> set:
+    return {t for t in _normalize_text(text_value).split() if t and t not in _EXAMPLE_FILLER}
+
+
 def get_few_shot_examples(query: str, db: Optional[Session], limit: int = MAX_FEW_SHOT_EXAMPLES) -> List[Dict[str, Any]]:
     """Fetch top successful historical queries to use as few-shot examples."""
     if db is None:
         return []
 
-    normalized_query = _normalize_text(query)
-    query_tokens = set(token for token in normalized_query.split() if token)
+    query_tokens = _example_tokens(query)
     if not query_tokens:
         return []
 
@@ -422,10 +436,12 @@ def get_few_shot_examples(query: str, db: Optional[Session], limit: int = MAX_FE
         if not candidate_query:
             continue
 
-        candidate_tokens = set(token for token in _normalize_text(candidate_query).split() if token)
+        candidate_tokens = _example_tokens(candidate_query)
         overlap = len(query_tokens.intersection(candidate_tokens))
         union = len(query_tokens.union(candidate_tokens))
         lexical_score = (overlap / union) if union else 0.0
+        if overlap < FEW_SHOT_MIN_OVERLAP or lexical_score < FEW_SHOT_MIN_SCORE:
+            continue
 
         parsed_filters = row.get("parsed_filters")
         parsed_filters = parsed_filters if isinstance(parsed_filters, dict) else {}
@@ -449,12 +465,9 @@ def get_few_shot_examples(query: str, db: Optional[Session], limit: int = MAX_FE
         return []
 
     ranked.sort(key=lambda item: (item.get("_score", 0.0), item.get("created_at_epoch", 0.0)), reverse=True)
-    selected = [item for item in ranked if item.get("_score", 0.0) > 0][:limit]
-
-    if len(selected) < limit:
-        seen_queries = {item["query_text"] for item in selected}
-        fallback = [item for item in ranked if item["query_text"] not in seen_queries]
-        selected.extend(fallback[: max(0, limit - len(selected))])
+    # Only questions like this one. Unrelated examples used to fill the slots and their filters leaked into answers
+    # ("batters to score 150+ runs and lose the game" put 150+ runs, in defeats on Stokes and Rana follow-ups, Dec 2026).
+    selected = ranked[:limit]
 
     for item in selected:
         item.pop("_score", None)
@@ -1588,27 +1601,94 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
     return result
 
 
-def resolve_player_names(names: List[str], db: Session) -> List[str]:
-    """Resolve LLM-generated player names against the database.
+def _name_tokens(name: str) -> List[str]:
+    return [t for t in re.sub(r"[^a-z ]+", " ", (name or "").lower()).split() if t]
 
-    Uses search_players_with_aliases for fuzzy matching, returning the
-    display_name (delivery_details format) for each matched player.
-    Falls back to the original name if no match is found.
+
+def _similar(a: str, b: str) -> float:
+    from difflib import SequenceMatcher
+
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def plausible_player_match(asked: str, found: str) -> bool:
+    """Whether a nearby name the search found is plausibly the player asked about, not a namesake.
+
+    "noor ahmda" ~ Noor Ahmad, "Cam Green" ~ Cameron Green and "Varun chakraborty" ~ Varun Chakaravarthy pass; "Sahil Parakh"
+    -> Sahil Lotra, "Luvnith Sisodiya" -> Prem Sisodiya and "Siddharth Joon" -> S Siddharth (3 Dec 2026) don't.
     """
+    a, f = _name_tokens(asked), _name_tokens(found)
+    if not a or not f:
+        return False
+    if len(a) == 1:  # a surname or a known-as name: "Narine", "Raghuvanshi"
+        return any(_similar(a[0], t) >= 0.8 for t in f)
+    a_first, a_last, f_first, f_last = a[0], a[-1], f[0], f[-1]
+    first_ok = (
+        a_first == f_first
+        or ((len(a_first) <= 2 or len(f_first) <= 2) and a_first[0] == f_first[0])  # initials: "JJ Bumrah"
+        or a_first.startswith(f_first) or f_first.startswith(a_first)  # "Cam" / "Cameron"
+        or _similar(a_first, f_first) >= 0.8  # "Fin" / "Finn", "Gurjanpeet" / "Gurjapneet"
+    )
+    if first_ok and _similar(a_last, f_last) >= 0.8:
+        return True
+    # Same first name, a surname spelt several ways: "Chakraborty" / "Chakaravarthy".
+    return a_first == f_first and len(a_first) > 2 and _similar(a_last, f_last) >= 0.7
+
+
+def stored_player_name(name: str, db: Session) -> Optional[str]:
+    """The name as the data holds it, when it is there exactly (any case): the alias map, then the ball data.
+
+    The fuzzy search reads the players table, which lacks many domestic players (Sahil Parakh, Vikalp Tiwari, Sarthak Ranjan
+    in SMAT 2026), so they used to resolve to someone else.
+    """
+    clean = re.sub(r"\s+", " ", (name or "").strip())
+    if len(clean) < 3:
+        return None
+    row = db.execute(text("SELECT canonical_name FROM player_alias_map WHERE name_key = :k"), {"k": clean.lower()}).first()
+    if row and row[0]:
+        return row[0]
+    spellings = list(dict.fromkeys([clean, clean.title(), " ".join(w[:1].upper() + w[1:] for w in clean.split())]))
+    for column in ("bat", "bowl"):
+        row = db.execute(text(f"SELECT {column} FROM delivery_details WHERE {column} = ANY(:names) LIMIT 1"),
+                         {"names": spellings}).first()
+        if row and row[0]:
+            return row[0]
+    return None
+
+
+def resolve_player_name(name: str, db: Session) -> Optional[str]:
+    """One asked-for player as the data names him, or None when nobody plausible matches."""
     from services.player_aliases import search_players_with_aliases
 
+    try:
+        exact = stored_player_name(name, db)
+        if exact:
+            return exact
+        for candidate in search_players_with_aliases(name, db, limit=5):
+            if plausible_player_match(name, candidate["display_name"]):
+                return candidate["display_name"]
+    except Exception as e:
+        logger.warning(f"Failed to resolve player name '{name}': {e}")
+        return name  # the database is unreachable: leave the name as asked, the run will say
+    return None
+
+
+def resolve_player_names(names: List[str], db: Session, unmatched: Optional[List[str]] = None) -> List[str]:
+    """Resolve LLM-generated player names against the database.
+
+    A name nobody plausible matches stays as asked (it finds no balls) and goes on `unmatched`, so the answer can say so
+    instead of quietly showing another player.
+    """
     resolved = []
     for name in names:
-        try:
-            results = search_players_with_aliases(name, db, limit=1)
-            if results:
-                resolved.append(results[0]["display_name"])
-            else:
-                resolved.append(name)
-        except Exception as e:
-            logger.warning(f"Failed to resolve player name '{name}': {e}")
+        found = resolve_player_name(name, db)
+        if found is None:
             resolved.append(name)
-    return resolved
+            if unmatched is not None:
+                unmatched.append(name)
+        else:
+            resolved.append(found)
+    return list(dict.fromkeys(resolved))
 
 
 def _hash_ip(ip_address: Optional[str]) -> Optional[str]:
@@ -1878,6 +1958,37 @@ def update_nl_query_feedback(
         return None
 
 
+_BARE_NAME = re.compile(r"^[a-z][a-z .'-]{1,40}$")
+# Words that make a short question something other than a name ("ipl 2026", "India", "Chatgpt" stay as they were).
+_NOT_A_NAME = re.compile(r"\b(ipl|bbl|psl|cpl|smat|t20i?s?|odis?|world|cup|final|india|vs|v|team|venue|stadium|batters?|bowlers?)\b")
+
+
+def _bare_player_name(query: str, result: Dict[str, Any], db: Session) -> None:
+    """A question that is only a player's name ("Jasprit Bumrah", "kohli", "Narine") is his record, as a batter or a bowler
+    by where most of his balls are. The model used to return nothing for these, and the page showed nothing (5 Dec 2026).
+    """
+    filters = result.get("filters") or {}
+    if any(filters.get(k) for k in ("batters", "bowlers", "batting_teams", "bowling_teams", "venue", "leagues")):
+        return
+    q = re.sub(r"\s+", " ", (query or "").strip().lower())
+    if not _BARE_NAME.match(q) or len(q.split()) > 4 or _NOT_A_NAME.search(q):
+        return
+    name = resolve_player_name(q, db)
+    if not name:
+        return
+    counts = {}
+    for column in ("bat", "bowl"):
+        counts[column] = db.execute(text(
+            f"SELECT COUNT(*) FROM (SELECT 1 FROM delivery_details WHERE {column} = :n LIMIT 3000) x"), {"n": name}).scalar() or 0
+    if not counts["bat"] and not counts["bowl"]:
+        return
+    key, group = ("bowlers", "bowler") if counts["bowl"] > counts["bat"] else ("batters", "batter")
+    filters[key] = [name]
+    result["filters"] = filters
+    result["group_by"] = [group]
+    result["confidence"] = "medium"
+
+
 def parse_nl_query(query: str, db: Optional[Session] = None, fmt: Optional[str] = None) -> Dict[str, Any]:
     """Parse a natural language query into structured filters.
 
@@ -1932,13 +2043,18 @@ def parse_nl_query(query: str, db: Optional[Session] = None, fmt: Optional[str] 
         result["_meta"] = api_meta
 
         # Resolve player names against DB if session available
+        unmatched: List[str] = []
         if db is not None:
             filters = result["filters"]
             for key in ["batters", "bowlers", "players"]:
                 if key in filters and isinstance(filters[key], list):
-                    filters[key] = resolve_player_names(filters[key], db)
+                    filters[key] = resolve_player_names(filters[key], db, unmatched)
+            _bare_player_name(query, result, db)
 
         result = _post_process_result(query, result, page_format=page_format)
+        if unmatched:
+            result["warnings"] = [*(result.get("warnings") or []),
+                                  *(f"No player called {name} in our data" for name in unmatched)]
         result["success"] = True
 
         _set_cache(cache_query, result)

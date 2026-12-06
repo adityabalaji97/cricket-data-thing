@@ -2986,8 +2986,12 @@ def build_where_clause(
         params["bat_hand"] = bat_hand
     
     if bowl_style:
+        # The question parser and old links say RO/RL/LO/LC; the ball data since 2015 says OB/LB/SLA/LWS. Match both: "LO"
+        # alone found only pre-2015 balls (Kohli v left-arm orthodox stopped in 2014, Dec 2026).
+        styles = {str(v).strip().upper() for v in bowl_style if str(v).strip()}
+        styles |= {LEGACY_BOWL_STYLE_CANONICAL_MAP[s] for s in styles if s in LEGACY_BOWL_STYLE_CANONICAL_MAP}
         conditions.append("dd.bowl_style = ANY(:bowl_style)")
-        params["bowl_style"] = bowl_style
+        params["bowl_style"] = sorted(styles)
     
     if bowl_kind:
         kind_conditions = ["dd.bowl_kind = ANY(:bowl_kind)"]
