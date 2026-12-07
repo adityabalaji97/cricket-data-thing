@@ -18,7 +18,7 @@ const HINTS = [
 
 const JourneyTimeline = ({ journey, seasons }) => (
   <Box sx={{ p: 2.25, borderRadius: 3, bgcolor: colors.surface1, border: `1px solid ${colors.border}` }}>
-    <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo, letterSpacing: '0.08em', textTransform: 'uppercase', mb: 1.5 }}>
+    <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo,   mb: 1.5 }}>
       IPL journey · {seasons} seasons
     </Typography>
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>

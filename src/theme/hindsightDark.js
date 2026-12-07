@@ -59,7 +59,9 @@ export const fieldSvg = {
 export const fonts = {
   body: '"Barlow", sans-serif',
   display: '"Barlow Semi Condensed", sans-serif',
-  mono: '"IBM Plex Mono", monospace',
+  // "mono" was IBM Plex Mono for labels and numbers; since the LLM UI smells pass (7 Dec 2026) it is the text face,
+  // with tabular figures set on body (src/index.css), so numbers still line up. Real code uses a literal monospace.
+  mono: '"Barlow", sans-serif',
 };
 
 export const cardSx = {
@@ -76,8 +78,6 @@ export const buttonSx = {
   borderRadius: '10px',
   fontFamily: fonts.mono,
   fontWeight: 700,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
   '&:hover': { bgcolor: colors.accentHover },
   '&.Mui-disabled': {
     bgcolor: 'rgba(255,255,255,0.08)',
@@ -91,8 +91,6 @@ export const ghostButtonSx = {
   borderRadius: '10px',
   fontFamily: fonts.mono,
   fontSize: 11,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
   '&:hover': {
     borderColor: 'rgba(182,242,74,0.4)',
     color: colors.accent,

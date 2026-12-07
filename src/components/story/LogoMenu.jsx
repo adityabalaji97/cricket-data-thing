@@ -73,7 +73,7 @@ const LogoMenu = ({ open, onOpen, onClose, chapters, currentChapter, onJump, onS
               bgcolor: colors.surface1, border: `1px solid ${colors.borderStrong}`, boxShadow: '0 12px 40px rgba(0,0,0,0.5)',
             }}
           >
-            <Typography sx={{ fontSize: 12, color: colors.textLo, mb: 1, px: 1.5, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            <Typography sx={{ fontSize: 12, color: colors.textLo, mb: 1, px: 1.5,  }}>
               Chapters
             </Typography>
             <Box sx={{ display: 'grid', gap: 0.25 }}>

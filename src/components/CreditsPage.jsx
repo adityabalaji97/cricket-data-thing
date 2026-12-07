@@ -20,8 +20,6 @@ const SectionCard = ({ title, children }) => (
         mb: 1,
         color: 'primary.main',
         fontWeight: 700,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
       }}
     >
       {title}

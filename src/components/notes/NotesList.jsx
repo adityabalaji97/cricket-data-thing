@@ -17,7 +17,7 @@ export const Byline = ({ author, date, sx }) => (
     <span style={{ color: colors.textMed, fontWeight: 600 }}>{author?.name}</span>
     {author?.is_bot && (
       <Box component="span" title="Written by code from Hindsight's numbers"
-        sx={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: '.08em', px: 0.6, py: 0.1, borderRadius: 1, border: `1px solid ${colors.borderStrong}`, color: colors.textLo }}>
+        sx={{ fontFamily: fonts.mono, fontSize: 10,  px: 0.6, py: 0.1, borderRadius: 1, border: `1px solid ${colors.borderStrong}`, color: colors.textLo }}>
         AI
       </Box>
     )}
@@ -33,7 +33,7 @@ export const NoteCard = ({ note, compact = false }) => (
       '&:hover': { borderColor: 'rgba(182,242,74,.35)' },
     }}>
     <Box sx={{ minWidth: 0, flex: 1 }}>
-      <Typography sx={{ fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: colors.accent, mb: 0.75 }}>
+      <Typography sx={{ fontFamily: fonts.mono, fontSize: 10.5,   color: colors.accent, mb: 0.75 }}>
         {KIND_LABEL[note.kind] || 'Note'}{previewPassed(note) ? ' · played' : ''}
       </Typography>
       <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, color: colors.textHi, fontSize: compact ? 17 : { xs: 19, md: 21 }, lineHeight: 1.2 }}>

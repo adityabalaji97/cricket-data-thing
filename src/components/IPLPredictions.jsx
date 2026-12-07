@@ -255,7 +255,7 @@ const IPLPredictions = () => {
         </Typography>
 
         {/* Date range */}
-        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', letterSpacing: '0.06em', textTransform: 'uppercase', display: 'block', mb: 0.75 }}>
+        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary',   display: 'block', mb: 0.75 }}>
           Date Range
         </Typography>
         <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
@@ -305,7 +305,7 @@ const IPLPredictions = () => {
         </Collapse>
 
         {/* Weight presets */}
-        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', letterSpacing: '0.06em', textTransform: 'uppercase', display: 'block', mb: 0.75 }}>
+        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary',   display: 'block', mb: 0.75 }}>
           Weight Preset
         </Typography>
         <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1 }}>

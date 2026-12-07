@@ -84,7 +84,7 @@ const NLInterpretation = ({
         sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1.5, p: 2, cursor: 'pointer' }}
       >
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="subtitle2" sx={{ mb: 0.5, color: qbColors.textLo, fontFamily: qbFonts.mono, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
+          <Typography variant="subtitle2" sx={{ mb: 0.5, color: qbColors.textLo, fontFamily: qbFonts.mono, fontSize: 10,   }}>
             AI Interpretation
           </Typography>
           {collapsed && (
@@ -112,7 +112,6 @@ const NLInterpretation = ({
               fontWeight: 700,
               fontFamily: qbFonts.mono,
               fontSize: 10,
-              textTransform: 'uppercase',
             }}
           />
           <IconButton
@@ -137,7 +136,7 @@ const NLInterpretation = ({
 
         {parsedEntities.length > 0 && (
           <Box sx={{ mt: 1.75 }}>
-            <Typography variant="caption" sx={{ color: qbColors.textLo, display: 'block', mb: 0.75, fontFamily: qbFonts.mono, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+            <Typography variant="caption" sx={{ color: qbColors.textLo, display: 'block', mb: 0.75, fontFamily: qbFonts.mono,  }}>
               Parsed entities
             </Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
@@ -170,7 +169,7 @@ const NLInterpretation = ({
         {suggestions.length > 0 && (
           <>
             <Divider sx={{ my: 1.5 }} />
-            <Typography variant="caption" sx={{ color: qbColors.textLo, display: 'block', mb: 0.75, fontFamily: qbFonts.mono, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+            <Typography variant="caption" sx={{ color: qbColors.textLo, display: 'block', mb: 0.75, fontFamily: qbFonts.mono,  }}>
               Refine
             </Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>

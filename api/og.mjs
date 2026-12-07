@@ -18,7 +18,7 @@ const FONTS = [
   { name: 'IBM Plex Mono', data: font('IBMPlexMono-Medium.ttf'), weight: 500, style: 'normal' },
 ];
 const DISPLAY = 'Barlow Semi Condensed';
-const MONO = 'IBM Plex Mono';
+const MONO = 'Barlow';  // was IBM Plex Mono; numbers and labels use the text face since 7 Dec 2026
 
 const C = { bg: '#0a0c11', surface: '#14171e', text: '#f3f4f6', mid: '#c3c8d0', low: '#9aa1ac', lime: '#b6f24a', red: '#e5484d', border: 'rgba(255,255,255,0.12)' };
 
@@ -28,10 +28,10 @@ const h = (type, style, ...children) => ({
   props: { style: { display: 'flex', ...style }, children: children.flat().filter((c) => c !== null && c !== undefined && c !== false) },
 });
 
-// The site's header: the brand, and the page's kicker in mono capitals (as the profile cards and the carousel set it).
+// The site's header: the brand, and the page's label in the text face (no mono capitals since 7 Dec 2026).
 const top = (kicker, size = 22) => h('div', { justifyContent: 'space-between', alignItems: 'center' },
   h('div', { color: C.lime, fontSize: size + 2, letterSpacing: 5, fontWeight: 600 }, 'HINDSIGHT'),
-  h('div', { color: C.low, fontSize: size - 2, letterSpacing: 3, fontFamily: MONO }, String(kicker || '').toUpperCase()));
+  h('div', { color: C.low, fontSize: size - 2 }, String(kicker || '')));
 
 const signed = (v, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
 
@@ -67,7 +67,7 @@ function scorecardCard(card) {
       h('div', { color: C.low, fontSize: 26, fontFamily: MONO }, `(${line.overs})`))));
   const impact = card.impact
     ? h('div', { flexDirection: 'column', marginLeft: 'auto', alignItems: 'flex-end', gap: 12 },
-      h('div', { color: C.lime, fontSize: 18, letterSpacing: 3, fontFamily: MONO }, 'WIN PROBABILITY · IMPACT'),
+      h('div', { color: C.lime, fontSize: 18, fontFamily: MONO }, 'Win probability · Impact'),
       sparkline(card.wp?.points, 420, 120),
       h('div', { gap: 22, fontSize: 28, fontFamily: MONO, fontWeight: 500 },
         card.impact.map((i) => h('div', { color: i.value >= 0 ? C.lime : C.red }, `${i.team} ${signed(i.value)}`))))
@@ -87,7 +87,7 @@ function verdictCard(card) {
   const half = 150;
   const seasonRows = years.length
     ? h('div', { flexDirection: 'column', gap: 10, width: 560 },
-      h('div', { color: C.lime, fontSize: 18, letterSpacing: 3, fontFamily: MONO }, 'WINS ADDED BY SEASON'),
+      h('div', { color: C.lime, fontSize: 18, fontFamily: MONO }, 'Wins added by season'),
       years.map((yr) => h('div', { alignItems: 'center', gap: 12 },
         h('div', { width: 70, fontSize: 22, color: C.mid, fontFamily: MONO }, String(yr)),
         h('div', { flexDirection: 'column', gap: 4 },
@@ -253,7 +253,7 @@ function homeCard(card) {
       h('div', { fontSize: 20, color: C.low, marginTop: 4 }, what))));
   const latest = card.latest
     ? h('div', { flexDirection: 'column', marginLeft: 'auto', width: 380, background: C.surface, border: `2px solid ${C.lime}`, borderRadius: 20, padding: '20px 26px', marginTop: 24 },
-      h('div', { color: C.lime, fontSize: 18, letterSpacing: 3, fontFamily: MONO }, 'LATEST MATCH'),
+      h('div', { color: C.lime, fontSize: 18, fontFamily: MONO }, 'Latest match'),
       h('div', { color: C.mid, fontSize: 22, marginTop: 8 }, card.latest.result),
       h('div', { fontFamily: DISPLAY, fontSize: 38, fontWeight: 700, marginTop: 16 }, card.latest.player),
       h('div', { color: C.mid, fontSize: 26, marginTop: 2 }, card.latest.figure),
@@ -274,7 +274,7 @@ function auctionCard(card) {
       h('div', { fontSize: 44, fontFamily: MONO, fontWeight: 500, color: C.lime }, s.value))));
   const rows = card.rows?.length
     ? h('div', { flexDirection: 'column', marginTop: 24, gap: 6 },
-      card.rowsTitle ? h('div', { color: C.low, fontSize: 20, letterSpacing: 3, fontFamily: MONO }, card.rowsTitle.toUpperCase()) : null,
+      card.rowsTitle ? h('div', { color: C.low, fontSize: 20, fontFamily: MONO }, card.rowsTitle) : null,
       card.rows.map((r) => h('div', { alignItems: 'baseline', gap: 16, fontSize: 30 },
         r.rank ? h('div', { color: C.low, fontFamily: MONO, width: 34 }, r.rank) : null,
         h('div', { fontWeight: 600 }, r.name),

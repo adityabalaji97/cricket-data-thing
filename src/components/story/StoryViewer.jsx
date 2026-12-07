@@ -199,7 +199,7 @@ const StoryViewer = ({ chapters, fixtureLabel, startCardId, onClose, onSettings,
           ))}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 0.75 }}>
-          <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, letterSpacing: '0.08em', color: colors.accent, textTransform: 'uppercase', whiteSpace: 'nowrap', flexShrink: 0, mr: 1 }}>
+          <Typography sx={{ fontFamily: fonts.mono, fontSize: 12,  color: colors.accent,  whiteSpace: 'nowrap', flexShrink: 0, mr: 1 }}>
             {chapter.title}
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>

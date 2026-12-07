@@ -74,7 +74,7 @@ export const StartCard = ({ player, start }) => {
   return (
     <ProfileCard id="start" title="His start" player={player} note={`${start.innings} innings · runs v par include the wicket's cost`}>
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 1.5, rowGap: 0.5 }}>
-        <Box sx={{ gridColumn: '1 / -1', ...mono, fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: LIME }}>Ball {n}</Box>
+        <Box sx={{ gridColumn: '1 / -1', ...mono, fontSize: 11,   color: LIME }}>Ball {n}</Box>
         {read.map(([v, label, c]) => (
           <Box key={label} sx={{ lineHeight: 1.2 }}>
             <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 20, color: c || colors.textHi }}>{v}</Box>
@@ -397,7 +397,7 @@ export const WicketsCard = ({ player, style, rows, query, bat }) => {
 
 /** A group heading between cards: "How to bowl to him", "How to bat against him" (PROFILE_SCOUTING_PLAN.md). */
 const GroupHead = ({ children }) => (
-  <Box sx={{ ...mono, fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: colors.accent, mt: 1, mb: -0.25 }}>
+  <Box sx={{ ...mono, fontSize: 11,   color: colors.accent, mt: 1, mb: -0.25 }}>
     {children}
   </Box>
 );
@@ -559,7 +559,7 @@ export const PhaseCard = ({ player, phases }) => {
       <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))`, gap: 1 }}>
         {phases.map((p) => (
           <Box key={p.phase} sx={{ border: `1px solid ${p === best ? LIME : colors.borderStrong}`, borderRadius: '14px', p: 1.25 }}>
-            <Box sx={{ ...mono, fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: colors.textLo }}>{PHASE_NAMES[p.phase] || p.phase}</Box>
+            <Box sx={{ ...mono, fontSize: 11,   color: colors.textLo }}>{PHASE_NAMES[p.phase] || p.phase}</Box>
             <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 26, lineHeight: 1.1 }}>{p.economy.toFixed(1)}</Box>
             <Box sx={{ fontSize: 11.5, color: colors.textLo, lineHeight: 1.35, whiteSpace: 'nowrap' }}>{`${Math.round(p.dot_percentage)}% dots`}</Box>
             {p.false_shots !== null && p.false_shots !== undefined && (

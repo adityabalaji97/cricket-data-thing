@@ -40,7 +40,7 @@ const bestWindow = () => {
 const CopyBlock = ({ label, text, onCopy, multiline }) => (
   <Box sx={{ mt: 1.5 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
-      <Typography sx={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: C.lo }}>{label}</Typography>
+      <Typography sx={{ fontSize: 11,   color: C.lo }}>{label}</Typography>
       <Button size="small" onClick={() => onCopy(text, label)} sx={{ color: C.lime, minHeight: 32, fontWeight: 700 }}>Copy</Button>
     </Box>
     <Typography sx={{ fontSize: multiline ? 13 : 15, fontWeight: multiline ? 400 : 600, color: multiline ? C.mid : C.hi, whiteSpace: 'pre-wrap', lineHeight: 1.4,

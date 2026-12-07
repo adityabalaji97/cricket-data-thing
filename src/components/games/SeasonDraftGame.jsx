@@ -142,7 +142,7 @@ const Simulating = ({ seasons, g }) => {
   }, [seasons.length]);
   return (
     <Box sx={{ minHeight: 420, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 2, textAlign: 'center' }}>
-      <Box sx={{ fontSize: 13, color: colors.textLo, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Playing your XI through</Box>
+      <Box sx={{ fontSize: 13, color: colors.textLo,   }}>Playing your XI through</Box>
       <Box sx={{ ...mono, fontSize: 48 }}>{`${g.league} ${seasons[i].season}`}</Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(10, 22px)', gap: '6px' }}>
         {seasons.map((s, n) => (

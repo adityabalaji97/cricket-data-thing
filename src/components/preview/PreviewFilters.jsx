@@ -61,8 +61,6 @@ const toggleSx = {
     borderColor: colors.border,
     fontFamily: fonts.mono,
     fontSize: 11,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
     px: 1.5,
     '&.Mui-selected': {
       bgcolor: colors.accentSoft,
@@ -77,8 +75,6 @@ const labelSx = {
   fontFamily: fonts.mono,
   color: colors.accent,
   fontSize: 10,
-  letterSpacing: '0.16em',
-  textTransform: 'uppercase',
   mb: 0.75,
 };
 

@@ -44,7 +44,6 @@ export const ExploreButton = ({ onClick, compact = false }) => (
       fontFamily: fonts.mono,
       fontWeight: 700,
       fontSize: 11,
-      letterSpacing: '0.12em',
       flexShrink: 0,
       '& .MuiButton-startIcon': { mr: compact ? 0 : 0.9 },
       '&:hover': { bgcolor: colors.accentHover },
@@ -99,7 +98,7 @@ const ExploreMenu = ({ open, onClose }) => {
       >
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
           <Box>
-            <Typography sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: colors.accent }}>
+            <Typography sx={{ fontFamily: fonts.mono, fontSize: 11,   color: colors.accent }}>
               Explore
             </Typography>
             <Typography sx={{ color: colors.textHi, fontFamily: fonts.display, fontWeight: 700, fontSize: 22 }}>
@@ -116,7 +115,7 @@ const ExploreMenu = ({ open, onClose }) => {
           if (!items.length) return null;
           return (
             <Box key={group.key} sx={{ mt: 1.5 }}>
-              <Typography sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: colors.textLo, mb: 0.75 }}>
+              <Typography sx={{ fontFamily: fonts.mono, fontSize: 11,   color: colors.textLo, mb: 0.75 }}>
                 {group.label}
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>

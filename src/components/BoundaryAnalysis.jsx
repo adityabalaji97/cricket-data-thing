@@ -317,7 +317,7 @@ const BoundaryAnalysis = ({ context, name, startDate, endDate, leagues, includeI
           {PHASES.map((p) => (
             <Typography key={p} variant="caption" sx={{
               fontWeight: 600, textAlign: 'center', color: hs.textLo,
-              textTransform: 'uppercase', letterSpacing: '0.05em', pb: 0.5,
+                pb: 0.5,
             }}>
               {PHASE_LABELS[p]}
             </Typography>

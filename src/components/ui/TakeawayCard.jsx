@@ -42,8 +42,6 @@ const TakeawayCard = ({
         sx={{
           fontFamily: fonts.mono,
           fontSize: 11,
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
           color: colors.textLo,
         }}
       >

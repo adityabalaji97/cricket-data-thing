@@ -42,7 +42,7 @@ const DailyGameShell = ({
   const statBox = (label, value) => (
     <Box sx={{ flex: 1, textAlign: 'center' }}>
       <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 24, color: colors.textHi }}>{value}</Typography>
-      <Typography sx={{ fontSize: 11, color: colors.textLo, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label}</Typography>
+      <Typography sx={{ fontSize: 11, color: colors.textLo,  }}>{label}</Typography>
     </Box>
   );
 

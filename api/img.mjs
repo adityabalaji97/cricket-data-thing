@@ -234,7 +234,7 @@ function scatterBody(size, data) {
 function statBody(size, data) {
   const runners = (data.context || []).slice(0, 3);
   return h('div', { flexDirection: 'column', marginTop: 40, gap: 18 },
-    h('div', { fontSize: size.small, color: C.mid, letterSpacing: 2 }, (data.metric_label || metricLabel(data.metric)).toUpperCase()),
+    h('div', { fontSize: size.small, color: C.mid }, (data.metric_label || metricLabel(data.metric))),
     h('div', { alignItems: 'baseline', gap: 24 },
       h('div', { fontFamily: DISPLAY, fontWeight: 700, fontSize: Math.round(size.headline * 2.6), color: C.lime, lineHeight: 1 }, data.value_display || ''),
       h('div', { fontSize: size.label, color: C.text, fontWeight: 600 }, data.subject || '')),
@@ -561,19 +561,18 @@ const paragraphs = (size, text, color = C.text, fontSize = size.label) => String
 
 const SLIDE_BODIES = {
   hook: (size, s) => h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center', gap: 28 },
-    s.kicker ? h('div', { fontSize: size.small + 4, color: C.lime, fontWeight: 600, letterSpacing: 2 }, s.kicker.toUpperCase()) : null,
     h('div', { fontFamily: DISPLAY, fontWeight: 700, fontSize: Math.round(size.headline * 1.3), lineHeight: 1.04 }, s.text || ''),
     s.sub ? h('div', { fontSize: size.label, color: C.mid, lineHeight: 1.3 }, s.sub) : null),
   text: (size, s) => h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center', gap: 30 },
-    h('div', { fontSize: size.small + 4, color: C.lime, fontWeight: 600, letterSpacing: 3 }, String(s.heading || '').toUpperCase()),
+    h('div', { fontSize: size.small + 4, color: C.lime, fontWeight: 600 }, String(s.heading || '')),
     ...paragraphs(size, s.body, C.text, Math.round(size.label * 1.2))),
   verdict: (size, s) => h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center', gap: 24 },
-    h('div', { fontSize: size.small + 2, color: C.mid, fontWeight: 600, letterSpacing: 3 }, 'VERDICT'),
+    h('div', { fontSize: size.small + 2, color: C.mid, fontWeight: 600, letterSpacing: 3 }, 'Verdict'),
     h('div', { fontFamily: DISPLAY, fontWeight: 700, fontSize: Math.round(size.headline * 1.6), lineHeight: 1,
       color: VERDICT_COLOR[String(s.verdict || '').toLowerCase()] || C.text }, s.verdict || ''),
     ...paragraphs(size, s.body, C.mid)),
   end: (size, s) => h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center', gap: 26 },
-    h('div', { fontSize: size.small + 2, color: C.mid, fontWeight: 600, letterSpacing: 3 }, String(s.heading || 'RUN IT YOURSELF').toUpperCase()),
+    h('div', { fontSize: size.small + 2, color: C.mid, fontWeight: 600, letterSpacing: 3 }, String(s.heading || 'Run it yourself').toUpperCase()),
     h('div', { fontFamily: DISPLAY, fontWeight: 700, fontSize: Math.round(size.headline * 1.1), color: C.lime, lineHeight: 1.05 }, 'hindsightcricket.com'),
     ...paragraphs(size, s.body, C.mid)),
 };

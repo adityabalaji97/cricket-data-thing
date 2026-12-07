@@ -60,7 +60,7 @@ export const proseSx = {
   // Tables scroll inside themselves; the page never scrolls sideways on a phone.
   '& table': { display: 'block', overflowX: 'auto', borderCollapse: 'collapse', fontSize: 14, my: 2, maxWidth: '100%' },
   '& th, & td': { borderBottom: `1px solid ${colors.border}`, px: 1.25, py: 0.75, textAlign: 'left', whiteSpace: 'nowrap' },
-  '& th': { color: colors.textLo, fontWeight: 600, fontSize: 12, textTransform: 'uppercase', letterSpacing: '.06em' },
+  '& th': { color: colors.textLo, fontWeight: 600, fontSize: 12,  },
 };
 
 const NoteBody = ({ body, charts = {} }) => {

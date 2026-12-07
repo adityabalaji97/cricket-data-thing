@@ -69,7 +69,7 @@ const HeadCard = ({ d, A, B }) => {
           <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${rated.length}, minmax(0, 1fr))`, gap: 1 }}>
             {rated.map(([label, v, dp, sub]) => (
               <Box key={label} sx={{ border: `1px solid ${colors.borderStrong}`, borderRadius: '12px', px: 1.25, py: 1, minWidth: 0 }}>
-                <Box sx={{ ...mono, fontSize: 9.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textLo, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</Box>
+                <Box sx={{ ...mono, fontSize: 9.5,   color: colors.textLo, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</Box>
                 <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 22, color: v > 0 ? A : v < 0 ? B : colors.textHi }}>{signed(v, dp)}</Box>
                 {sub && <Box sx={{ fontSize: 10.5, color: colors.textLo, whiteSpace: 'nowrap' }}>{sub}</Box>}
               </Box>

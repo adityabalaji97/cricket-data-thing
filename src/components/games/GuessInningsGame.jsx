@@ -57,7 +57,7 @@ export const WagonWheel = ({ deliveries }) => {
 
 export const InningsClue = ({ puzzle }) => (
   <Box sx={{ p: 2.25, borderRadius: 3, bgcolor: colors.surface1, border: `1px solid ${colors.border}` }}>
-    <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo, letterSpacing: '0.08em', textTransform: 'uppercase', mb: 1 }}>
+    <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo,   mb: 1 }}>
       {puzzle.season}
     </Typography>
     <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>

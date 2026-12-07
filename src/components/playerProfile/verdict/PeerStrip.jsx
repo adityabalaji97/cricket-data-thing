@@ -50,7 +50,7 @@ const PeerStrip = ({ metric }) => {
 };
 
 export const StripAxisCue = () => (
-  <Box sx={{ display: 'flex', justifyContent: 'space-between', fontFamily: fonts.mono, fontSize: 11, color: colors.textFaint, letterSpacing: '0.06em' }}>
+  <Box sx={{ display: 'flex', justifyContent: 'space-between', fontFamily: fonts.mono, fontSize: 11, color: colors.textFaint,  }}>
     <span>← worse</span><span>│ median</span><span>better →</span>
   </Box>
 );

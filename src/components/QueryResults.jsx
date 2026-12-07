@@ -1281,8 +1281,6 @@ const QueryResults = ({
                     fontWeight: 600,
                     fontSize: isMobile ? '0.7rem' : '0.75rem',
                     whiteSpace: 'nowrap',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.03em',
                     color: qbColors.textLo,
                     bgcolor: `${qbColors.surface2} !important`,
                     py: isMobile ? 0.5 : 1,
@@ -1458,7 +1456,7 @@ const QueryResults = ({
       >
         <Box sx={{ px: 1.5, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-            <Typography sx={{ fontFamily: qbFonts.mono, color: qbColors.textLo, fontSize: 10, letterSpacing: '0.12em' }}>
+            <Typography sx={{ fontFamily: qbFonts.mono, color: qbColors.textLo, fontSize: 10,  }}>
               COLUMNS
             </Typography>
             <Chip label="AI-picked" size="small" sx={{ height: 20, bgcolor: qbColors.accentSoft, color: qbColors.accent, fontFamily: qbFonts.mono, fontSize: 10 }} />

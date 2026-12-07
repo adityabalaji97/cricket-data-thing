@@ -47,7 +47,7 @@ const MatchRow = ({ match }) => {
       '&:hover': { borderColor: colors.borderStrong },
     }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-        <Typography sx={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '0.06em', color: colors.accent, textTransform: 'uppercase' }}>
+        <Typography sx={{ fontSize: 11.5, fontWeight: 700,  color: colors.accent,  }}>
           {match.competition_display || match.competition}
         </Typography>
         <Typography sx={{ fontSize: 12, color: colors.textLo }}>{formatDate(match.date)}</Typography>

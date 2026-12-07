@@ -24,7 +24,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 const Eyebrow = ({ children, right }) => (
   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}>
-    <Box component="span" sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: colors.textLo }}>
+    <Box component="span" sx={{ fontFamily: fonts.mono, fontSize: 11,   color: colors.textLo }}>
       {children}
     </Box>
     {right}
@@ -84,7 +84,7 @@ const PhaseCells = ({ block, role, fmt }) => {
     <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`, gap: 1 }}>
       {cells.map((c) => (
         <Box key={c.n} sx={{ bgcolor: colors.surface1, border: `1px solid ${colors.border}`, borderRadius: '12px', px: 1.25, py: 1, display: 'flex', flexDirection: 'column' }}>
-          <Box component="span" sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.04em', textTransform: 'uppercase', color: colors.textLo, whiteSpace: 'nowrap' }}>{c.n === 'Middle overs' ? 'Middle' : c.n}</Box>
+          <Box component="span" sx={{ fontFamily: fonts.mono, fontSize: 11,   color: colors.textLo, whiteSpace: 'nowrap' }}>{c.n === 'Middle overs' ? 'Middle' : c.n}</Box>
           <Box component="span" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 20, fontVariantNumeric: 'tabular-nums' }}>{c.v}</Box>
           {c.s.map((line) => (
             <Box key={line} component="span" sx={{ fontSize: 11, color: colors.textLo, whiteSpace: 'nowrap', lineHeight: 1.35 }}>{line}</Box>
@@ -189,7 +189,7 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
         {FORMATS.map((f) => (
           <Box key={f} component="button" role="tab" aria-selected={f === fmt} onClick={() => setFmt(f)}
             sx={{
-              all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13, letterSpacing: '0.04em',
+              all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13, 
               px: 1.5, minHeight: 32, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', borderRadius: '999px',
               bgcolor: f === fmt ? colors.accent : 'transparent', color: f === fmt ? colors.bg : colors.textLo,
               '&:focus-visible': { outline: `2px solid ${colors.accent}`, outlineOffset: 2 },
@@ -202,7 +202,7 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
         {PERIOD_TABS.map(([key, name]) => (
           <Box key={key} component="button" role="tab" aria-selected={key === period} onClick={() => setPeriod(key)}
             sx={{
-              all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13, letterSpacing: '0.04em',
+              all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13, 
               px: 1.5, minHeight: 32, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', borderRadius: '999px',
               bgcolor: key === period ? colors.textHi : 'transparent', color: key === period ? colors.bg : colors.textLo,
               '&:focus-visible': { outline: `2px solid ${colors.accent}`, outlineOffset: 2 },

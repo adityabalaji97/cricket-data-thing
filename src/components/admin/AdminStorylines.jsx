@@ -20,7 +20,7 @@ const VERDICT_INK = { supported: C.lime, 'not supported': C.red, partly: C.amber
 /** The data's answer (services/storyline_testers.py): verdict, the finding with its numbers, the query link. */
 const TestResult = ({ test }) => (
   <Box sx={{ mt: 0.75, pl: 1.25, borderLeft: `2px solid ${VERDICT_INK[test.verdict] || C.lo}` }}>
-    <Typography sx={{ fontSize: 11, fontWeight: 700, color: VERDICT_INK[test.verdict] || C.lo, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+    <Typography sx={{ fontSize: 11, fontWeight: 700, color: VERDICT_INK[test.verdict] || C.lo,  }}>
       {`The data: ${test.verdict}`}
     </Typography>
     {test.finding && <Typography sx={{ fontSize: 13.5, color: C.mid, lineHeight: 1.35 }}>{test.finding}</Typography>}
@@ -54,7 +54,7 @@ const Point = ({ point, client, onChanged, toast }) => {
     <Box sx={{ py: 1.25, borderTop: `1px solid ${C.line}`, opacity: point.status === 'dropped' ? 0.55 : 1 }}>
       <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', mb: 0.5, flexWrap: 'wrap' }}>
         <Chip size="small" label={point.kind} sx={{ height: 20, fontSize: 11, bgcolor: '#1d212b', color: C.mid }} />
-        <Typography sx={{ fontSize: 11, fontWeight: 700, color: STATUS_INK[point.status], textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <Typography sx={{ fontSize: 11, fontWeight: 700, color: STATUS_INK[point.status],  }}>
           {point.status}
         </Typography>
         {(point.players || []).length > 0 && (

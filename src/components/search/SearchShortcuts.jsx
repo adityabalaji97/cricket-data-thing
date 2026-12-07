@@ -18,7 +18,7 @@ const href = (type, name) => (type === 'player' ? `/player?name=${encodeURICompo
   : type === 'team' ? `/team?team=${encodeURIComponent(name)}` : `/venue?venue=${encodeURIComponent(name)}`);
 
 const Eyebrow = ({ children }) => (
-  <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: colors.textLo, mb: 0.75 }}>{children}</Box>
+  <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5,   color: colors.textLo, mb: 0.75 }}>{children}</Box>
 );
 
 const Pill = ({ to, children, tone }) => (

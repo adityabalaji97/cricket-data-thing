@@ -25,7 +25,7 @@ const todayIso = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(
 const dayLabel = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
 const SectionLabel = ({ children, sx }) => (
-  <Typography sx={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: C.lo, ...sx }}>{children}</Typography>
+  <Typography sx={{ fontSize: 11,   color: C.lo, ...sx }}>{children}</Typography>
 );
 
 const CopyRow = ({ label, text, onCopy, multiline }) => (

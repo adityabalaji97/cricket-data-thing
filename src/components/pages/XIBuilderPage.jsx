@@ -27,7 +27,7 @@ const enc = (names) => names.map(encodeURIComponent).join('~');
 const dec = (s) => (s ? s.split('~').map(decodeURIComponent).filter(Boolean) : []);
 
 const Pill = ({ status }) => (
-  <Box component="span" sx={{ ...mono, fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: STATUS[status].c }}>
+  <Box component="span" sx={{ ...mono, fontSize: 10,   color: STATUS[status].c }}>
     {STATUS[status].label}
   </Box>
 );

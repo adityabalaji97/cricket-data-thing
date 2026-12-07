@@ -832,7 +832,7 @@ const InningsScorecard = ({ payload, motion }) => {
   const head = (labels, cols, color) => (
     <Box sx={{ display: 'grid', gridTemplateColumns: cols, gap: '6px', pb: '3px', borderBottom: `1px solid ${colors.border}` }}>
       {labels.map((l, i) => (
-        <Typography key={l} sx={{ fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: i === 0 ? color : colors.textLo,
+        <Typography key={l} sx={{ fontSize: 10.5,   color: i === 0 ? color : colors.textLo,
           textAlign: i === 0 ? 'left' : 'right', fontWeight: i === 0 ? 700 : 400 }}>{l}</Typography>
       ))}
     </Box>
@@ -987,8 +987,8 @@ export const ShotWheel = ({ payload, motion }) => {
         <rect x={c - 5} y={c - 16} width={10} height={32} rx={2} fill="#c9b27c" opacity={0.7} />
         {!payload.compact && (
           <>
-            <text x={offX} y={14} textAnchor={payload.left_handed ? 'end' : 'start'} style={{ ...mono, fontSize: 10, fill: colors.textLo }}>OFF SIDE</text>
-            <text x={legX} y={14} textAnchor={payload.left_handed ? 'start' : 'end'} style={{ ...mono, fontSize: 10, fill: colors.textLo }}>LEG SIDE</text>
+            <text x={offX} y={14} textAnchor={payload.left_handed ? 'end' : 'start'} style={{ ...mono, fontSize: 10, fill: colors.textLo }}>Off side</text>
+            <text x={legX} y={14} textAnchor={payload.left_handed ? 'start' : 'end'} style={{ ...mono, fontSize: 10, fill: colors.textLo }}>Leg side</text>
           </>
         )}
         {order.map((d, i) => {
@@ -1378,7 +1378,7 @@ const KeepTry = ({ payload }) => (
         </Typography>
         {[['Keep', side.keep, colors.accent], ['Try', side.try, colors.textHi]].map(([word, items, ink]) => items.map((it) => (
           <Box key={`${word}-${it.text}`} sx={{ display: 'grid', gridTemplateColumns: '40px 1fr', columnGap: 1, mb: 0.75 }}>
-            <Typography sx={{ ...mono, fontSize: 11, fontWeight: 700, color: ink, letterSpacing: '0.06em', pt: '3px' }}>{word.toUpperCase()}</Typography>
+            <Typography sx={{ ...mono, fontSize: 11, fontWeight: 700, color: ink,  pt: '3px' }}>{word.toUpperCase()}</Typography>
             <Box>
               <Typography sx={{ fontSize: 14.5, color: colors.textHi, lineHeight: 1.3 }}>{it.text}</Typography>
               <Typography sx={{ fontSize: 12, color: colors.textLo, lineHeight: 1.35 }}>{it.detail}</Typography>
@@ -1413,7 +1413,7 @@ const PercentileStrip = ({ payload, motion }) => {
           const head = y + 9; y += 13;
           return (
             <g key={g.group}>
-              <text x="0" y={head} style={{ ...mono, fontSize: 7.5, letterSpacing: '0.1em', fill: colors.textLo }}>{g.group.toUpperCase()}</text>
+              <text x="0" y={head} style={{ ...mono, fontSize: 7.5,  fill: colors.textLo }}>{g.group.toUpperCase()}</text>
               {g.rows.map((r) => {
                 const cy = y + rowH / 2; y += rowH;
                 k += 1;
@@ -1761,7 +1761,7 @@ const SquadBoard = ({ payload, motion }) => {
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.6, justifyContent: 'center' }}>
       {payload.groups.filter((g) => g.players.length).map((g) => (
         <Box key={g.label} sx={{ display: 'grid', gridTemplateColumns: payload.page ? '1fr' : '62px minmax(0, 1fr)', columnGap: 0.75, rowGap: payload.page ? 0.4 : 0, alignItems: 'start' }}>
-          <Typography sx={{ ...mono, fontSize: pfs(payload, 9), letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textLo, pt: '4px', lineHeight: 1.2 }}>{g.label}</Typography>
+          <Typography sx={{ ...mono, fontSize: pfs(payload, 9),   color: colors.textLo, pt: '4px', lineHeight: 1.2 }}>{g.label}</Typography>
           <Box data-motion-group={motion ? g.label : undefined} sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
             {g.players.map((p) => {
               k += 1;
@@ -1869,7 +1869,7 @@ const CaseBoard = ({ payload, motion }) => (
       <Box key={c.name} sx={{ border: `1px solid ${colors.borderStrong}`, borderLeft: `4px solid ${payload.colour}`, borderRadius: '10px', px: 1.25, py: 0.9,
         ...(motion ? { ...enterSx(reveal(caseStep(motion), ci), { dx: 0, dy: 14 }), ...ringOn(motion, c.name) } : {}) }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
-          <Typography sx={{ ...mono, fontSize: pfs(payload, 10), letterSpacing: '0.1em', textTransform: 'uppercase', color: colors.textLo }}>{c.tag}</Typography>
+          <Typography sx={{ ...mono, fontSize: pfs(payload, 10),   color: colors.textLo }}>{c.tag}</Typography>
           <Typography sx={{ ...mono, fontSize: 11.5, color: colors.textMed, ml: 'auto' }}>{c.price}</Typography>
         </Box>
         <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 17, lineHeight: 1.2 }}>{payload.page ? <PlayerLink name={c.name} /> : c.name}</Typography>
@@ -1877,7 +1877,7 @@ const CaseBoard = ({ payload, motion }) => (
           // On the page: one fact a line under a label column, not a sentence wrapping at 390px (13 Nov 2026 audit).
           [['For', c.for, colors.accent], ['Against', c.against, colors.red]].map(([l, text, col]) => (
             <Box key={l} sx={{ mt: l === 'For' ? 0.5 : 0.35 }}>
-              <Typography sx={{ fontSize: 11, fontWeight: 700, color: col, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{l}</Typography>
+              <Typography sx={{ fontSize: 11, fontWeight: 700, color: col,  }}>{l}</Typography>
               <Box>
                 {String(text).replace(' (a small sample)', ', small sample').split('; ').map((t) => (
                   <Typography key={t} sx={{ fontSize: 12.5, color: colors.textHi, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</Typography>
@@ -1922,7 +1922,7 @@ const TemplateBoard = ({ payload, motion }) => {
           {/* On the page the value takes its own line: at 11px, label + status + value don't fit 390px (13 Nov 2026 audit). */}
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, lineHeight: 1.15, flexWrap: payload.page ? 'wrap' : 'nowrap' }}>
             <Typography sx={{ fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.15 }}>{r.label}</Typography>
-            <Typography sx={{ ...mono, fontSize: pfs(payload, 9.5), color: statusColour(r.status), textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>{statusLabel(r.status)}</Typography>
+            <Typography sx={{ ...mono, fontSize: pfs(payload, 9.5), color: statusColour(r.status),  whiteSpace: 'nowrap', lineHeight: 1.15 }}>{statusLabel(r.status)}</Typography>
             <Typography sx={{ ...mono, fontSize: pfs(payload, 10), color: colors.textMed, ml: 'auto', whiteSpace: 'nowrap', lineHeight: 1.15 }}>{r.value_text}</Typography>
           </Box>
           <Box sx={{ position: 'relative', height: 11, mt: '2px' }}>
@@ -2023,7 +2023,7 @@ const GapFits = ({ payload, motion }) => {
               gap, laid out bigger, cut them at the right edge: "…playo") */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 0.75, rowGap: 0.25 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{r.label}</Typography>
-            <Typography sx={{ ...mono, fontSize: 10, color: statusColour(r.status), textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>{statusLabel(r.status)}</Typography>
+            <Typography sx={{ ...mono, fontSize: 10, color: statusColour(r.status),  whiteSpace: 'nowrap' }}>{statusLabel(r.status)}</Typography>
             <Typography sx={{ ...mono, fontSize: 11, color: colors.textMed, ml: 'auto', whiteSpace: 'nowrap' }}>now {r.now} · playoff {r.playoff}</Typography>
           </Box>
           <Typography noWrap sx={{ fontSize: 11.5, color: colors.textLo }}>

@@ -12,6 +12,26 @@ Feature plans live as `*_PLAN.md` files in the repo root (multi-format expansion
 plan first and record what you changed there: Claude Code and Codex both work in this repo,
 so an unrecorded change is a lost change.
 
+## Visual rules (every chart, card, Reel and page)
+
+Source: the owner's "LLM UI Smells" gist (https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb).
+If a design choice only exists to show it could be made, cut it. Check every new visual against:
+
+* **No eyebrows.** No small uppercase, letter-spaced label above a headline. Context that matters goes in
+  the headline, the note or the footer scope.
+* **No monospace furniture.** Labels, sub-labels, keys and footers use the sans with tabular numbers, in
+  sentence case. Monospace only for real code or terminal output.
+* **No boxes for structure.** No bordered panels or cards inside cards; separate with spacing or one divider
+  rule. Mark the subject with colour (accent name, ringed mark), not a box around the row.
+* **Badges only for exceptional state.** No decorative pills, "LIVE"/"verified" tags or pulsing dots. Team
+  colour chips only where they identify a side.
+* **Plain, literal copy.** No marketing verbs (elevate, unlock, supercharge), no emoji in headings or controls,
+  no shorthand needing a footnote ("g = games"), nothing about how it was built.
+* **Motivated motion only.** Things animate in the order they happened (ball by ball, over by over) or to
+  show a state change. No glows, gradients, pulses, parallax, zooms or count-ups for show.
+* **One accent on high-contrast neutrals.** No purple/aurora gradients, no glassmorphism, no "tasteful"
+  cream-and-serif over-correction.
+
 ## Local development
 
 All work is developed and verified locally before anything reaches git or Heroku.

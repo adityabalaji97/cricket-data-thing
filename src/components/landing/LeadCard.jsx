@@ -41,7 +41,7 @@ const PostLead = ({ post }) => (
         sx={{ width: '100%', aspectRatio: '4 / 5', display: 'block', borderRadius: 1.5, bgcolor: colors.surface2 }} />
     </Box>
     <Box sx={{ minWidth: 0 }}>
-      <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase',
+      <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600,  
         color: colors.accent }}>
         Today&apos;s post
       </Typography>

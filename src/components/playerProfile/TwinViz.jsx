@@ -103,7 +103,7 @@ export const TwinCompare = ({ player, twin, rows, alwaysOpen = false }) => {
           </Box>
           {groups.map((g) => (
             <Box key={g.group}>
-              <Box sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: colors.textLo, mb: 0.25 }}>
+              <Box sx={{ fontFamily: fonts.mono, fontSize: 11,   color: colors.textLo, mb: 0.25 }}>
                 {groupName(g.group)}
               </Box>
               <svg viewBox={`0 0 ${W} ${g.rows.length * 18}`} width="100%" aria-hidden="true" style={{ display: 'block' }}>

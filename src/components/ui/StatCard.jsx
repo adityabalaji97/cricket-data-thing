@@ -71,8 +71,6 @@ const StatCard = ({
               fontSize: isMobile ? typography.fontSize.xs : typography.fontSize.sm,
               fontWeight: typography.fontWeight.medium,
               mb: `${spacing.xs}px`,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
             }}
           >
             {label}

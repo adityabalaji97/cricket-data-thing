@@ -150,8 +150,6 @@ const LandingDropdown = ({ id, label, value, options, onChange, openDropdown, se
           border: `1px solid ${open ? 'rgba(182,242,74,0.45)' : C.hairlineStrong}`,
           fontFamily: fonts.mono,
           fontSize: 12,
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
           overflow: 'hidden',
           '& .MuiButton-endIcon': { ml: 0.5 },
           '&:hover': { bgcolor: C.raised, borderColor: 'rgba(182,242,74,0.35)' },
@@ -285,7 +283,6 @@ const TopBar = ({ navOpen, setNavOpen, isMobile, hideExplore = false }) => {
             fontFamily: fonts.mono,
             fontWeight: 700,
             fontSize: 12,
-            letterSpacing: '0.12em',
             '& .MuiButton-startIcon': { mr: isMobile ? 0 : 0.9 },
             '&:hover': { bgcolor: C.raised, borderColor: 'rgba(182,242,74,0.35)' },
           }}
@@ -377,7 +374,7 @@ const TodaySection = ({ matches, loading, error, onRetry, isMobile }) => {
   return (
     <Box component="section" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
       <SectionHeader
-        kicker={hasLive ? 'Live now' : 'Today'}
+        status={hasLive ? 'Live now' : null}
         kickerColor={hasLive ? C.red : C.lime}
         title="Today's Matches"
         // Only once the fixtures are in: while they load, "No match today" was a guess.
@@ -559,8 +556,6 @@ const outlineButtonSx = {
   fontFamily: fonts.mono,
   fontWeight: 700,
   fontSize: 12,
-  letterSpacing: '0.1em',
-  textTransform: 'uppercase',
   '&:hover': { bgcolor: 'rgba(182,242,74,0.08)', borderColor: C.lime },
 };
 
@@ -608,7 +603,6 @@ const RecentMatchesSection = ({
   return (
     <Box component="section" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
       <SectionHeader
-        kicker="Browse"
         title="Recent Matches"
         subtitle={`${matches.length} matches - filter by team, competition & recency`}
         action={<CarouselButtons trackRef={trackRef} hide={isMobile || loading || matches.length < 2} />}
@@ -659,7 +653,6 @@ const RecentMatchesSection = ({
               px: 1.3,
               fontFamily: fonts.mono,
               fontSize: 12,
-              textTransform: 'uppercase',
             }}
           >
             Clear filters
@@ -780,7 +773,6 @@ const FeaturedInningsSection = ({ innings, loading, error, onRetry, isMobile }) 
   return (
     <Box component="section" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
       <SectionHeader
-        kicker="Form"
         title="Recent Standout Innings"
         subtitle="Top hitting from the last 30 days - tap a name for the full profile"
         action={<CarouselButtons trackRef={trackRef} hide={isMobile || loading || innings.length < 2} />}
@@ -1006,7 +998,7 @@ const ErrorCard = ({ label, onRetry, minHeight = 130 }) => (
     <Box sx={{ textAlign: 'center' }}>
       <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 14 }}>{label}</Typography>
       {onRetry && (
-        <Button type="button" onClick={onRetry} sx={{ mt: 1, minHeight: 44, px: 2, color: C.lime, border: '1px solid rgba(182,242,74,0.35)', borderRadius: 2, fontFamily: fonts.mono, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em' }}>
+        <Button type="button" onClick={onRetry} sx={{ mt: 1, minHeight: 44, px: 2, color: C.lime, border: '1px solid rgba(182,242,74,0.35)', borderRadius: 2, fontFamily: fonts.mono, fontSize: 12, fontWeight: 700,  }}>
           Try again
         </Button>
       )}
@@ -1109,7 +1101,6 @@ const LatestNotesSection = () => {
   return (
     <Box component="section" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
       <SectionHeader
-        kicker="Notes"
         title="Latest notes"
         action={<Typography component={Link} to="/notes" sx={{ color: C.lime, fontFamily: fonts.mono, fontSize: 12, textDecoration: 'none', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>All notes →</Typography>}
       />
@@ -1118,10 +1109,10 @@ const LatestNotesSection = () => {
           <Box key={note.id} component={Link} to={`/notes/${note.slug}`}
             sx={{ display: 'flex', gap: 1.5, p: 1.75, borderRadius: 2.5, bgcolor: C.surface, border: `1px solid ${C.hairline}`, textDecoration: 'none', minWidth: 0, '&:hover': { bgcolor: C.raised } }}>
             <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography sx={{ color: C.lime, fontFamily: fonts.mono, fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', mb: 0.5 }}>
+              <Typography sx={{ color: C.lime, fontFamily: fonts.mono, fontSize: 12,   mb: 0.5 }}>
                 {NOTE_KIND[note.kind] || 'Note'}
                 {noteDateLabel(note) && (
-                  <Box component="span" sx={{ color: C.soft, letterSpacing: '0.04em' }}> · {noteDateLabel(note)}</Box>
+                  <Box component="span" sx={{ color: C.soft,  }}> · {noteDateLabel(note)}</Box>
                 )}
               </Typography>
               <Typography sx={{ color: C.hi, fontFamily: fonts.display, fontWeight: 700, fontSize: 17, lineHeight: 1.2,

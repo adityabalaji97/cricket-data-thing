@@ -36,7 +36,7 @@ const dayLabel = (iso) => {
 };
 
 const Kicker = ({ children }) => (
-  <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600, letterSpacing: '.14em', textTransform: 'uppercase',
+  <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600,  
     color: colors.accent, mt: 1.5 }}>
     {children}
   </Typography>
