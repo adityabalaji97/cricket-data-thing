@@ -23,7 +23,6 @@ const SceneHost = ({ spec, t }) => {
     return (
       <Box key={`${scene.kind}-${scene.start}`} data-scene={scene.kind}
         sx={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', opacity: o, transform: `translateY(${u(dy)}px)`, willChange: 'transform, opacity' }}>
-        {scene.kicker && <Kicker>{scene.kicker}</Kicker>}
         {DRIFT.has(scene.kind) ? (
           // Reel-only boards with no motion of their own between beats drift as the card visuals do (M7: 0.8s)
           <Box sx={{ position: 'absolute', inset: 0, transform: `translateY(${drift(t - scene.start)}px)`, willChange: 'transform' }}>

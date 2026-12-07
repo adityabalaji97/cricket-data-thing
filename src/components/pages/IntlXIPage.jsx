@@ -51,12 +51,12 @@ export const Slot = ({ data, slot }) => {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.4 }}>
       <Box>
-        <Box sx={{ ...mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.accent }}>{`Slot ${slot.n} · ${slot.label}`}</Box>
+        <Box sx={{ ...mono, fontSize: 11,   color: colors.accent }}>{`Slot ${slot.n} · ${slot.label}`}</Box>
         <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 24, lineHeight: 1.15, mt: 0.25 }}><PlayerLink name={slot.holder} win={XI_WINDOW} /></Box>
         <Box sx={{ fontSize: 13, color: colors.textMed, ...oneLine }}>{sub}</Box>
       </Box>
       <Box sx={{ bgcolor: colors.surface1, border: `1px solid ${colors.border}`, borderRadius: '12px', px: 1.5, py: 1.1 }}>
-        <Box sx={{ fontSize: 11, color: colors.textLo, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+        <Box sx={{ fontSize: 11, color: colors.textLo,   }}>
           {`What moved · ${data.as_of ? new Date(data.as_of).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''} v ${data.last_opponent || ''}`}
         </Box>
         <Box sx={{ fontSize: 13.5, mt: 0.25, ...oneLine }}>{`${slot.holder}: ${slot.moved}`}</Box>

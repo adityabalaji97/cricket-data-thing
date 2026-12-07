@@ -34,8 +34,6 @@ export const Kicker = ({ children, color = C.lime }) => (
       color,
       fontFamily: fonts.mono,
       fontSize: 12,
-      letterSpacing: '0.16em',
-      textTransform: 'uppercase',
       fontWeight: 600,
       mb: 0.75,
     }}
@@ -44,10 +42,11 @@ export const Kicker = ({ children, color = C.lime }) => (
   </Typography>
 );
 
-export const SectionHeader = ({ kicker, kickerColor, title, subtitle, action }) => (
+// No eyebrow over a section title (LLM UI smells, 7 Dec 2026): `status` shows only an exceptional state, e.g. Live now.
+export const SectionHeader = ({ status, kickerColor, title, subtitle, action }) => (
   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2, mb: 1.75 }}>
     <Box sx={{ minWidth: 0 }}>
-      <Kicker color={kickerColor}>{kicker}</Kicker>
+      {status && <Kicker color={kickerColor}>{status}</Kicker>}
       <Typography sx={sectionTitleSx}>{title}</Typography>
       {subtitle && (
         <Typography sx={{ color: C.soft, mt: 0.6, fontFamily: fonts.body, fontSize: { xs: 13, md: 14 } }}>
@@ -67,8 +66,6 @@ export const chipSx = {
   borderRadius: 1,
   fontFamily: fonts.mono,
   fontSize: 12,
-  letterSpacing: '0.08em',
-  textTransform: 'uppercase',
   maxWidth: '62%',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -78,6 +75,5 @@ export const chipSx = {
 export const monoSx = {
   fontFamily: fonts.mono,
   fontSize: 12,
-  letterSpacing: '0.04em',
   whiteSpace: 'nowrap',
 };

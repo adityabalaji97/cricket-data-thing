@@ -133,7 +133,7 @@ const FilterSheet = ({ open, onClose, filters, groupBy, options, focus, onApply 
       <Box sx={{ overflowY: 'auto', flex: 1, pb: 1 }}>
         {groups.map(([g, items]) => (
           <Box key={g} sx={{ mt: 1.25 }}>
-            <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: colors.textLo, mb: 0.75 }}>{g}</Box>
+            <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5,   color: colors.textLo, mb: 0.75 }}>{g}</Box>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
               {items.map((i) => (
                 <Box key={i.key} component="button" type="button" onClick={() => setOpenKey(openKey === i.key ? null : i.key)}

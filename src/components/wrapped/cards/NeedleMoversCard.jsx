@@ -46,7 +46,7 @@ const NeedleMoversCard = ({ data }) => {
       <Box sx={{ mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
           <TrendingUpIcon sx={{ color: '#4ECDC4', fontSize: 18 }} />
-          <Typography variant="subtitle2" sx={{ color: '#4ECDC4', textTransform: 'uppercase', letterSpacing: 1 }}>
+          <Typography variant="subtitle2" sx={{ color: '#4ECDC4',  }}>
             Above Expected
           </Typography>
         </Box>
@@ -97,7 +97,7 @@ const NeedleMoversCard = ({ data }) => {
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
             <TrendingDownIcon sx={{ color: '#FF6B6B', fontSize: 18 }} />
-            <Typography variant="subtitle2" sx={{ color: '#FF6B6B', textTransform: 'uppercase', letterSpacing: 1 }}>
+            <Typography variant="subtitle2" sx={{ color: '#FF6B6B',  }}>
               Below Expected
             </Typography>
           </Box>

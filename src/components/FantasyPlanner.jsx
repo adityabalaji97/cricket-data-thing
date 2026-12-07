@@ -213,7 +213,7 @@ const SquadBuilder = ({ squad, onRemovePlayer, onAddPlayer, onAutoPick, loading,
 
             {Object.entries(roleGroups).map(([role, players]) => (
                 <Box key={role} sx={{ mb: 1.5 }}>
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary',  }}>
                         {role === 'WK' ? 'Wicket-keepers' : role === 'BAT' ? 'Batters' : role === 'BOWL' ? 'Bowlers' : 'All-rounders'} ({players.length})
                     </Typography>
                     {players.map((p) => {

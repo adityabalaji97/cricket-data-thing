@@ -29,7 +29,7 @@ const Grid = ({ children }) => (
 
 const Heading = ({ children, note }) => (
   <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, mt: 2, mb: 0.75 }}>
-    <Box sx={{ ...mono, fontSize: 11.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textMed }}>{children}</Box>
+    <Box sx={{ ...mono, fontSize: 11.5,   color: colors.textMed }}>{children}</Box>
     {note && <Box sx={{ fontSize: 11.5, color: colors.textFaint }}>{note}</Box>}
   </Box>
 );

@@ -16,7 +16,7 @@ const AuctionBanner = ({ sx }) => {
       sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 52, px: 1.75, borderRadius: '14px', textDecoration: 'none',
         bgcolor: colors.surface1, border: `1px solid ${colors.border}`, color: colors.textHi,
         '&:hover, &:focus-visible': { borderColor: colors.accent, outline: 'none' }, ...sx }}>
-      <Box sx={{ fontFamily: fonts.mono, fontSize: 11.5, letterSpacing: '0.08em', color: colors.accent, flex: 'none' }}>AUCTION LIST</Box>
+      <Box sx={{ fontFamily: fonts.mono, fontSize: 11.5,  color: colors.accent, flex: 'none' }}>Auction list</Box>
       <Box sx={{ fontSize: 14, color: colors.textMed, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         All 282 players, set by set
       </Box>

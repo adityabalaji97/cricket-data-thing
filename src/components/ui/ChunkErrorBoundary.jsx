@@ -32,7 +32,7 @@ class ChunkErrorBoundary extends React.Component {
           <Typography sx={{ color: colors.textLo, fontSize: 14, mt: 0.5 }}>Check your connection, then reload.</Typography>
           <Button type="button" onClick={() => window.location.reload()}
             sx={{ mt: 2, minHeight: 44, px: 2.5, borderRadius: 2, bgcolor: colors.accent, color: colors.bg, fontFamily: fonts.mono,
-              fontWeight: 700, fontSize: 12, letterSpacing: '0.08em', '&:hover': { bgcolor: colors.accentHover } }}>
+              fontWeight: 700, fontSize: 12,  '&:hover': { bgcolor: colors.accentHover } }}>
             Reload
           </Button>
         </Box>

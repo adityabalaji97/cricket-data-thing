@@ -154,7 +154,7 @@ const Tiles = ({ payload, motion }) => {
             ...(motion ? tileMotion(motion, i, t.label) : {}),
           }}
         >
-          <Typography noWrap sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textLo }}>
+          <Typography noWrap sx={{ fontFamily: fonts.mono, fontSize: 11,   color: colors.textLo }}>
             {t.label}
           </Typography>
           <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 26, sm: 30 }, lineHeight: 1.05, color: colors.textHi, fontVariantNumeric: 'tabular-nums' }}>
@@ -416,7 +416,7 @@ const Dumbbell = ({ payload, motion }) => {
   const marks = [];
   groups.forEach((g) => {
     y += 14;
-    marks.push(<text key={`${g}-h`} x="0" y={y} style={{ ...svgText, fontSize: 11, fill: colors.textLo, letterSpacing: '0.08em' }}>{g.toUpperCase()}</text>);
+    marks.push(<text key={`${g}-h`} x="0" y={y} style={{ ...svgText, fontSize: 11, fill: colors.textLo,  }}>{g.toUpperCase()}</text>);
     payload.rows.filter((r) => r.group === g).forEach((r) => {
       y += rowH;
       k += 1;
@@ -459,7 +459,7 @@ const RankBars = ({ payload, motion }) => {
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.75 }}>
       {groups.map((g) => (
         <Box key={g}>
-          <Typography sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.08em', color: colors.textLo, textTransform: 'uppercase', mb: 0.5 }}>{g}</Typography>
+          <Typography sx={{ fontFamily: fonts.mono, fontSize: 11,  color: colors.textLo,  mb: 0.5 }}>{g}</Typography>
           {payload.rows.filter((r) => r.group === g).map((r) => {
             const k = payload.rows.indexOf(r);
             const len = (rank) => Math.max(0.04, (r.of - rank + 1) / r.of) * grow(motion, k);
@@ -580,7 +580,7 @@ const Xis = ({ payload, motion }) => (
   <Box sx={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, alignContent: 'center' }}>
     {payload.sides.map((s, j) => (
       <Box key={s.team} sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, letterSpacing: '0.08em', color: colors.accent, textTransform: 'uppercase' }}>{s.team}</Typography>
+        <Typography sx={{ fontFamily: fonts.mono, fontSize: 12,  color: colors.accent,  }}>{s.team}</Typography>
         <Typography sx={{ fontSize: 12, color: colors.textLo, mb: 0.75 }} noWrap>
           {`v ${s.opponent}, ${new Date(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
         </Typography>
@@ -883,7 +883,7 @@ const Captaincy = ({ payload, teams }) => {
       {payload.picks.map((p) => (
         <Box key={p.role} sx={{ border: `1px solid ${colors.border}`, borderRadius: '14px', bgcolor: colors.surface2, p: 2, display: 'grid', gap: 0.5 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textLo }}>{p.role}</Typography>
+            <Typography sx={{ fontFamily: fonts.mono, fontSize: 12,   color: colors.textLo }}>{p.role}</Typography>
             <Typography sx={{ fontFamily: fonts.mono, fontSize: 13, color: colors.textMed }}>{`${p.multiplier} points`}</Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -930,7 +930,7 @@ const Storyline = ({ payload, isMobile, teams }) => {
   return (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
       <Box sx={{ borderLeft: `2px solid ${colors.textFaint}`, pl: 1.25 }}>
-        <Typography sx={{ fontSize: 11, color: colors.textLo, letterSpacing: '0.08em', textTransform: 'uppercase', mb: 0.25 }}>What's being said</Typography>
+        <Typography sx={{ fontSize: 11, color: colors.textLo,   mb: 0.25 }}>What's being said</Typography>
         <Typography sx={{ fontSize: 15, color: colors.textHi, lineHeight: 1.35 }}>{payload.said}</Typography>
         {(payload.sources || []).slice(0, 2).map((s) => (
           <Typography key={s.url} sx={{ fontSize: 12, color: colors.textLo, lineHeight: 1.35, mt: 0.25 }}>
@@ -940,7 +940,7 @@ const Storyline = ({ payload, isMobile, teams }) => {
         ))}
       </Box>
       {payload.verdict && payload.verdict !== 'context' && (
-        <Typography sx={{ fontSize: 12, fontWeight: 700, color: VERDICT_COLOR[payload.verdict] || colors.textMed, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: VERDICT_COLOR[payload.verdict] || colors.textMed,   }}>
           {`The data: ${payload.verdict}`}
         </Typography>
       )}

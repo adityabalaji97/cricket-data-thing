@@ -115,7 +115,7 @@ const TeamRatings = ({ initialScope = 'ipl', kicker = 'Team ratings', action = n
     <Box component="section" aria-label="Team ratings" sx={{ bgcolor: colors.surface1, border: `1px solid ${colors.border}`,
       borderRadius: '20px', px: { xs: 1.75, md: 2.5 }, pt: 1.75, pb: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-        <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase',
+        <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600,  
           color: colors.accent }}>
           {typeof kicker === 'function' ? kicker(scope) : kicker}
         </Typography>
@@ -130,7 +130,7 @@ const TeamRatings = ({ initialScope = 'ipl', kicker = 'Team ratings', action = n
         {Object.entries(SCOPES).map(([key, s]) => (
           <Box key={key} component="button" type="button" role="tab" aria-selected={scope === key} onClick={() => setScope(key)}
             sx={{ minHeight: 44, px: 1.75, borderRadius: 999, cursor: 'pointer', fontFamily: fonts.mono, fontSize: 12,
-              letterSpacing: '0.06em', border: `1px solid ${scope === key ? 'rgba(182,242,74,0.45)' : colors.borderStrong}`,
+               border: `1px solid ${scope === key ? 'rgba(182,242,74,0.45)' : colors.borderStrong}`,
               bgcolor: scope === key ? 'rgba(182,242,74,0.08)' : 'transparent', color: scope === key ? colors.accent : colors.textMed }}>
             {s.label}
           </Box>

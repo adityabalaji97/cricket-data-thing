@@ -82,7 +82,7 @@ const Tiles = ({ r, measure }) => {
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
       {cells.map(([l, v]) => (
         <Box key={l} sx={{ border: `1px solid ${colors.borderStrong}`, borderRadius: '12px', px: 1.25, py: 1, minWidth: 0 }}>
-          <Box sx={{ fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textLo, whiteSpace: 'nowrap' }}>{l}</Box>
+          <Box sx={{ fontFamily: fonts.mono, fontSize: 9.5,   color: colors.textLo, whiteSpace: 'nowrap' }}>{l}</Box>
           <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 20 }}>{v}</Box>
         </Box>
       ))}

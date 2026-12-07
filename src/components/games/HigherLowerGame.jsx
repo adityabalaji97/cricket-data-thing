@@ -33,7 +33,7 @@ const PlayerCard = ({ card, revealed, chosen, winner, disabled, onTap }) => {
       aria-label={`${card.player}, ${card.competition} ${card.season}`}
     >
       <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 20, color: colors.textHi, lineHeight: 1.15 }}>{card.player}</Typography>
-      <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo, mt: 0.5, letterSpacing: '0.04em' }}>
+      <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo, mt: 0.5,  }}>
         {card.competition} {card.season}
       </Typography>
       <Typography sx={{ color: colors.textMed, fontSize: 14, mt: 0.5 }}>

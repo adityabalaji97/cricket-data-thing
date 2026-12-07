@@ -35,7 +35,6 @@ export const ConnectorSection = () => {
   return (
     <Box component="section" id="connector" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
       <SectionHeader
-        kicker="Connect"
         title="Use Hindsight in Claude or ChatGPT"
         subtitle="Ask questions in plain English and get tables, charts and a link back here."
       />

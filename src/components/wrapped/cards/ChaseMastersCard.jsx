@@ -39,7 +39,7 @@ const ChaseMastersCard = ({ data }) => {
       <Box sx={{ mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
           <EmojiEventsIcon sx={{ color: '#FFE66D', fontSize: 18 }} />
-          <Typography variant="subtitle2" sx={{ color: '#FFE66D', textTransform: 'uppercase', letterSpacing: 1 }}>
+          <Typography variant="subtitle2" sx={{ color: '#FFE66D',  }}>
             Clutch Performers
           </Typography>
         </Box>
@@ -104,8 +104,6 @@ const ChaseMastersCard = ({ data }) => {
           <Typography variant="subtitle2" sx={{ 
             color: 'rgba(255,255,255,0.5)', 
             mb: 1.5, 
-            textTransform: 'uppercase', 
-            letterSpacing: 1,
             fontSize: '0.7rem'
           }}>
             Struggled Under Pressure

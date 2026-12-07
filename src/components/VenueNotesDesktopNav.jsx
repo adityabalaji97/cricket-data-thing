@@ -22,8 +22,6 @@ const VenueNotesDesktopNav = ({ sections, activeSectionId, onSectionSelect }) =>
         mb: 1.5,
         color: 'text.secondary',
         fontWeight: 700,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
       }}
     >
       Contents

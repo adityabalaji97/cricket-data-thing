@@ -135,8 +135,6 @@ const MobileBottomNav = () => {
                   pb: 0.5,
                   fontFamily: fonts.mono,
                   fontSize: 11,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
                   color: colors.accent,
                 }}
               >

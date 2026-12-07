@@ -13,7 +13,7 @@ import { KIND_LABEL } from './noteMarkdown.mjs';
 /** The article view, shared by /notes/:slug and the admin preview. */
 export const NoteArticle = ({ note, preview = false }) => (
   <Box component="article" sx={{ maxWidth: 680, mx: 'auto' }}>
-    <Typography sx={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: colors.accent, mb: 1 }}>
+    <Typography sx={{ fontFamily: fonts.mono, fontSize: 11,   color: colors.accent, mb: 1 }}>
       {KIND_LABEL[note.kind] || 'Note'}
     </Typography>
     <Typography component="h1" sx={{ fontFamily: fonts.display, fontWeight: 700, color: colors.textHi, fontSize: { xs: 28, md: 38 }, lineHeight: 1.12, overflowWrap: 'anywhere' }}>

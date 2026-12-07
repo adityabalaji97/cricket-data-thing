@@ -125,7 +125,7 @@ const InsertChart = ({ api, onInsert, toast }) => {
 
   return (
     <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: colors.surface2, border: `1px solid ${colors.border}` }}>
-      <Typography sx={{ fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: colors.textLo, mb: 1 }}>Insert chart</Typography>
+      <Typography sx={{ fontSize: 12,   color: colors.textLo, mb: 1 }}>Insert chart</Typography>
       <Box sx={{ display: 'flex', gap: 1 }}>
         <TextField size="small" fullWidth value={url} onChange={(e) => setUrl(e.target.value)}
           placeholder="Paste a Hindsight query, scorecard or embed link" sx={fieldSx} />
@@ -279,7 +279,7 @@ const NoteRow = ({ note, onOpen }) => (
     sx={{ display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit', p: 1.75, mb: 1.25,
       bgcolor: colors.surface1, color: 'inherit', border: `1px solid ${colors.border}`, borderRadius: '14px',
       '&:hover': { borderColor: 'rgba(182,242,74,.35)' } }}>
-    <Typography sx={{ fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: colors.textLo }}>
+    <Typography sx={{ fontSize: 11,   color: colors.textLo }}>
       {KIND_LABEL[note.kind]} · <span style={{ color: STATUS_COLOR[note.status] }}>{note.status}</span>
     </Typography>
     <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 17, color: colors.textHi, mt: 0.5, lineHeight: 1.25 }}>{note.title}</Typography>

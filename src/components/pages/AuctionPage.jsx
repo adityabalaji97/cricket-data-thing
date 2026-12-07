@@ -112,7 +112,7 @@ const Price = ({ p }) => (
 const SetHeader = ({ s, shown }) => (
   <Box id={`set-${s.code}`} sx={{ position: 'sticky', top: { xs: 53, md: 0 }, zIndex: 2, bgcolor: colors.bg, pt: 1.5, pb: 0.75, scrollMarginTop: { xs: 60, md: 8 },
     borderBottom: `1px solid ${colors.borderStrong}`, display: 'flex', alignItems: 'baseline', gap: 1 }}>
-    <Box sx={{ ...mono, fontSize: 11.5, color: colors.accent, letterSpacing: '0.06em' }}>{s.code}</Box>
+    <Box sx={{ ...mono, fontSize: 11.5, color: colors.accent,  }}>{s.code}</Box>
     <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 16, color: colors.textHi, flex: 1, minWidth: 0 }}>{s.label}</Box>
     <Box sx={{ ...mono, fontSize: 11.5, color: colors.textLo }}>{shown === s.count ? s.count : `${shown} of ${s.count}`}</Box>
   </Box>
@@ -123,7 +123,7 @@ function FiltersSheet({ open, st, set, data, onClose }) {
   const toggle = (k, v) => set({ [k]: st[k].includes(v) ? st[k].filter((x) => x !== v) : [...st[k], v] });
   const Group = ({ title, children }) => (
     <Box sx={{ mb: 2 }}>
-      <Box sx={{ ...mono, fontSize: 11.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textLo, mb: 0.75 }}>{title}</Box>
+      <Box sx={{ ...mono, fontSize: 11.5,   color: colors.textLo, mb: 0.75 }}>{title}</Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>{children}</Box>
     </Box>
   );
@@ -211,7 +211,7 @@ const AuctionPage = () => {
   return (
     <Box sx={{ px: 2, pb: 6, maxWidth: 640, mx: 'auto', color: colors.textHi }}>
       <Box sx={{ pt: 3, pb: 1.5 }}>
-        <Box sx={{ ...mono, fontSize: 12, letterSpacing: '0.1em', color: colors.accent }}>IPL 2027 AUCTION · 16 DECEMBER</Box>
+        <Box sx={{ ...mono, fontSize: 12,  color: colors.accent }}>IPL 2027 AUCTION · 16 DECEMBER</Box>
         <Box component="h1" sx={{ m: 0, mt: 0.5, fontFamily: fonts.display, fontWeight: 700, fontSize: 30, lineHeight: 1.1 }}>
           {data.players.length} players, in the order they come up
         </Box>
@@ -315,7 +315,7 @@ const AuctionPage = () => {
           ))}
           {rk.rest.length > 0 && (
             <Box sx={{ mt: 3 }}>
-              <Box sx={{ ...mono, fontSize: 11.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: colors.textLo, pb: 0.75,
+              <Box sx={{ ...mono, fontSize: 11.5,   color: colors.textLo, pb: 0.75,
                 borderBottom: `1px solid ${colors.borderStrong}` }}>
                 Not ranked · under {data.rules.rank_min_balls[scope]} balls · {rk.rest.length}
               </Box>

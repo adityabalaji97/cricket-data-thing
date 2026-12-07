@@ -279,7 +279,7 @@ export const camera = (m, box) => {
  * of 0.4 CSS px): a sub-pixel offset made the composited layer's pixels depend on the frame before. Off on a page
  * opened with ?nodrift=1 (setDrift(false)), which the still check records, so drift can't hide a still picture.
  */
-let driftOn = true;
+let driftOn = false;  // off since 7 Dec 2026: a bob with nothing moving is an unmotivated camera move
 export const setDrift = (on) => { driftOn = Boolean(on); };
 export const drift = (dt) => {
   if (!driftOn) return 0;

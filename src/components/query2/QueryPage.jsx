@@ -72,7 +72,7 @@ const Chip = ({ children, onClick, onRemove, tone = 'set' }) => (
 );
 
 const Eyebrow = ({ children }) => (
-  <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: colors.textLo }}>{children}</Box>
+  <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5,   color: colors.textLo }}>{children}</Box>
 );
 
 // The answer card's outline while a question is read or counted: a sentence, a chart, two rows.

@@ -28,8 +28,6 @@ const Card = ({
           right: 12,
           fontSize: '0.65rem',
           color: colors.neutral[400],
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
           opacity: 0.6,
           pointerEvents: 'none',
         },

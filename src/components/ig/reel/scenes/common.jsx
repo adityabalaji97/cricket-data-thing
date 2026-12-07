@@ -38,7 +38,7 @@ export const Count = ({ value, format = 'dec1', t, a, dur = 0.8, from = 0, suffi
 
 /** The kicker over a scene: mono caps in the lower text tier, shrunk to fit one line (validateReel flags long ones). */
 export const Kicker = ({ children }) => (
-  <At x={FRAME.kicker.x} y={FRAME.kicker.y} w={FRAME.kicker.w} sx={{ ...type.mono(fitSize(children, FRAME.kicker.w, 30, 'mono', 0.14)), letterSpacing: '0.14em', textTransform: 'uppercase', color: colors.textLo, whiteSpace: 'nowrap' }}>
+  <At x={FRAME.kicker.x} y={FRAME.kicker.y} w={FRAME.kicker.w} sx={{ ...type.mono(fitSize(children, FRAME.kicker.w, 30, 'mono', 0.14)),   color: colors.textLo, whiteSpace: 'nowrap' }}>
     {children}
   </At>
 );

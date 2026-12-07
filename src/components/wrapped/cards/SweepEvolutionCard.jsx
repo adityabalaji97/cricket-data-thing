@@ -24,7 +24,7 @@ const SweepEvolutionCard = ({ data }) => {
     <Box sx={{ p: 2 }}>
       {/* Sweep Type Breakdown */}
       <Box sx={{ mb: 3 }}>
-        <Typography variant="subtitle2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 1.5, textTransform: 'uppercase', letterSpacing: 1 }}>
+        <Typography variant="subtitle2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 1.5,  }}>
           Sweep Type Usage
         </Typography>
         
@@ -76,7 +76,7 @@ const SweepEvolutionCard = ({ data }) => {
 
       {/* Top Sweepers */}
       <Box>
-        <Typography variant="subtitle2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 1.5, textTransform: 'uppercase', letterSpacing: 1 }}>
+        <Typography variant="subtitle2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 1.5,  }}>
           Top Sweep Merchants
         </Typography>
         

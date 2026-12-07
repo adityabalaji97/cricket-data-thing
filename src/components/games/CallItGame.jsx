@@ -37,7 +37,7 @@ const WinBar = ({ team, probability }) => {
 
 const MomentCard = ({ moment }) => (
   <Box sx={{ p: 2.25, borderRadius: 3, bgcolor: colors.surface1, border: `1px solid ${colors.border}` }}>
-    <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+    <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo,   }}>
       {moment.competition} {moment.season} · {moment.venue?.split(',')[0]}
     </Typography>
     <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 22, color: colors.textHi, mt: 0.75, lineHeight: 1.2 }}>

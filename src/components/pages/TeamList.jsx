@@ -69,7 +69,7 @@ const TeamGroup = ({ scope }) => {
   return (
     <Box component="section" aria-label={g.kicker} sx={{ bgcolor: colors.surface1, border: `1px solid ${colors.border}`,
       borderRadius: '20px', px: { xs: 1.75, md: 2.5 }, pt: 1.75, pb: 1.5 }}>
-      <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase',
+      <Typography sx={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600,  
         color: colors.accent }}>
         {g.kicker}
       </Typography>

@@ -25,7 +25,7 @@ const Frame = ({ n, total, children, last }) => (
   <Box sx={{ width: W, height: H, bgcolor: colors.bg, color: colors.textHi, fontFamily: fonts.body, display: 'flex',
     flexDirection: 'column', p: '24px', boxSizing: 'border-box', overflow: 'hidden' }}>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <Typography sx={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.3em', color: colors.accent }}>HINDSIGHT</Typography>
+      <Typography sx={{ fontSize: 12, fontWeight: 600,  color: colors.accent }}>HINDSIGHT</Typography>
       <Typography sx={{ fontSize: 12, color: colors.textLo }}>{n} / {total}</Typography>
     </Box>
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</Box>
@@ -123,7 +123,6 @@ const Hero = ({ hero }) => {
 const TEXT_SLIDES = {
   hook: (s) => (
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: s.hero ? 1.2 : 1.5 }}>
-      {s.kicker && <Typography sx={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.1em', color: colors.accent }}>{s.kicker.toUpperCase()}</Typography>}
       <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: s.hero ? 32 : 40, lineHeight: 1.04, textWrap: 'balance' }}>{s.text}</Typography>
       {s.sub && !s.hero && <Typography sx={{ fontSize: 16, color: colors.textMed }}>{s.sub}</Typography>}
       {s.hero && <Hero hero={s.hero} />}
@@ -131,13 +130,13 @@ const TEXT_SLIDES = {
   ),
   text: (s) => (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1.5 }}>
-      <Typography sx={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.12em', color: colors.accent }}>{String(s.heading || '').toUpperCase()}</Typography>
+      <Typography sx={{ fontSize: 13, fontWeight: 600,  color: colors.accent }}>{String(s.heading || '').toUpperCase()}</Typography>
       <Lines text={s.body} size={19} />
     </Box>
   ),
   verdict: (s) => (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1 }}>
-      <Typography sx={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.12em', color: colors.textMed }}>VERDICT</Typography>
+      <Typography sx={{ fontSize: 13, fontWeight: 600,  color: colors.textMed }}>VERDICT</Typography>
       <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 64, lineHeight: 1,
         color: VERDICT_COLOR[String(s.verdict || '').toLowerCase()] || colors.textHi }}>{s.verdict}</Typography>
       <Lines text={s.body} size={16} color={colors.textMed} />
@@ -145,7 +144,7 @@ const TEXT_SLIDES = {
   ),
   end: (s) => (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1.5 }}>
-      <Typography sx={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.12em', color: colors.textMed }}>{String(s.heading || 'Run it yourself').toUpperCase()}</Typography>
+      <Typography sx={{ fontSize: 13, fontWeight: 600,  color: colors.textMed }}>{String(s.heading || 'Run it yourself').toUpperCase()}</Typography>
       <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: colors.accent }}>hindsightcricket.com</Typography>
       <Lines text={s.body} size={16} color={colors.textMed} />
     </Box>
