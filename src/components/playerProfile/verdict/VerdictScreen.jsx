@@ -267,7 +267,7 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
         <Box component="ul" aria-label="Verdict" sx={{ listStyle: 'none', m: 0, p: 0 }}>
           {s.verdict_rows.map((r) => (
             <Box component="li" key={`${r.rank}-${r.what}`}
-              sx={{ display: 'grid', gridTemplateColumns: '92px minmax(0, 1fr)', alignItems: 'baseline', columnGap: 1.25, py: 0.6,
+              sx={{ display: 'grid', gridTemplateColumns: 'minmax(92px, max-content) minmax(0, 1fr)', alignItems: 'baseline', columnGap: 1.25, py: 0.6,
                 borderBottom: `1px solid ${colors.border}`, whiteSpace: 'nowrap' }}>
               <Box component="span" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: r.lead ? 22 : 17, color: r.lead ? colors.textHi : colors.accent }}>{r.rank}</Box>
               <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
