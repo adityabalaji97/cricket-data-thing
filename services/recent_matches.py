@@ -328,9 +328,10 @@ def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
         for score_row in details_rows:
             by_match.setdefault(score_row["match_id"], []).append(_score_row_payload(dict(score_row)))
 
-    # A recent match loaded from Cricsheet has no feed rows (delivery_details): score it from deliveries,
-    # or its card shows "-" for both sides although the scorecard has every ball.
-    legacy_ids += [match_id for match_id in details_ids if match_id not in by_match]
+    # A recent match loaded from Cricsheet has no feed rows (delivery_details), and the feed never completes a
+    # match it caught mid-game: try deliveries for any with fewer than two innings, and keep whichever is fuller.
+    fallback_ids = [match_id for match_id in details_ids if len(by_match.get(match_id, [])) < 2]
+    legacy_ids += fallback_ids
 
     if legacy_ids:
         legacy_rows = db.execute(text("""
@@ -340,7 +341,8 @@ def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
                 MIN(d.batting_team) AS batting_team,
                 MIN(d.bowling_team) AS bowling_team,
                 SUM(COALESCE(d.runs_off_bat, 0) + COALESCE(d.extras, 0)) AS runs,
-                SUM(CASE WHEN d.wicket_type IS NOT NULL AND d.wicket_type != '' THEN 1 ELSE 0 END) AS wickets,
+                SUM(CASE WHEN d.wicket_type IS NOT NULL AND d.wicket_type != ''
+                          AND d.wicket_type NOT IN ('retired hurt', 'retired not out') THEN 1 ELSE 0 END) AS wickets,
                 SUM(CASE WHEN COALESCE(d.wides, 0) = 0 AND COALESCE(d.noballs, 0) = 0 THEN 1 ELSE 0 END) AS legal_balls
             FROM deliveries d
             WHERE d.match_id = ANY(:match_ids)
@@ -348,8 +350,13 @@ def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
             GROUP BY d.match_id, d.innings
             ORDER BY d.match_id, d.innings
         """), {"match_ids": legacy_ids}).mappings().all()
+        legacy: Dict[str, List[Dict[str, Any]]] = {}
         for score_row in legacy_rows:
-            by_match.setdefault(score_row["match_id"], []).append(_score_row_payload(dict(score_row)))
+            legacy.setdefault(score_row["match_id"], []).append(_score_row_payload(dict(score_row)))
+        for match_id, scores in legacy.items():
+            feed = by_match.get(match_id, [])
+            if len(scores) > len(feed) or sum(x["balls"] for x in scores) > sum(x["balls"] for x in feed):
+                by_match[match_id] = scores
 
     summaries: Dict[str, Dict[str, Any]] = {}
     row_by_id = {row.id: row for row in rows}

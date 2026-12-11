@@ -84,6 +84,11 @@ def get_featured_innings(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _placed(d) -> bool:
+    """A ball the tracker placed: an unplaced ball is stored at (0, 0), not NULL."""
+    return d.wagon_x is not None and d.wagon_y is not None and (d.wagon_x, d.wagon_y) != (0, 0)
+
+
 def _fetch_featured_innings(db: Session, days: int, min_runs: int, min_sr: float,
                             fmt: str = 'T20', gender: str = 'male'):
     """Fetch standout innings and their wagon wheel data."""
@@ -139,12 +144,12 @@ def _fetch_featured_innings(db: Session, days: int, min_runs: int, min_sr: float
         # A ball the tracker didn't place is stored at (0, 0), not NULL, so "has wagon data" means
         # non-zero coordinates; otherwise a 181 with nothing tracked drew one stray line.
         all_balls = db.execute(text("""
-            SELECT wagon_x, wagon_y, score, cur_bat_runs, cur_bat_bf
+            SELECT wagon_x, wagon_y, score, batruns, cur_bat_runs, cur_bat_bf
             FROM delivery_details
             WHERE p_match = :match_id
               AND bat = :batter_name
               AND inns = :innings
-            ORDER BY over, ball
+            ORDER BY over, ball, id
         """), {
             "match_id": row.match_id,
             "batter_name": row.striker,
@@ -153,24 +158,24 @@ def _fetch_featured_innings(db: Session, days: int, min_runs: int, min_sr: float
         if not all_balls:
             continue
 
-        def _placed(d):
-            return d.wagon_x is not None and d.wagon_y is not None and (d.wagon_x, d.wagon_y) != (0, 0)
-
         deliveries = [d for d in all_balls if _placed(d)]
-        scoring = [d for d in all_balls if (d.score or 0) > 0]
-        # Show the card only when the wheel tells the innings: 80%+ of scoring shots placed.
-        if not scoring or sum(1 for d in scoring if _placed(d)) / len(scoring) < 0.8:
+        # Show the card only when the wheel tells the innings: 80%+ of the batter's scoring shots placed
+        # (batruns, not score: extras are never placed).
+        shots = [d for d in all_balls if (d.batruns or 0) > 0]
+        if not shots or sum(1 for d in shots if _placed(d)) / len(shots) < 0.8:
             continue
 
         # Use accurate runs/balls from delivery_details (last delivery has cumulative stats)
-        last = all_balls[-1]
-        actual_runs = int(last.cur_bat_runs) if last.cur_bat_runs is not None else row.runs
-        actual_balls = int(last.cur_bat_bf) if last.cur_bat_bf is not None else row.balls_faced
+        # Running totals only grow, so the max is the final score whatever order tied rows come back in.
+        runs_seen = [d.cur_bat_runs for d in all_balls if d.cur_bat_runs is not None]
+        balls_seen = [d.cur_bat_bf for d in all_balls if d.cur_bat_bf is not None]
+        actual_runs = int(max(runs_seen)) if runs_seen else row.runs
+        actual_balls = int(max(balls_seen)) if balls_seen else row.balls_faced
         actual_sr = round(actual_runs * 100.0 / actual_balls, 2) if actual_balls else 0
 
         # Count fours and sixes from delivery-level data for accuracy
-        fours = sum(1 for d in all_balls if d.score == 4)
-        sixes = sum(1 for d in all_balls if d.score == 6)
+        fours = sum(1 for d in all_balls if d.batruns == 4)
+        sixes = sum(1 for d in all_balls if d.batruns == 6)
 
         # Determine opponent team
         opponent = row.team2 if row.batting_team == row.team1 else row.team1

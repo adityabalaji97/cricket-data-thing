@@ -486,7 +486,7 @@ const TodayMatchCard = ({ match }) => {
     >
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.2, mb: 1 }}>
         <Typography sx={seriesChipSx} title={match.series || ''}>{match.format === 'ODI' ? `ODI · ${shortSeries(match.series)}` : (shortSeries(match.series) || 'T20')}</Typography>
-        <Typography sx={{ ...monoSx, color: live ? C.red : C.soft, flexShrink: 0 }}>{status}</Typography>
+        <Typography sx={{ ...monoSx, color: live ? C.red : C.soft, flexShrink: 0, maxWidth: '62%', overflow: 'hidden', textOverflow: 'ellipsis' }} title={status}>{status}</Typography>
       </Box>
       <TeamFixtureRow color={team1Color} abbr={match.team1Abbr || match.team1} name={match.team1} />
       <TeamFixtureRow color={team2Color} abbr={match.team2Abbr || match.team2} name={match.team2} />
@@ -526,7 +526,6 @@ const SERIES_SHORT = {
   'lanka premier league': 'LPL',
   'syed mushtaq ali trophy': 'SMAT',
   'major league cricket': 'MLC',
-  'super smash': 'Super Smash',
 };
 const shortSeries = (series) => {
   if (!series) return '';
