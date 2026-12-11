@@ -135,51 +135,42 @@ def _fetch_featured_innings(db: Session, days: int, min_runs: int, min_sr: float
         if len(results) >= 6:
             break
 
-        # Step 2: Fetch wagon wheel deliveries using correct column names
-        # delivery_details uses: p_match (not match_id), bat (not batter), inns (not innings)
-        deliveries_query = text("""
+        # Step 2: every ball of the innings. delivery_details uses p_match / bat / inns.
+        # A ball the tracker didn't place is stored at (0, 0), not NULL, so "has wagon data" means
+        # non-zero coordinates; otherwise a 181 with nothing tracked drew one stray line.
+        all_balls = db.execute(text("""
             SELECT wagon_x, wagon_y, score, cur_bat_runs, cur_bat_bf
             FROM delivery_details
             WHERE p_match = :match_id
               AND bat = :batter_name
               AND inns = :innings
-              AND wagon_x IS NOT NULL
-              AND wagon_y IS NOT NULL
             ORDER BY over, ball
-        """)
-
-        deliveries = db.execute(deliveries_query, {
+        """), {
             "match_id": row.match_id,
             "batter_name": row.striker,
             "innings": row.innings
         }).fetchall()
-
-        # Skip innings with no wagon wheel data
-        if not deliveries:
+        if not all_balls:
             continue
 
-        # Skip innings where wagon wheel coverage is below 50%
-        total_query = text("""
-            SELECT COUNT(*) FROM delivery_details
-            WHERE p_match = :match_id AND bat = :batter_name AND inns = :innings
-        """)
-        total = db.execute(total_query, {
-            "match_id": row.match_id,
-            "batter_name": row.striker,
-            "innings": row.innings
-        }).scalar()
-        if total and len(deliveries) / total < 0.5:
+        def _placed(d):
+            return d.wagon_x is not None and d.wagon_y is not None and (d.wagon_x, d.wagon_y) != (0, 0)
+
+        deliveries = [d for d in all_balls if _placed(d)]
+        scoring = [d for d in all_balls if (d.score or 0) > 0]
+        # Show the card only when the wheel tells the innings: 80%+ of scoring shots placed.
+        if not scoring or sum(1 for d in scoring if _placed(d)) / len(scoring) < 0.8:
             continue
 
         # Use accurate runs/balls from delivery_details (last delivery has cumulative stats)
-        last = deliveries[-1]
+        last = all_balls[-1]
         actual_runs = int(last.cur_bat_runs) if last.cur_bat_runs is not None else row.runs
         actual_balls = int(last.cur_bat_bf) if last.cur_bat_bf is not None else row.balls_faced
         actual_sr = round(actual_runs * 100.0 / actual_balls, 2) if actual_balls else 0
 
         # Count fours and sixes from delivery-level data for accuracy
-        fours = sum(1 for d in deliveries if d.score == 4)
-        sixes = sum(1 for d in deliveries if d.score == 6)
+        fours = sum(1 for d in all_balls if d.score == 4)
+        sixes = sum(1 for d in all_balls if d.score == 6)
 
         # Determine opponent team
         opponent = row.team2 if row.batting_team == row.team1 else row.team1

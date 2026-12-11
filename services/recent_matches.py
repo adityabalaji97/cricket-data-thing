@@ -328,6 +328,10 @@ def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
         for score_row in details_rows:
             by_match.setdefault(score_row["match_id"], []).append(_score_row_payload(dict(score_row)))
 
+    # A recent match loaded from Cricsheet has no feed rows (delivery_details): score it from deliveries,
+    # or its card shows "-" for both sides although the scorecard has every ball.
+    legacy_ids += [match_id for match_id in details_ids if match_id not in by_match]
+
     if legacy_ids:
         legacy_rows = db.execute(text("""
             SELECT

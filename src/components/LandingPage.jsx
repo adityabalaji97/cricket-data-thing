@@ -400,7 +400,7 @@ const TodaySection = ({ matches, loading, error, onRetry, isMobile }) => {
   );
 };
 
-const FIXTURE_CARD_HEIGHT = 306; // measured at 390 with a two-line series chip and 44px team codes
+const FIXTURE_CARD_HEIGHT = 236; // measured at 390: one-line series chip, two 44px team rows, one-line venue
 const FIXTURE_ROW_HEIGHT = 56;
 
 
@@ -484,20 +484,17 @@ const TodayMatchCard = ({ match }) => {
         border: `1px solid ${live ? 'rgba(229,72,77,0.5)' : C.hairline}`,
       }}
     >
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1.2, mb: 2 }}>
-        <Typography sx={seriesChipSx}>{match.format === 'ODI' ? `ODI · ${match.series || ''}` : (match.series || 'T20')}</Typography>
-        <Typography sx={{ ...monoSx, color: live ? C.red : C.soft, minWidth: 0, maxWidth: '58%', whiteSpace: 'normal', textAlign: 'right', lineHeight: 1.3, pt: 0.45 }}>{status}</Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.2, mb: 1 }}>
+        <Typography sx={seriesChipSx} title={match.series || ''}>{match.format === 'ODI' ? `ODI · ${shortSeries(match.series)}` : (shortSeries(match.series) || 'T20')}</Typography>
+        <Typography sx={{ ...monoSx, color: live ? C.red : C.soft, flexShrink: 0 }}>{status}</Typography>
       </Box>
       <TeamFixtureRow color={team1Color} abbr={match.team1Abbr || match.team1} name={match.team1} />
-      <Typography sx={{ color: C.soft, fontFamily: fonts.mono, fontSize: 12, lineHeight: 1, textAlign: 'center', my: -0.25 }}>
-        VS
-      </Typography>
       <TeamFixtureRow color={team2Color} abbr={match.team2Abbr || match.team2} name={match.team2} />
-      <Box sx={{ height: '1px', bgcolor: C.hairline, my: 1.7 }} />
-      <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 13, minHeight: 36 }}>
+      <Box sx={{ height: '1px', bgcolor: C.hairline, my: 1.25 }} />
+      <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {match.venue || 'Venue TBA'}
       </Typography>
-      <Button component={Link} to={routePreview(match)} fullWidth sx={outlineButtonSx}>
+      <Button component={Link} to={routePreview(match)} fullWidth sx={{ ...outlineButtonSx, mt: 1.25 }}>
         Match Preview
       </Button>
     </Box>
@@ -517,17 +514,33 @@ const TeamFixtureRow = ({ color, abbr, name }) => (
 );
 
 
-// The fixture card's series chip: up to two lines, then an ellipsis, rather than one clipped line.
+// The fixture card's series chip: one line. Long league names use the short name fans know (the
+// recent-results cards already say "ILT20"), so the chip and the start time share a row.
+const SERIES_SHORT = {
+  'international league t20': 'ILT20',
+  'big bash league': 'BBL',
+  'indian premier league': 'IPL',
+  'pakistan super league': 'PSL',
+  'caribbean premier league': 'CPL',
+  'bangladesh premier league': 'BPL',
+  'lanka premier league': 'LPL',
+  'syed mushtaq ali trophy': 'SMAT',
+  'major league cricket': 'MLC',
+  'super smash': 'Super Smash',
+};
+const shortSeries = (series) => {
+  if (!series) return '';
+  const key = series.trim().toLowerCase();
+  const hit = Object.keys(SERIES_SHORT).find((name) => key === name || key.startsWith(`${name} `));
+  return hit ? SERIES_SHORT[hit] : series;
+};
 const seriesChipSx = {
   ...chipSx,
   maxWidth: 'none',
   flex: '0 1 auto',
-  minWidth: '40%',
-  whiteSpace: 'normal',
+  minWidth: 0,
+  whiteSpace: 'nowrap',
   lineHeight: 1.3,
-  display: '-webkit-box',
-  WebkitLineClamp: 2,
-  WebkitBoxOrient: 'vertical',
 };
 
 
