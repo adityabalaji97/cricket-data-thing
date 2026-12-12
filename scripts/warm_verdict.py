@@ -3,7 +3,7 @@ Pre-build the player profile's first screen (GET /player/{name}/summary) after t
 
 The load bumps the data version, so the shared peer pools (one per format and role) and every cached summary go
 stale; the first profile opened afterwards rebuilt the pools (~15 s on production). This builds the pools for T20
-and ODI, then the summaries of everyone who played in the last 3 matches of each side with a fixture in the next
+and ODI, for both scopes (strong and all matches), then the summaries of everyone who played in the last 3 matches of each side with a fixture in the next
 --hours (VERDICT_SCREEN_PLAN.md V9), so match-day links open from the cache.
 
 Usage: python scripts/warm_verdict.py [--hours 36] [--dry-run]
@@ -61,21 +61,24 @@ def main() -> int:
     t0 = time.time()
     if not args.dry_run:
         # Career pools (since 2015) are only ever built here: a profile request never builds one (PoolsCold).
-        for fmt, period in (("T20", "recent"), ("ODI", "recent"), ("T20", "career"), ("ODI", "career")):
-            start, end = default_window(fmt, period=period)
-            for role in ("bowl", "bat"):
-                t = time.time()
-                pool = _peer_pool(db, fmt, role, {"start_date": start, "end_date": end}, scope_params(fmt, "strong"))
-                log.info("pool %s %s %s: %d players (%s), %.1fs", fmt, period, role, len(pool["players"]),
-                         pool["floor_label"], time.time() - t)
-                # The splits behind the verdict's standouts (T20 only), from the same window and players.
-                splits = _split_pool(db, fmt, role, {"start_date": start, "end_date": end}, scope_params(fmt, "strong"),
-                                     [p["name"] for p in pool["players"]])
-                if splits:
-                    log.info("splits %s %s %s: %d", fmt, period, role, len(splits["splits"]))
-                # The Compare page's overall measures, from the same window and players.
-                _compare_pool(db, fmt, role, {"start_date": start, "end_date": end}, scope_params(fmt, "strong"),
-                              [p["name"] for p in pool["players"]])
+        # Both scopes: "all matches" is the only view with numbers for a mostly-domestic player (an uncapped
+        # SMAT batter has no "strong" data), and a cold recent "all" pool outruns Heroku's 30 s limit (H12,
+        # Yash Dhull, 12 Dec 2026) while a cold career one is never built at all.
+        for scope in ("strong", "all"):
+            for fmt, period in (("T20", "recent"), ("ODI", "recent"), ("T20", "career"), ("ODI", "career")):
+                start, end = default_window(fmt, period=period)
+                window, params = {"start_date": start, "end_date": end}, scope_params(fmt, scope)
+                for role in ("bowl", "bat"):
+                    t = time.time()
+                    pool = _peer_pool(db, fmt, role, window, params)
+                    log.info("pool %s %s %s %s: %d players (%s), %.1fs", scope, fmt, period, role,
+                             len(pool["players"]), pool["floor_label"], time.time() - t)
+                    # The splits behind the verdict's standouts (T20 only), from the same window and players.
+                    splits = _split_pool(db, fmt, role, window, params, [p["name"] for p in pool["players"]])
+                    if splits:
+                        log.info("splits %s %s %s %s: %d", scope, fmt, period, role, len(splits["splits"]))
+                    # The Compare page's overall measures, from the same window and players.
+                    _compare_pool(db, fmt, role, window, params, [p["name"] for p in pool["players"]])
 
     teams = app.get_teams(db=db)
     now = datetime.now(timezone.utc)
