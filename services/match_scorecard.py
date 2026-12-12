@@ -121,7 +121,16 @@ def get_match_scorecard_service(match_id: str, min_balls: int, db: Session) -> D
         warnings.append("Legacy deliveries data does not include wagon zone, line/length, shot, or control tracking.")
 
     summary = _build_summary(match, innings)
-    summary["primer"] = _details_primer_series(match_id, innings, db) if use_details else None
+    if use_details:
+        summary["primer"] = _details_primer_series(match_id, innings, db)
+    elif basic_data:
+        summary["primer"] = _details_primer_series(match_id, innings, db, source="provisional")
+        if summary["primer"]:
+            summary["primer"]["provisional"] = True
+            warnings[0] = ("Basic data from Cricsheet; Impact and WPA are provisional, scored from Cricsheet's "
+                           "ball-by-ball until the full feed arrives. Line/length, shot and control pending.")
+    else:
+        summary["primer"] = None
 
     return {
         "match": _format_match(match, innings),
@@ -418,10 +427,14 @@ def _legacy_batting_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 SUM(CASE WHEN d.runs_off_bat = 4 THEN 1 ELSE 0 END) AS fours,
                 SUM(CASE WHEN d.runs_off_bat = 6 THEN 1 ELSE 0 END) AS sixes,
                 {bat.dots_sum} AS dots,
-                MAX(o.wicket_type) AS dismissal
+                MAX(o.wicket_type) AS dismissal,
+                -- Provisional Primer metrics, scored from these Cricsheet balls until the feed has the match.
+                SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.impact END) AS impact,
+                SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.wpa END) AS wpa
             FROM deliveries d
             LEFT JOIN player_aliases pa ON pa.player_name = d.batter
             LEFT JOIN outs o ON o.innings = d.innings AND o.batter = d.batter
+            LEFT JOIN cricsheet_ball_metrics pbm ON pbm.delivery_id = d.id
             WHERE d.match_id = :match_id AND d.batter IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.batter)
             ORDER BY d.innings, order_key
@@ -481,10 +494,13 @@ def _legacy_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 COUNT(*) AS balls,
                 {bowl.wickets_sum} AS wickets,
                 {bowl.dots_sum} AS dots,
-                {bowl.balls_sum} AS legal_balls
+                {bowl.balls_sum} AS legal_balls,
+                -SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.impact END) AS impact,
+                -SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.wpa END) AS wpa
             FROM deliveries d
             LEFT JOIN players p ON p.name = d.bowler
             LEFT JOIN player_aliases pa ON pa.player_name = d.bowler
+            LEFT JOIN cricsheet_ball_metrics pbm ON pbm.delivery_id = d.id
             WHERE d.match_id = :match_id AND d.bowler IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.bowler)
             ORDER BY d.innings, MIN(d.over * 100 + d.ball)
@@ -1014,25 +1030,34 @@ def _primer_player_fields(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Session) -> Optional[Dict[str, Any]]:
-    """
-    Match-level Primer views for the scorecard (the Primer's fig. 24 "Impact scorecard"):
-    Impact by over and in total for each innings, and the win-probability path from the side
-    batting first, one point per delivery. None when the match has no computed metrics.
-    """
-    rows = db.execute(
-        text(
-            """
+_PRIMER_ROWS_SQL = {
+    "feed": """
             SELECT dd.inns, dd.over, dd.ball, COALESCE(dd.out, '') AS out,
                    bm.impact, bm.wp_before, bm.wp_after
             FROM delivery_details dd
             JOIN ball_metrics bm ON bm.delivery_id = dd.id
             WHERE dd.p_match = :match_id AND dd.inns IN (1, 2)
             ORDER BY dd.inns, dd.over, dd.ball
-            """
-        ),
-        {"match_id": match_id},
-    ).mappings().all()
+            """,
+    # Scored from Cricsheet balls (migration 041) for a match the feed has not delivered yet.
+    "provisional": """
+            SELECT inns, over, ball, CASE WHEN out THEN 'true' ELSE 'false' END AS out,
+                   impact, wp_before, wp_after
+            FROM cricsheet_ball_metrics
+            WHERE p_match = :match_id AND inns IN (1, 2)
+            ORDER BY inns, seq
+            """,
+}
+
+
+def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Session,
+                           source: str = "feed") -> Optional[Dict[str, Any]]:
+    """
+    Match-level Primer views for the scorecard (the Primer's fig. 24 "Impact scorecard"):
+    Impact by over and in total for each innings, and the win-probability path from the side
+    batting first, one point per delivery. None when the match has no computed metrics.
+    """
+    rows = db.execute(text(_PRIMER_ROWS_SQL[source]), {"match_id": match_id}).mappings().all()
     if not rows:
         return None
 

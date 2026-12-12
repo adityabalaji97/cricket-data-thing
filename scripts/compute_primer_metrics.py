@@ -11,6 +11,14 @@ T20 and load them into metric_models / match_par / ball_metrics (migration 003).
     python scripts/compute_primer_metrics.py incremental --write
     # Rescore given matches (their ball_metrics are replaced), e.g. after a fix or a feed backfill:
     python scripts/compute_primer_metrics.py incremental --matches 1546665 --write
+    # Provisional metrics from Cricsheet balls for matches the feed lacks (migration 041), and the check
+    # against the feed's numbers once it has them:
+    python scripts/compute_primer_metrics.py cricsheet --write
+    python scripts/compute_primer_metrics.py verify --write
+    # The 2005-2014 matches, which only Cricsheet has (kept for good):
+    python scripts/compute_primer_metrics.py cricsheet --pre2015 --write
+    # Backtest: score matches both sources have from Cricsheet and compare with the feed (no writes):
+    python scripts/compute_primer_metrics.py cricsheet --matches 1473445,1473446 --compare
 
 Innings with balls missing from the feed are listed as "feed gaps" (each ball after a gap is scored from its own
 state, services/metrics/ball_metrics.prepare_states, so the gap's runs don't land on it).
@@ -34,6 +42,8 @@ import logging
 import sys
 import time
 from pathlib import Path
+
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -276,15 +286,238 @@ def run_incremental(args) -> None:
         raw.close()
 
 
+CRICSHEET_COLUMNS = ["delivery_id", "p_match", "provisional", "inns", "seq", "over", "ball", "bat", "bowl", "team_bat", "wide",
+                       "noball", "out", "exp_runs", "exp_wkts", "raa", "waa", "impact", "wp_before", "wp_after",
+                       "wpa", "leverage", "par", "version"]
+CHECK_COLUMNS = ["p_match", "status", "balls_cricsheet", "balls_feed", "par_cricsheet", "par_feed",
+                 "max_batter_impact_diff", "max_bowler_impact_diff", "max_batter_wpa_diff", "max_bowler_wpa_diff",
+                 "detail"]
+# Matches whose overs or target were cut, as the feed recorded them (any innings with a set allotment
+# under 120 balls, or a chase target other than the first-innings total + 1).
+RAIN_SQL = """
+    SELECT DISTINCT dd.p_match FROM delivery_details dd
+    WHERE dd.p_match = ANY(:ids)
+      AND ((dd.max_balls > 0 AND dd.max_balls < 120)
+           OR (dd.inns = 2 AND NULLIF(dd.target, '')::numeric > 0 AND NULLIF(dd.target, '')::numeric <> (
+                SELECT MAX(f.inns_runs) + 1 FROM delivery_details f WHERE f.p_match = dd.p_match AND f.inns = 1)))
+"""
+FEED_ROWS_SQL = """
+    SELECT dd.p_match, dd.inns, dd.bat, dd.bowl, COALESCE(dd.wide, 0) AS wide, bm.impact, bm.wpa,
+           ROW_NUMBER() OVER (PARTITION BY dd.p_match, dd.inns ORDER BY dd.over, dd.ball, dd.id) AS seq
+    FROM delivery_details dd JOIN ball_metrics bm ON bm.delivery_id = dd.id
+    WHERE dd.p_match = ANY(:ids)
+"""
+
+
+def _read(sql: str, params: dict) -> pd.DataFrame:
+    """A READ ONLY query into a frame."""
+    from sqlalchemy import text
+
+    with _engine().connect() as conn:
+        conn.execute(text("SET TRANSACTION READ ONLY"))
+        df = pd.read_sql(text(sql), conn, params=params)
+        conn.rollback()
+    return df
+
+
+def _stored_model():
+    from sqlalchemy import text
+
+    with _engine().connect() as conn:
+        row = conn.execute(text(
+            "SELECT params, version FROM metric_models WHERE format = :f AND gender = :g ORDER BY version DESC LIMIT 1"
+        ), {"f": FORMAT, "g": GENDER}).fetchone()
+    if row is None:
+        raise SystemExit("No stored metric model: run `full --write` first.")
+    stored = row[0] if isinstance(row[0], dict) else json.loads(row[0])
+    return DLParams.from_dict(stored["dl"]), row[1]
+
+
+def _cached_history(path) -> pd.DataFrame:
+    """The full feed export, read from / saved to `path` when given (.pkl, or parquet if pyarrow is installed)."""
+    if not path:
+        return export_deliveries()
+    pickled = str(path).endswith(".pkl")
+    if Path(path).exists():
+        return pd.read_pickle(path) if pickled else pd.read_parquet(path)
+    history = export_deliveries()
+    history.to_pickle(path) if pickled else history.to_parquet(path)
+    return history
+
+
+def score_cricsheet(ids: list, history: pd.DataFrame, chase_targets: Optional[pd.DataFrame] = None) -> tuple:
+    """Score Cricsheet's balls for these matches with the stored models: (balls, par rows)."""
+    from services.metrics.cricsheet_balls import CRICSHEET_SQL, cricsheet_frame, match_keys
+
+    params, version = _stored_model()
+    raw = _read(CRICSHEET_SQL, {"ids": ids})
+    matches = _read("SELECT id, date, venue, competition FROM matches WHERE format = :f AND gender = :g",
+                    {"f": FORMAT, "g": GENDER})
+    matches["id"] = matches["id"].astype(str)
+    targets = matches[matches["id"].isin(set(map(str, ids)))]
+    if chase_targets is None:
+        chase_targets = _read("SELECT * FROM cricsheet_innings_targets WHERE match_id = ANY(:ids)", {"ids": ids})
+    cs = cricsheet_frame(raw, match_keys(history, matches, targets), chase_targets)
+    if cs.empty:
+        return cs, pd.DataFrame(columns=["p_match", "par", "lam"])
+    # The par buckets as the feed will see them: its history, plus these matches' own first innings.
+    pool = pd.concat([history[~history["p_match"].isin(ids)], cs[EXPORT_COLUMNS.split(",")]], ignore_index=True)
+    par = compute_par_scores(first_innings_table(pool))
+    par["lam"] = solve_lambda(par["par"].values, params)
+    par = par[par["p_match"].isin(ids)]
+    runs_model, wkts_model = load_models(MODELS_DIR)
+    balls = compute(cs, params, par, runs_model, wkts_model, version)
+    return balls, par
+
+
+def run_cricsheet(args) -> None:
+    """
+    Metrics from Cricsheet balls for men's T20s the feed does not cover (migration 041):
+      * default: recent matches Cricsheet has and the feed has not delivered (matches.data_source =
+        'cricsheet'), stored as provisional until `verify` checks them against the feed's;
+      * --pre2015: the 2005-2014 matches, which only Cricsheet has; stored for good.
+    --matches scores given ids instead; with --compare (any match the feed has too) it compares the result
+    with the feed's stored metrics and writes nothing -- the backtest for this mode. Every run logs how well
+    the win probabilities are calibrated against the actual results.
+    """
+    from services.metrics.cricsheet_balls import compare_all
+
+    if args.matches:
+        ids = args.matches.split(",")
+    else:
+        scope = "m.date < '2015-01-01'" if args.pre2015 else "m.data_source = 'cricsheet'"
+        ids = list(_read(f"""
+            SELECT m.id FROM matches m
+            WHERE m.format = :f AND m.gender = :g AND {scope}
+              AND m.competition <> ALL(:excluded)
+              AND EXISTS (SELECT 1 FROM deliveries d WHERE d.match_id = m.id)
+              AND NOT EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = m.id)
+              AND NOT EXISTS (SELECT 1 FROM cricsheet_ball_metrics p WHERE p.p_match = m.id)
+        """, {"f": FORMAT, "g": GENDER, "excluded": list(EXCLUDED_COMPETITIONS)})["id"].astype(str))
+    log.info("Cricsheet matches to score: %s", len(ids))
+    if not ids:
+        return
+    history = _cached_history(args.cache)
+    chase_targets = pd.read_csv(args.targets_csv, dtype={"match_id": str}) if args.targets_csv else None
+    balls, par = score_cricsheet(ids, history, chase_targets)
+    log.info("scored %s balls in %s matches", len(balls), balls["p_match"].nunique() if len(balls) else 0)
+    if balls.empty:
+        return
+    # matches.winner carries today's franchise names ("Delhi Capitals"), the balls the names of the day
+    # ("Delhi Daredevils"): compare them standardised, or 2008's winners all read as losers.
+    from team_standardization import TEAM_RAW_TO_CANONICAL as canon
+
+    decided = balls["winner"].notna() & (balls["winner"] != "")
+    won = (balls["winner"].map(lambda t: canon.get(t, t)) == balls["team_bat"].map(lambda t: canon.get(t, t))).astype(float)
+    log.info("win probability calibration against results: %s", calibration(balls.loc[decided, "wp_before"], won[decided]))
+
+    if args.compare:
+        feed = _read(FEED_ROWS_SQL, {"ids": ids})
+        feed["p_match"] = feed["p_match"].astype(str)
+        par_feed = _read("SELECT p_match, par FROM match_par WHERE p_match = ANY(:ids)", {"ids": ids})
+        rain = _read(RAIN_SQL, {"ids": ids})["p_match"].astype(str)
+        result = compare_all(balls, feed, dict(zip(par["p_match"], par["par"])),
+                             dict(zip(par_feed["p_match"].astype(str), par_feed["par"])), ids, rain)
+        _report(result)
+        if args.out:
+            result.to_json(args.out, orient="records", indent=1)
+            log.info("comparison written to %s", args.out)
+        return
+    if not args.write:
+        return
+    balls = balls.rename(columns={"id": "delivery_id"}) if "id" in balls else balls
+    # The feed covers 2015 on: a match from then is provisional until the feed has it.
+    balls["provisional"] = balls["year"] >= 2015
+    balls["out"] = balls["out"].astype(bool)
+    raw = _engine().raw_connection()
+    try:
+        cur = raw.cursor()
+        cur.execute("DELETE FROM cricsheet_ball_metrics WHERE p_match IN %s", (tuple(ids),))
+        _copy_into("cricsheet_ball_metrics", balls, CRICSHEET_COLUMNS, cur)
+        raw.commit()
+    except Exception:
+        raw.rollback()
+        raise
+    finally:
+        raw.close()
+    log.info("wrote Cricsheet metrics for %s matches (%s provisional)", balls["p_match"].nunique(),
+             balls.loc[balls["provisional"], "p_match"].nunique())
+
+
+def run_verify(args) -> None:
+    """
+    Matches with provisional metrics that the feed now has scored: compare, record the check, and drop the
+    provisional rows of the ones that agree (rows of matches that differ stay for inspection).
+    """
+    from services.metrics.cricsheet_balls import compare_all
+
+    prov = _read("""
+        SELECT p.* FROM cricsheet_ball_metrics p
+        WHERE p.provisional AND EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = p.p_match)
+    """, {})
+    ids = sorted(prov["p_match"].astype(str).unique())
+    log.info("provisional matches the feed has now scored: %s", len(ids))
+    if not ids:
+        return
+    prov["p_match"] = prov["p_match"].astype(str)
+    feed = _read(FEED_ROWS_SQL, {"ids": ids})
+    feed["p_match"] = feed["p_match"].astype(str)
+    par_feed = _read("SELECT p_match, par FROM match_par WHERE p_match = ANY(:ids)", {"ids": ids})
+    par_prov = prov.groupby("p_match")["par"].first().to_dict()
+    rain = _read(RAIN_SQL, {"ids": ids})["p_match"].astype(str)
+    result = compare_all(prov, feed, par_prov, dict(zip(par_feed["p_match"].astype(str), par_feed["par"])), ids, rain)
+    _report(result)
+    if not args.write:
+        return
+    rows = result.assign(detail=result["detail"].map(json.dumps))
+    # Rain games are recorded but not kept: they cannot agree ball by ball, and the feed's version replaces them.
+    agreed = tuple(result.loc[result["status"].isin(["match", "rain"]), "p_match"])
+    raw = _engine().raw_connection()
+    try:
+        cur = raw.cursor()
+        cur.execute("DELETE FROM cricsheet_metric_checks WHERE p_match IN %s", (tuple(ids),))
+        _copy_into("cricsheet_metric_checks", rows, CHECK_COLUMNS, cur)
+        if agreed:
+            cur.execute("DELETE FROM cricsheet_ball_metrics WHERE p_match IN %s", (agreed,))
+        raw.commit()
+    except Exception:
+        raw.rollback()
+        raise
+    finally:
+        raw.close()
+    log.info("recorded %s checks; dropped provisional rows of %s matching matches", len(rows), len(agreed))
+
+
+def _report(result: pd.DataFrame) -> None:
+    if result.empty:
+        return
+    log.info("status: %s", result["status"].value_counts().to_dict())
+    for col in ("max_batter_impact_diff", "max_bowler_impact_diff", "max_batter_wpa_diff", "max_bowler_wpa_diff"):
+        s = result[col].dropna()
+        if len(s):
+            log.info("%s: median %.3f, 95th pct %.3f, max %.3f", col, s.median(), s.quantile(0.95), s.max())
+    for r in result[result["status"] != "match"].head(15).itertuples(index=False):
+        log.warning("%s %s: balls %s/%s, par %s/%s, batter impact %s, bowler impact %s",
+                    r.p_match, r.status, r.balls_cricsheet, r.balls_feed, r.par_cricsheet, r.par_feed,
+                    r.max_batter_impact_diff, r.max_bowler_impact_diff)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=["full", "incremental"])
+    parser.add_argument("mode", choices=["full", "incremental", "cricsheet", "verify"])
+    parser.add_argument("--compare", action="store_true",
+                        help="cricsheet: compare with the feed's stored metrics for these matches; no writes")
+    parser.add_argument("--pre2015", action="store_true",
+                        help="cricsheet: score the 2005-2014 men's T20s (only Cricsheet has them) instead of recent ones")
+    parser.add_argument("--targets-csv", help="cricsheet: chase targets from this CSV (backfill_cricsheet_targets.py "
+                                              "--csv) instead of cricsheet_innings_targets")
+    parser.add_argument("--out", help="cricsheet --compare: write the comparison to this JSON file")
     parser.add_argument("--write", action="store_true", help="write to the database (default: compute and report only)")
     parser.add_argument("--version", type=int, default=1, help="model version for a full run")
     parser.add_argument("--cache", help="parquet path to cache the full export between runs")
     parser.add_argument("--matches", help="incremental: rescore these match ids (comma-separated), replacing their metrics")
     args = parser.parse_args()
-    (run_full if args.mode == "full" else run_incremental)(args)
+    {"full": run_full, "incremental": run_incremental, "cricsheet": run_cricsheet, "verify": run_verify}[args.mode](args)
 
 
 if __name__ == "__main__":
