@@ -292,6 +292,10 @@ def upsert_innings_targets(conn, rows: List[Dict]) -> None:
     """Write innings_targets() rows (migration 041); a changed target replaces the old one and is dated now."""
     if not rows:
         return
+    # Before migration 041 reaches this database, keep loading matches without their targets (the backfill fills them).
+    if not conn.execute(text("SELECT to_regclass('public.cricsheet_innings_targets')")).scalar():
+        logger.warning("cricsheet_innings_targets missing (migration 041): chase targets not saved")
+        return
     conn.execute(text("""
         INSERT INTO cricsheet_innings_targets (match_id, innings, target_runs, target_balls)
         VALUES (:match_id, :innings, :target_runs, :target_balls)

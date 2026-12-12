@@ -204,7 +204,7 @@ def write_full(params: DLParams, par: pd.DataFrame, balls: pd.DataFrame, validat
 
 def run_full(args) -> None:
     t0 = time.time()
-    df = _cached_history(args.cache)
+    df = _cached_history(args.cache, max_age_hours=None)  # a refit's export is reused between runs, by design
     log.info("deliveries: %s (%.0fs)", len(df), time.time() - t0)
 
     params, dl_summary = fit_dl(df)
@@ -333,7 +333,7 @@ def _stored_model():
 CACHE_MAX_AGE_HOURS = 6
 
 
-def _cached_history(path, need=()) -> pd.DataFrame:
+def _cached_history(path, need=(), max_age_hours=CACHE_MAX_AGE_HOURS) -> pd.DataFrame:
     """
     The full feed export, read from / saved to `path` when given (.pkl, or parquet if pyarrow is installed). A saved
     export is reused only within CACHE_MAX_AGE_HOURS (one nightly run's steps) and only if it has every match in
@@ -342,7 +342,8 @@ def _cached_history(path, need=()) -> pd.DataFrame:
     if not path:
         return export_deliveries()
     pickled = str(path).endswith(".pkl")
-    fresh = Path(path).exists() and time.time() - Path(path).stat().st_mtime < CACHE_MAX_AGE_HOURS * 3600
+    fresh = Path(path).exists() and (max_age_hours is None or
+                                     time.time() - Path(path).stat().st_mtime < max_age_hours * 3600)
     if fresh:
         history = pd.read_pickle(path) if pickled else pd.read_parquet(path)
         if set(map(str, need)) <= set(history["p_match"]):

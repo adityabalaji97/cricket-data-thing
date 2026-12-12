@@ -84,14 +84,17 @@ def innings_scorecards(db: Session, match_id: str, sample: str) -> List[Dict[str
     from services.match_scorecard import get_match_scorecard_service
 
     sc = get_match_scorecard_service(match_id=str(match_id), min_balls=6, db=db)
+    # Provisional (Cricsheet-scored before the feed) Impact can still move: posts carry final numbers only.
+    provisional = bool(((sc.get("summary") or {}).get("primer") or {}).get("provisional"))
     accents = {t["name"]: t.get("accent") for t in (sc.get("match") or {}).get("teams") or []}
     cards = []
     for inn in sc.get("innings") or []:
         s = inn["score"]
         batting = [{"name": r["name"], "runs": r["runs"], "balls": r["balls"], "sr": r.get("strike_rate"),
-                    "impact": r.get("impact"), "not_out": bool(r.get("not_out"))} for r in inn["batting"]]
-        bowling = [{"name": r["name"], "figures": r["figures"], "wickets": r["wickets"], "impact": r.get("impact")}
-                   for r in inn["bowling"]]
+                    "impact": None if provisional else r.get("impact"), "not_out": bool(r.get("not_out"))}
+                   for r in inn["batting"]]
+        bowling = [{"name": r["name"], "figures": r["figures"], "wickets": r["wickets"],
+                    "impact": None if provisional else r.get("impact")} for r in inn["bowling"]]
         has_impact = any(r["impact"] is not None for r in batting + bowling)
         total = f"{s['runs']} all out" if s["wickets"] == 10 else f"{s['runs']}/{s['wickets']}"
         title = f"{inn['batting_team']} {total}"

@@ -350,7 +350,7 @@ const RecapCard = ({ matchId }) => {
         {recap.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}
       </ul>
       {recap.provisional && <p className="impact-note">Provisional: scored from Cricsheet&apos;s ball-by-ball until the full data arrives.</p>}
-      <CardExport kind="recap" matchId={matchId} />
+      {!recap.provisional && <CardExport kind="recap" matchId={matchId} />}
     </section>
   );
 };
@@ -420,7 +420,7 @@ const ImpactCard = ({ data, primer }) => {
         Impact: runs added to the batting side&apos;s projected total, per over. Dots mark wickets.
       </p>
       {primer.provisional && <p className="impact-note">Provisional: scored from Cricsheet&apos;s ball-by-ball until the full data arrives.</p>}
-      <CardExport kind="win_prob" matchId={data.match.id} />
+      {!primer.provisional && <CardExport kind="win_prob" matchId={data.match.id} />}
     </section>
   );
 };

@@ -138,3 +138,29 @@ def test_final_primer_hides_provisional_numbers():
     assert final_primer({"summary": {"primer": {"innings": []}}}) == {"innings": []}
     assert final_primer({"summary": {"primer": {"innings": [], "provisional": True}}}) is None
     assert final_primer({"summary": {}}) is None
+
+
+def test_ball_counts_are_compared_per_innings():
+    prov = pd.concat([_balls([1.0, 2.0], ["A", "A"]), _balls([1.0], ["C"], inns=2)])
+    feed = pd.concat([_balls([1.0], ["A"]), _balls([1.0, 2.0], ["C", "C"], inns=2)])
+    assert compare_match(prov, feed)["status"] == "balls_differ"   # 3 balls each, but not per innings
+
+
+class _NoTable:
+    def execute(self, *a, **k):
+        class R:
+            def first(self):
+                return (None,)
+        return R()
+
+
+def test_scorecard_reads_no_metrics_before_the_migration():
+    import services.match_scorecard as ms
+    ms._CRICSHEET_METRICS_READY = False
+    assert "ON FALSE" in ms._cricsheet_join(_NoTable())
+    assert ms._details_primer_series("1", [], _NoTable(), source="cricsheet") is None
+
+
+def test_comeback_compares_standardised_team_names():
+    from team_standardization import TEAM_RAW_TO_CANONICAL as canon
+    assert canon.get("Delhi Daredevils", "Delhi Daredevils") == canon.get("Delhi Capitals", "Delhi Capitals")

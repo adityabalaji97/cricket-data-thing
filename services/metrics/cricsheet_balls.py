@@ -9,8 +9,9 @@ Conventions copied from the feed (checked against delivery_details, Dec 2026):
   * every dismissal sets `out`, retirements included, but a retirement not out ('retired hurt', 'retired
     not out') does not add to the innings' wickets: the feed's inns_wkts stays put for one (checked Dec 2026);
   * `max_balls` 0 means a full 120-ball innings.
-What Cricsheet's `deliveries` table cannot carry: revised targets and allotments in rain-reduced
-games. Those matches are scored as full-length ones and show up as differences in `verify`.
+Rain: `deliveries` cannot carry a revised target or allotment, so they come from cricsheet_innings_targets (the
+chase as Cricsheet's file sets it) and, without one, from a first innings cut short without being bowled out. The
+feed revises them at the ball the rain came; Cricsheet keeps only the final chase, so `verify` marks such games 'rain'.
 """
 
 from __future__ import annotations
@@ -20,8 +21,6 @@ from typing import Dict, Iterable, Optional
 import numpy as np
 import pandas as pd
 
-# A batter or bowler whose provisional Impact is this close to the feed's (runs), and WPA this close
-# (fraction of a match), counts as agreeing.
 # A ball whose provisional Impact is this close to the feed's (runs), and WPA this close (fraction of a match),
 # agrees; a match agrees when every ball does.
 BALL_IMPACT_TOLERANCE = 0.05
@@ -34,13 +33,13 @@ CRICSHEET_SQL = """
            d.batter AS bat, d.bowler AS bowl, d.batting_team AS team_bat,
            COALESCE(d.runs_off_bat, 0) + COALESCE(d.extras, 0) - COALESCE(d.penalty, 0) AS score,
            (COALESCE(d.wicket_type, '') <> '') AS out,
-           (COALESCE(d.wicket_type, '') NOT IN ('', 'retired hurt', 'retired not out')) AS wkt,
+           (COALESCE(d.wicket_type, '') NOT IN ('', {not_a_wicket})) AS wkt,
            COALESCE(d.wides, 0) AS wide, COALESCE(d.noballs, 0) AS noball,
            m.date, m.venue, m.competition AS cs_competition, m.winner
     FROM deliveries d
     JOIN matches m ON m.id = d.match_id
     WHERE d.match_id = ANY(:ids)
-"""
+""".format(not_a_wicket=", ".join(f"'{k}'" for k in NOT_A_WICKET))
 
 
 def cricsheet_frame(raw: pd.DataFrame, keys: Dict[str, tuple], targets: Optional[pd.DataFrame] = None) -> pd.DataFrame:
@@ -207,7 +206,7 @@ def compare_match(prov: pd.DataFrame, feed: pd.DataFrame, par_prov: Optional[flo
         "max_bowler_wpa_diff": worst[("bowler", "wpa")],
     })
 
-    if out["balls_cricsheet"] != out["balls_feed"]:
+    if any(i["balls"][0] != i["balls"][1] for i in detail["innings"].values()):   # per innings, not only in all
         status = "balls_differ"
     elif rain:
         status = "rain"
