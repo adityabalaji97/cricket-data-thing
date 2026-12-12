@@ -247,7 +247,9 @@ def run_incremental(args) -> None:
     # pars are written -- stored pars for older matches stay fixed for this model version.
     # --cache shares this export with the `cricsheet` step that follows in the nightly run.
     # A rescore (--matches) follows a fix to those matches' balls: always from a fresh export.
-    history = export_deliveries() if args.matches else _cached_history(args.cache, need=todo)
+    # Always a fresh export (the balls may have changed since any saved one); --cache only saves it for the
+    # `cricsheet` step that follows in the nightly run.
+    history = _cached_history(None if args.matches else args.cache, read=False)
     par = compute_par_scores(first_innings_table(history))
     par["lam"] = solve_lambda(par["par"].values, params)
     new_par = par[par["p_match"].isin(todo)]
@@ -333,7 +335,7 @@ def _stored_model():
 CACHE_MAX_AGE_HOURS = 6
 
 
-def _cached_history(path, need=(), max_age_hours=CACHE_MAX_AGE_HOURS) -> pd.DataFrame:
+def _cached_history(path, need=(), max_age_hours=CACHE_MAX_AGE_HOURS, read=True) -> pd.DataFrame:
     """
     The full feed export, read from / saved to `path` when given (.pkl, or parquet if pyarrow is installed). A saved
     export is reused only within CACHE_MAX_AGE_HOURS (one nightly run's steps) and only if it has every match in
@@ -342,7 +344,7 @@ def _cached_history(path, need=(), max_age_hours=CACHE_MAX_AGE_HOURS) -> pd.Data
     if not path:
         return export_deliveries()
     pickled = str(path).endswith(".pkl")
-    fresh = Path(path).exists() and (max_age_hours is None or
+    fresh = read and Path(path).exists() and (max_age_hours is None or
                                      time.time() - Path(path).stat().st_mtime < max_age_hours * 3600)
     if fresh:
         history = pd.read_pickle(path) if pickled else pd.read_parquet(path)
@@ -350,7 +352,10 @@ def _cached_history(path, need=(), max_age_hours=CACHE_MAX_AGE_HOURS) -> pd.Data
             return history
         log.info("cached export lacks matches to score: exporting again")
     history = export_deliveries()
-    history.to_pickle(path) if pickled else history.to_parquet(path, index=False)
+    try:
+        history.to_pickle(path) if pickled else history.to_parquet(path, index=False)
+    except Exception as exc:  # a cache only: never fail the step that needed the export
+        log.warning("could not save the export to %s: %r", path, exc)
     return history
 
 
@@ -370,8 +375,9 @@ def score_cricsheet(ids: list, history: pd.DataFrame, chase_targets: Optional[pd
     if cs.empty:
         return cs, pd.DataFrame(columns=["p_match", "par", "lam"])
     # The par buckets as the feed will see them: its history, plus these matches' own first innings.
-    pool = pd.concat([history[~history["p_match"].isin(ids)], cs[EXPORT_COLUMNS.split(",")]], ignore_index=True)
-    par = compute_par_scores(first_innings_table(pool))
+    inn = first_innings_table(history)
+    pool = pd.concat([inn[~inn["p_match"].isin(set(ids))], first_innings_table(cs)], ignore_index=True)
+    par = compute_par_scores(pool)
     par["lam"] = solve_lambda(par["par"].values, params)
     par = par[par["p_match"].isin(ids)]
     runs_model, wkts_model = load_models(MODELS_DIR)
@@ -418,10 +424,10 @@ def run_cricsheet(args) -> None:
         return
     # matches.winner carries today's franchise names ("Delhi Capitals"), the balls the names of the day
     # ("Delhi Daredevils"): compare them standardised, or 2008's winners all read as losers.
-    from team_standardization import TEAM_RAW_TO_CANONICAL as canon
+    from team_standardization import canonical_team
 
     decided = balls["winner"].notna() & (balls["winner"] != "")
-    won = (balls["winner"].map(lambda t: canon.get(t, t)) == balls["team_bat"].map(lambda t: canon.get(t, t))).astype(float)
+    won = (balls["winner"].map(canonical_team) == balls["team_bat"].map(canonical_team)).astype(float)
     log.info("win probability calibration against results: %s", calibration(balls.loc[decided, "wp_before"], won[decided]))
 
     if args.compare:
@@ -456,6 +462,30 @@ def run_cricsheet(args) -> None:
              balls.loc[balls["provisional"], "p_match"].nunique())
 
 
+RECHECK_DAYS = 7
+SETTLE_DAYS = 21
+
+
+def _settle_unmatched(args) -> None:
+    """
+    Provisional rows the feed has not delivered SETTLE_DAYS after the match (an associate T20I it does not cover)
+    become final: provisional = FALSE, so the label goes and saved/posted content may use them.
+    """
+    if not args.write:
+        return
+    with _engine().begin() as conn:
+        from sqlalchemy import text
+
+        n = conn.execute(text("""
+            UPDATE cricsheet_ball_metrics p SET provisional = FALSE
+            WHERE p.provisional
+              AND NOT EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = p.p_match)
+              AND EXISTS (SELECT 1 FROM matches m WHERE m.id = p.p_match AND m.date < CURRENT_DATE - :d)
+        """), {"d": SETTLE_DAYS}).rowcount
+    if n:
+        log.info("settled %s provisional balls the feed never delivered (older than %s days)", n, SETTLE_DAYS)
+
+
 def run_verify(args) -> None:
     """
     Matches with provisional metrics that the feed now has scored: compare, record the check, and drop the
@@ -466,10 +496,13 @@ def run_verify(args) -> None:
     prov = _read("""
         SELECT p.* FROM cricsheet_ball_metrics p
         WHERE p.provisional AND EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = p.p_match)
-          -- Checked once: rows of a match that differed stay for inspection, not for a nightly re-check.
+          -- Checked once when it agrees; one that differed is checked again nightly until RECHECK_DAYS after it was scored, since the feed
+          -- may still complete or rebuild the match (repair_grown_matches); after that its rows stay for inspection.
           AND NOT EXISTS (SELECT 1 FROM cricsheet_metric_checks c
-                          WHERE c.p_match = p.p_match AND c.checked_at >= p.scored_at)
-    """, {})
+                          WHERE c.p_match = p.p_match AND c.checked_at >= p.scored_at
+                            AND (c.status = 'match' OR p.scored_at < now() - make_interval(days => :recheck)))
+    """, {"recheck": RECHECK_DAYS})
+    _settle_unmatched(args)
     ids = sorted(prov["p_match"].astype(str).unique())
     log.info("provisional matches the feed has now scored: %s", len(ids))
     if not ids:

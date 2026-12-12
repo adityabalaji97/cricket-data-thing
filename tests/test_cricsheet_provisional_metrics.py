@@ -101,9 +101,9 @@ def test_compare_match_marks_rain_games():
 
 
 def _short_first_innings(match="8"):
-    """100 legal balls, 9 down (a batter absent hurt), then a chase."""
+    """102 legal balls (17 overs), 9 down (a batter absent hurt), then a chase."""
     rows = [(i + 1, match, 1, i // 6, i % 6 + 1, "A", "X", "T1", 1, i < 9, 0, 0, "2012-04-10", "V", "IPL", "T2")
-            for i in range(100)]
+            for i in range(102)]
     rows.append((900, match, 2, 0, 1, "C", "Y", "T2", 4, False, 0, 0, "2012-04-10", "V", "IPL", "T2"))
     return _raw(rows)
 
@@ -114,7 +114,7 @@ def test_a_full_chase_overrides_the_guessed_cut():
     assert (df["max_balls"] == 0).all()                      # not a rain game: 120 a side
     assert (df.loc[df["inns"] == 2, "target"] == 101).all()
     guessed = cricsheet_frame(_short_first_innings(), {})   # no file target: the guess stands
-    assert (guessed["max_balls"] == 100).all()
+    assert (guessed["max_balls"] == 102).all()
 
 
 def test_duplicate_targets_do_not_break_scoring():
@@ -164,3 +164,16 @@ def test_scorecard_reads_no_metrics_before_the_migration():
 def test_comeback_compares_standardised_team_names():
     from team_standardization import TEAM_RAW_TO_CANONICAL as canon
     assert canon.get("Delhi Daredevils", "Delhi Daredevils") == canon.get("Delhi Capitals", "Delhi Capitals")
+
+
+def test_a_mid_over_finish_is_not_a_weather_cut():
+    rows = [(i + 1, "6", 1, i // 6, i % 6 + 1, "A", "X", "T1", 1, False, 0, 0, "2012-04-10", "V", "IPL", "T2")
+            for i in range(100)]                             # 100 legal balls = 16.4 overs, not out
+    rows.append((900, "6", 2, 0, 1, "C", "Y", "T2", 4, False, 0, 0, "2012-04-10", "V", "IPL", "T2"))
+    assert (cricsheet_frame(_raw(rows), {})["max_balls"] == 0).all()
+
+
+def test_canonical_team_is_shared():
+    from team_standardization import canonical_team
+    from scripts.load_cricsheet import canonical_team as loader
+    assert canonical_team(None) is None and loader("Delhi Daredevils") == canonical_team("Delhi Daredevils")

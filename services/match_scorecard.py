@@ -124,8 +124,8 @@ def get_match_scorecard_service(match_id: str, min_balls: int, db: Session) -> D
     # The Cricsheet path covers 2005-2014 ('legacy') and matches the feed has not delivered ('cricsheet').
     summary["primer"] = _details_primer_series(match_id, innings, db, source="feed" if use_details else "cricsheet")
     if summary["primer"] and summary["primer"].get("provisional") and basic_data:
-        warnings[0] = ("Basic data from Cricsheet; Impact and WPA are provisional, scored from Cricsheet's "
-                       "ball-by-ball until the full feed arrives. Line/length, shot and control pending.")
+        warnings[0] = ("Basic data from Cricsheet; Impact and WPA are provisional and may change. "
+                       "Line/length, shot and control pending.")
 
     return {
         "match": _format_match(match, innings),

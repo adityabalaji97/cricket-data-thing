@@ -165,8 +165,8 @@ def competition_for(match: CricsheetMatch, teams: List[str]) -> Tuple[str, Optio
 
 
 def canonical_team(name: Optional[str]) -> Optional[str]:
-    from team_standardization import TEAM_RAW_TO_CANONICAL
-    return TEAM_RAW_TO_CANONICAL.get(name, name) if name else name
+    from team_standardization import canonical_team as canon
+    return canon(name)
 
 
 def team_key(name: Optional[str]) -> str:

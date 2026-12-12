@@ -140,8 +140,8 @@ def build_recap_facts(scorecard: Dict[str, Any], db: Session) -> List[Dict[str, 
     points, first_team = wp.get("points") or [], wp.get("team")
     if winner and points and first_team:
         # matches.winner carries today's franchise names, the balls those of the day ("Delhi Daredevils").
-        from team_standardization import TEAM_RAW_TO_CANONICAL as canon
-        same = canon.get(winner, winner) == canon.get(first_team, first_team)
+        from team_standardization import canonical_team
+        same = canonical_team(winner) == canonical_team(first_team)
         winner_path = points if same else [1 - p for p in points]
         low = min(winner_path)
         if low <= 0.3:
@@ -207,8 +207,6 @@ def build_recap(scorecard: Dict[str, Any], db: Session) -> Dict[str, Any]:
     }
     if not jev and (jev_client.enabled() or jev_client.suppressed()):
         return recap  # Jev hiccup, or Jev off for this caller (the connector): serve the fallback, don't cache it
-    if recap.get("provisional"):
-        return recap  # rescored as targets and fixes land, and replaced by the feed's: never cached
     if len(_CACHE) >= _CACHE_MAX:
         _CACHE.pop(next(iter(_CACHE)))
     _CACHE[cache_key] = recap

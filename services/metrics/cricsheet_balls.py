@@ -86,7 +86,9 @@ def cricsheet_frame(raw: pd.DataFrame, keys: Dict[str, tuple], targets: Optional
     # bowled out keeps 120: Cricsheet cannot tell a game shortened before play from a chase cut later, and the
     # feed's allotment differs between the two -- such games come out of `verify` as 'rain'.
     first = df[df["inns"] == 1].groupby("p_match").agg(legal=("inns_balls", "max"), wkts=("inns_wkts", "max"))
-    cut = first[(first["legal"] < 120) & (first["wkts"] < 10)]["legal"]
+    # Whole overs only: an innings that ends mid-over short of 120 without ten wickets is more likely a side nine
+    # down with a batter absent hurt, or a file missing balls, than a weather cut.
+    cut = first[(first["legal"] < 120) & (first["wkts"] < 10) & (first["legal"] % 6 == 0)]["legal"]
     cut = cut[cut.index.isin(has_chase)]
     short_chase = set(chase.index[chase["target_balls"] < 120])
     cut = cut[~cut.index.isin(chase.index) | cut.index.isin(short_chase)]
