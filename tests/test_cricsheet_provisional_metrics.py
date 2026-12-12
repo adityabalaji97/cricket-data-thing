@@ -121,3 +121,20 @@ def test_duplicate_targets_do_not_break_scoring():
     targets = pd.DataFrame({"match_id": ["8", "8"], "innings": [2, 2], "target_runs": [101, 101],
                             "target_balls": [120, 120]})
     assert (cricsheet_frame(_short_first_innings(), {}, targets)["max_balls"] == 0).all()
+
+
+def test_a_retirement_not_out_is_out_but_not_a_wicket():
+    raw = _raw([
+        (1, "4", 1, 0, 1, "A", "X", "T1", 1, True, 0, 0, "2024-01-01", "V", "BBL", "T1"),   # retired hurt
+        (2, "4", 1, 0, 2, "B", "X", "T1", 0, True, 0, 0, "2024-01-01", "V", "BBL", "T1"),   # caught
+    ]).assign(wkt=[False, True])
+    df = cricsheet_frame(raw, {})
+    assert list(df["out"]) == [True, True]
+    assert list(df["inns_wkts"]) == [0, 1]                 # as the feed counts them
+
+
+def test_final_primer_hides_provisional_numbers():
+    from services.match_scorecard import final_primer
+    assert final_primer({"summary": {"primer": {"innings": []}}}) == {"innings": []}
+    assert final_primer({"summary": {"primer": {"innings": [], "provisional": True}}}) is None
+    assert final_primer({"summary": {}}) is None

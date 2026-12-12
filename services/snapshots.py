@@ -342,9 +342,11 @@ def _win_prob_data(db: Session, match_id: str) -> Dict[str, Any]:
     from services.match_scorecard import get_match_scorecard_service
 
     scorecard = get_match_scorecard_service(match_id=str(match_id), min_balls=6, db=db)
-    primer = (scorecard.get("summary") or {}).get("primer")
+    from services.match_scorecard import final_primer
+
+    primer = final_primer(scorecard)
     if not primer:
-        raise SnapshotError("This match has no ball-by-ball win-probability data yet.")
+        raise SnapshotError("This match has no final ball-by-ball win-probability data yet.")
     return {**_match_meta(scorecard), "primer": primer}
 
 
@@ -353,8 +355,10 @@ def _recap_data(db: Session, match_id: str) -> Dict[str, Any]:
     from services.match_scorecard import get_match_scorecard_service
 
     scorecard = get_match_scorecard_service(match_id=str(match_id), min_balls=6, db=db)
-    if not (scorecard.get("summary") or {}).get("primer"):
-        raise SnapshotError("This match has no ball-by-ball data for a recap yet.")
+    from services.match_scorecard import final_primer
+
+    if not final_primer(scorecard):
+        raise SnapshotError("This match has no final ball-by-ball data for a recap yet.")
     recap = build_recap(scorecard, db)
     if not recap.get("available"):
         raise SnapshotError("No recap available for this match.")

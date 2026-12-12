@@ -288,6 +288,20 @@ def innings_targets(match: CricsheetMatch) -> List[Dict]:
     return rows
 
 
+def upsert_innings_targets(conn, rows: List[Dict]) -> None:
+    """Write innings_targets() rows (migration 041); a changed target replaces the old one and is dated now."""
+    if not rows:
+        return
+    conn.execute(text("""
+        INSERT INTO cricsheet_innings_targets (match_id, innings, target_runs, target_balls)
+        VALUES (:match_id, :innings, :target_runs, :target_balls)
+        ON CONFLICT (match_id, innings) DO UPDATE
+           SET target_runs = EXCLUDED.target_runs, target_balls = EXCLUDED.target_balls, added_at = now()
+         WHERE (cricsheet_innings_targets.target_runs, cricsheet_innings_targets.target_balls)
+               IS DISTINCT FROM (EXCLUDED.target_runs, EXCLUDED.target_balls)
+    """), rows)
+
+
 def overs_to_balls(overs) -> int:
     """Cricsheet overs (13, or 9.4 = nine overs and four balls) in balls."""
     whole = int(overs)
@@ -496,13 +510,7 @@ def write_match(session, stats_writer, match: CricsheetMatch, name_of, matches_r
     if matches_row_only:
         return {'batting': 0, 'bowling': 0}
     session.bulk_insert_mappings(Delivery, legacy_deliveries(match, name_of))
-    for row in innings_targets(match):
-        session.execute(text("""
-            INSERT INTO cricsheet_innings_targets (match_id, innings, target_runs, target_balls)
-            VALUES (:match_id, :innings, :target_runs, :target_balls)
-            ON CONFLICT (match_id, innings) DO UPDATE
-               SET target_runs = EXCLUDED.target_runs, target_balls = EXCLUDED.target_balls
-        """), row)
+    upsert_innings_targets(session, innings_targets(match))
     return stats_writer.write_stats_for_deliveries(session, match.match_id, stat_deliveries(match, name_of))
 
 

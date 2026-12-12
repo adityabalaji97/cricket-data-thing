@@ -107,7 +107,7 @@ jobs:
       # (ml/models/primer + metric_models) and never refits, so older numbers stay put.
       - name: "T20 (men): Primer metrics for new matches"
         # --cache saves the full feed export for the provisional step below, which needs it too.
-        run: python scripts/compute_primer_metrics.py incremental --write --cache /tmp/primer_history.pkl
+        run: python scripts/compute_primer_metrics.py incremental --write --cache "$RUNNER_TEMP/primer_history.pkl"
 
       # Provisional Primer metrics (migration 041). First check the matches the feed has now
       # scored against their provisional numbers (recorded in cricsheet_metric_checks; rows of
@@ -119,7 +119,7 @@ jobs:
 
       - name: "T20 (men): provisional metrics for Cricsheet-only matches"
         continue-on-error: true
-        run: python scripts/compute_primer_metrics.py cricsheet --write --cache /tmp/primer_history.pkl
+        run: python scripts/compute_primer_metrics.py cricsheet --write --cache "$RUNNER_TEMP/primer_history.pkl"
 
       # The materialised name lookups (migrations 011, 012). player_name_spellings lists every name
       # in the ball tables, so it must refresh after the loads above; the alias views change only

@@ -28,7 +28,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from scripts.load_cricsheet import CricsheetMatch, innings_targets  # noqa: E402
+from scripts.load_cricsheet import CricsheetMatch, innings_targets, upsert_innings_targets  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 log = logging.getLogger("targets")
@@ -77,12 +77,7 @@ def main() -> None:
     if not args.write or not rows:
         return
     with engine.begin() as conn:
-        conn.execute(text("""
-            INSERT INTO cricsheet_innings_targets (match_id, innings, target_runs, target_balls)
-            VALUES (:match_id, :innings, :target_runs, :target_balls)
-            ON CONFLICT (match_id, innings) DO UPDATE
-               SET target_runs = EXCLUDED.target_runs, target_balls = EXCLUDED.target_balls
-        """), rows)
+        upsert_innings_targets(conn, rows)
     log.info("upserted %s rows", len(rows))
 
 

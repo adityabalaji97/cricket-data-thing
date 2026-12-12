@@ -67,5 +67,6 @@ CREATE TABLE IF NOT EXISTS cricsheet_innings_targets (
     innings       SMALLINT NOT NULL,
     target_runs   INTEGER NOT NULL,
     target_balls  INTEGER NOT NULL,     -- the overs the target was set over, in balls
+    added_at      TIMESTAMPTZ NOT NULL DEFAULT now(),   -- a match scored before its target arrived is rescored
     PRIMARY KEY (match_id, innings)
 );

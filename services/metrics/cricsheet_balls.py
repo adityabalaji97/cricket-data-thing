@@ -6,7 +6,8 @@ Used by scripts/compute_primer_metrics.py `cricsheet` and `verify` (migration 04
 
 Conventions copied from the feed (checked against delivery_details, Dec 2026):
   * `score` is the ball's runs to the total without penalty runs (scripts/load_cricsheet.py);
-  * every dismissal is a wicket, retirements included (the feed marks 'retired not out (hurt)' out);
+  * every dismissal sets `out`, retirements included, but a retirement not out ('retired hurt', 'retired
+    not out') does not add to the innings' wickets: the feed's inns_wkts stays put for one (checked Dec 2026);
   * `max_balls` 0 means a full 120-ball innings.
 What Cricsheet's `deliveries` table cannot carry: revised targets and allotments in rain-reduced
 games. Those matches are scored as full-length ones and show up as differences in `verify`.
@@ -21,14 +22,19 @@ import pandas as pd
 
 # A batter or bowler whose provisional Impact is this close to the feed's (runs), and WPA this close
 # (fraction of a match), counts as agreeing.
-IMPACT_TOLERANCE = 0.5
-WPA_TOLERANCE = 0.005
+# A ball whose provisional Impact is this close to the feed's (runs), and WPA this close (fraction of a match),
+# agrees; a match agrees when every ball does.
+BALL_IMPACT_TOLERANCE = 0.05
+BALL_WPA_TOLERANCE = 0.0005
+# Retirements the feed does not count as a wicket (Cricsheet's wicket kinds).
+NOT_A_WICKET = ("retired hurt", "retired not out")
 
 CRICSHEET_SQL = """
     SELECT d.id, d.match_id AS p_match, d.innings AS inns, d.over, d.ball,
            d.batter AS bat, d.bowler AS bowl, d.batting_team AS team_bat,
            COALESCE(d.runs_off_bat, 0) + COALESCE(d.extras, 0) - COALESCE(d.penalty, 0) AS score,
            (COALESCE(d.wicket_type, '') <> '') AS out,
+           (COALESCE(d.wicket_type, '') NOT IN ('', 'retired hurt', 'retired not out')) AS wkt,
            COALESCE(d.wides, 0) AS wide, COALESCE(d.noballs, 0) AS noball,
            m.date, m.venue, m.competition AS cs_competition, m.winner
     FROM deliveries d
@@ -56,7 +62,8 @@ def cricsheet_frame(raw: pd.DataFrame, keys: Dict[str, tuple], targets: Optional
     legal = ((df["wide"] == 0) & (df["noball"] == 0)).astype(int)
     df["seq"] = grouped.cumcount() + 1
     df["inns_runs"] = grouped["score"].cumsum()
-    df["inns_wkts"] = df["out"].astype(int).groupby([df["p_match"], df["inns"]]).cumsum()
+    wkt = df["wkt"].astype(bool) if "wkt" in df else df["out"]
+    df["inns_wkts"] = wkt.astype(int).groupby([df["p_match"], df["inns"]]).cumsum()
     df["inns_balls"] = legal.groupby([df["p_match"], df["inns"]]).cumsum()
     df["target"] = np.nan          # first-innings total + 1 (prepare_states)
     df["max_balls"] = 0            # 120
@@ -76,7 +83,9 @@ def cricsheet_frame(raw: pd.DataFrame, keys: Dict[str, tuple], targets: Optional
 
     # Without it: a first innings that stopped short of 120 legal balls without being bowled out was cut by
     # the weather, and its length is the allotment for both sides (the game was shortened before it began).
-    # With it, only when the chase was shortened too: innings 1 takes its own length.
+    # With it, only when the chase was shortened too: innings 1 takes its own length. A first innings that was
+    # bowled out keeps 120: Cricsheet cannot tell a game shortened before play from a chase cut later, and the
+    # feed's allotment differs between the two -- such games come out of `verify` as 'rain'.
     first = df[df["inns"] == 1].groupby("p_match").agg(legal=("inns_balls", "max"), wkts=("inns_wkts", "max"))
     cut = first[(first["legal"] < 120) & (first["wkts"] < 10)]["legal"]
     cut = cut[cut.index.isin(has_chase)]
@@ -210,8 +219,8 @@ def compare_match(prov: pd.DataFrame, feed: pd.DataFrame, par_prov: Optional[flo
         ball_impact = [i.get("max_ball_impact_diff") for i in innings]
         ball_wpa = [i.get("max_ball_wpa_diff") for i in innings]
         aligned = bool(ball_impact) and all(v is not None for v in ball_impact + ball_wpa)
-        status = "match" if aligned and max(ball_impact) <= IMPACT_TOLERANCE / 10 \
-            and max(ball_wpa) <= WPA_TOLERANCE / 10 else "differs"
+        status = "match" if aligned and max(ball_impact) <= BALL_IMPACT_TOLERANCE \
+            and max(ball_wpa) <= BALL_WPA_TOLERANCE else "differs"
     out["status"] = status
     out["detail"] = detail
     return out
@@ -220,8 +229,10 @@ def compare_match(prov: pd.DataFrame, feed: pd.DataFrame, par_prov: Optional[flo
 def compare_all(prov: pd.DataFrame, feed: pd.DataFrame, par_prov: Dict, par_feed: Dict,
                 matches: Iterable[str], rain: Iterable[str] = ()) -> pd.DataFrame:
     rows, rain = [], set(rain)
+    by_prov, by_feed = dict(tuple(prov.groupby("p_match"))), dict(tuple(feed.groupby("p_match")))
+    empty_p, empty_f = prov.iloc[0:0], feed.iloc[0:0]
     for m in matches:
-        r = compare_match(prov[prov["p_match"] == m], feed[feed["p_match"] == m], par_prov.get(m), par_feed.get(m),
+        r = compare_match(by_prov.get(m, empty_p), by_feed.get(m, empty_f), par_prov.get(m), par_feed.get(m),
                           rain=m in rain)
         rows.append({"p_match": m, **r})
     return pd.DataFrame(rows)

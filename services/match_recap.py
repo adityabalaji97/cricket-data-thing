@@ -192,6 +192,8 @@ def build_recap(scorecard: Dict[str, Any], db: Session) -> Dict[str, Any]:
     }
     if not jev and (jev_client.enabled() or jev_client.suppressed()):
         return recap  # Jev hiccup, or Jev off for this caller (the connector): serve the fallback, don't cache it
+    if recap.get("provisional"):
+        return recap  # rescored as targets and fixes land, and replaced by the feed's: never cached
     if len(_CACHE) >= _CACHE_MAX:
         _CACHE.pop(next(iter(_CACHE)))
     _CACHE[cache_key] = recap

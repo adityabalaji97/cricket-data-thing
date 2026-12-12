@@ -427,7 +427,9 @@ def _legacy_batting_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.impact END) AS impact,
                 SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.wpa END) AS wpa
             FROM deliveries d
-            LEFT JOIN player_aliases pa ON pa.player_name = d.batter
+            -- One alias row per name (player_aliases has no unique key): a duplicate would double every sum.
+            LEFT JOIN LATERAL (SELECT alias_name FROM player_aliases WHERE player_name = d.batter
+                               ORDER BY alias_name LIMIT 1) pa ON TRUE
             LEFT JOIN outs o ON o.innings = d.innings AND o.batter = d.batter
             LEFT JOIN cricsheet_ball_metrics pbm ON pbm.delivery_id = d.id
             WHERE d.match_id = :match_id AND d.batter IS NOT NULL
@@ -493,8 +495,11 @@ def _legacy_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 -SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.impact END) AS impact,
                 -SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.wpa END) AS wpa
             FROM deliveries d
-            LEFT JOIN players p ON p.name = d.bowler
-            LEFT JOIN player_aliases pa ON pa.player_name = d.bowler
+            -- One players row (unique on name + gender: a women's namesake would double every sum), and one alias.
+            LEFT JOIN LATERAL (SELECT bowler_type, bowling_type, bowl_type FROM players WHERE name = d.bowler
+                               ORDER BY (gender = 'male') DESC NULLS LAST LIMIT 1) p ON TRUE
+            LEFT JOIN LATERAL (SELECT alias_name FROM player_aliases WHERE player_name = d.bowler
+                               ORDER BY alias_name LIMIT 1) pa ON TRUE
             LEFT JOIN cricsheet_ball_metrics pbm ON pbm.delivery_id = d.id
             WHERE d.match_id = :match_id AND d.bowler IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.bowler)
@@ -1014,6 +1019,16 @@ def _score_payload(row: Dict[str, Any], batting_team: str, bowling_team: str) ->
         "run_rate": round(runs * 6.0 / legal_balls, 2) if legal_balls else 0,
         "target": int(float(row["target"])) if row.get("target") is not None else None,
     }
+
+
+def final_primer(scorecard: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    The scorecard's Primer series for anything that is saved or posted (snapshots, drafts, content packs,
+    Instagram recaps): None while it is provisional -- Cricsheet-scored before the feed has the match, so its
+    numbers can still move and a frozen copy would never say so. Pages and the connector read it as it is, labelled.
+    """
+    primer = (scorecard.get("summary") or {}).get("primer")
+    return None if not primer or primer.get("provisional") else primer
 
 
 def _primer_player_fields(row: Dict[str, Any]) -> Dict[str, Any]:

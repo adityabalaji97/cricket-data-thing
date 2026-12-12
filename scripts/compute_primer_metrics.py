@@ -246,7 +246,8 @@ def run_incremental(args) -> None:
     # Par needs the whole bucket history, so recompute it over everything; only the new matches'
     # pars are written -- stored pars for older matches stay fixed for this model version.
     # --cache shares this export with the `cricsheet` step that follows in the nightly run.
-    history = _cached_history(args.cache, need=todo)
+    # A rescore (--matches) follows a fix to those matches' balls: always from a fresh export.
+    history = export_deliveries() if args.matches else _cached_history(args.cache, need=todo)
     par = compute_par_scores(first_innings_table(history))
     par["lam"] = solve_lambda(par["par"].values, params)
     new_par = par[par["p_match"].isin(todo)]
@@ -329,15 +330,20 @@ def _stored_model():
     return DLParams.from_dict(stored["dl"]), row[1]
 
 
+CACHE_MAX_AGE_HOURS = 6
+
+
 def _cached_history(path, need=()) -> pd.DataFrame:
     """
-    The full feed export, read from / saved to `path` when given (.pkl, or parquet if pyarrow is installed).
-    A saved export that lacks any match in `need` is stale and is exported afresh.
+    The full feed export, read from / saved to `path` when given (.pkl, or parquet if pyarrow is installed). A saved
+    export is reused only within CACHE_MAX_AGE_HOURS (one nightly run's steps) and only if it has every match in
+    `need`; otherwise it is exported afresh. Keep `path` somewhere only this job writes: a pickle runs code on load.
     """
     if not path:
         return export_deliveries()
     pickled = str(path).endswith(".pkl")
-    if Path(path).exists():
+    fresh = Path(path).exists() and time.time() - Path(path).stat().st_mtime < CACHE_MAX_AGE_HOURS * 3600
+    if fresh:
         history = pd.read_pickle(path) if pickled else pd.read_parquet(path)
         if set(map(str, need)) <= set(history["p_match"]):
             return history
@@ -394,7 +400,11 @@ def run_cricsheet(args) -> None:
               AND m.competition <> ALL(:excluded)
               AND EXISTS (SELECT 1 FROM deliveries d WHERE d.match_id = m.id)
               AND NOT EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = m.id)
-              AND NOT EXISTS (SELECT 1 FROM cricsheet_ball_metrics p WHERE p.p_match = m.id)
+              -- Unscored, or scored before its chase target arrived (backfill_cricsheet_targets.py / the loader).
+              AND (NOT EXISTS (SELECT 1 FROM cricsheet_ball_metrics p WHERE p.p_match = m.id)
+                   OR EXISTS (SELECT 1 FROM cricsheet_innings_targets t WHERE t.match_id = m.id
+                              AND t.added_at > (SELECT MAX(p.scored_at) FROM cricsheet_ball_metrics p
+                                                WHERE p.p_match = m.id)))
         """, {"f": FORMAT, "g": GENDER, "excluded": list(EXCLUDED_COMPETITIONS)})["id"].astype(str))
     log.info("Cricsheet matches to score: %s", len(ids))
     if not ids:
