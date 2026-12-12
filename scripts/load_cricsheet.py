@@ -276,6 +276,24 @@ def legacy_deliveries(match: CricsheetMatch, name_of) -> List[Dict]:
     return rows
 
 
+def innings_targets(match: CricsheetMatch) -> List[Dict]:
+    """The chase targets in the file (revised in a rain-hit game), which `deliveries` cannot hold (migration 041)."""
+    rows = []
+    for inns_no, inn in match.innings():
+        target = inn.get('target') or {}
+        if target.get('runs') is None or target.get('overs') is None:
+            continue
+        rows.append({'match_id': match.match_id, 'innings': inns_no, 'target_runs': int(target['runs']),
+                     'target_balls': overs_to_balls(target['overs'])})
+    return rows
+
+
+def overs_to_balls(overs) -> int:
+    """Cricsheet overs (13, or 9.4 = nine overs and four balls) in balls."""
+    whole = int(overs)
+    return whole * 6 + int(round((float(overs) - whole) * 10))
+
+
 def match_row(match: CricsheetMatch, name_of) -> Dict:
     """The matches row, with the same derived fields the delivery_details sync fills."""
     info = match.info
@@ -478,6 +496,13 @@ def write_match(session, stats_writer, match: CricsheetMatch, name_of, matches_r
     if matches_row_only:
         return {'batting': 0, 'bowling': 0}
     session.bulk_insert_mappings(Delivery, legacy_deliveries(match, name_of))
+    for row in innings_targets(match):
+        session.execute(text("""
+            INSERT INTO cricsheet_innings_targets (match_id, innings, target_runs, target_balls)
+            VALUES (:match_id, :innings, :target_runs, :target_balls)
+            ON CONFLICT (match_id, innings) DO UPDATE
+               SET target_runs = EXCLUDED.target_runs, target_balls = EXCLUDED.target_balls
+        """), row)
     return stats_writer.write_stats_for_deliveries(session, match.match_id, stat_deliveries(match, name_of))
 
 

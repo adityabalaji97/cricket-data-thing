@@ -108,6 +108,18 @@ jobs:
       - name: "T20 (men): Primer metrics for new matches"
         run: python scripts/compute_primer_metrics.py incremental --write
 
+      # Provisional Primer metrics (migration 041). First check the matches the feed has now
+      # scored against their provisional numbers (recorded in cricsheet_metric_checks; rows of
+      # matches that agree are dropped), then score Cricsheet-only matches so the scorecard shows
+      # Impact and WPA before the feed arrives. Never blocks the rest of the run.
+      - name: "T20 (men): check provisional metrics against the feed"
+        continue-on-error: true
+        run: python scripts/compute_primer_metrics.py verify --write
+
+      - name: "T20 (men): provisional metrics for Cricsheet-only matches"
+        continue-on-error: true
+        run: python scripts/compute_primer_metrics.py cricsheet --write
+
       # The materialised name lookups (migrations 011, 012). player_name_spellings lists every name
       # in the ball tables, so it must refresh after the loads above; the alias views change only
       # through migrations and the alias scripts (which refresh them too), so for them this is the
