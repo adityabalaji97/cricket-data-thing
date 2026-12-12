@@ -52,7 +52,8 @@ def _recap_fact(db: Session, match: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if not (scorecard.get("summary") or {}).get("primer"):
         return None
     recap = build_recap(scorecard, db)
-    if not recap.get("available"):
+    # Provisional (Cricsheet-scored before the feed) numbers are not posted: they can still move.
+    if not recap.get("available") or recap.get("provisional"):
         return None
     headline = recap["headline"].rstrip(".")
     series = canonical_competition(match.get("competition")) in SERIES_COMPETITIONS

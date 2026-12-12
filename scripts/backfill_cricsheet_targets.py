@@ -74,7 +74,7 @@ def main() -> None:
             w.writerows(rows)
         log.info("wrote %s", args.csv)
         return
-    if not args.write:
+    if not args.write or not rows:
         return
     with engine.begin() as conn:
         conn.execute(text("""

@@ -98,3 +98,26 @@ def test_overs_to_balls():
 def test_compare_match_marks_rain_games():
     prov = _balls([1.0, 2.0, -1.0], ["A", "A", "B"])
     assert compare_match(prov, _balls([1.0, 9.0, -1.0], ["A", "A", "B"]), rain=True)["status"] == "rain"
+
+
+def _short_first_innings(match="8"):
+    """100 legal balls, 9 down (a batter absent hurt), then a chase."""
+    rows = [(i + 1, match, 1, i // 6, i % 6 + 1, "A", "X", "T1", 1, i < 9, 0, 0, "2012-04-10", "V", "IPL", "T2")
+            for i in range(100)]
+    rows.append((900, match, 2, 0, 1, "C", "Y", "T2", 4, False, 0, 0, "2012-04-10", "V", "IPL", "T2"))
+    return _raw(rows)
+
+
+def test_a_full_chase_overrides_the_guessed_cut():
+    targets = pd.DataFrame({"match_id": ["8"], "innings": [2], "target_runs": [101], "target_balls": [120]})
+    df = cricsheet_frame(_short_first_innings(), {}, targets)
+    assert (df["max_balls"] == 0).all()                      # not a rain game: 120 a side
+    assert (df.loc[df["inns"] == 2, "target"] == 101).all()
+    guessed = cricsheet_frame(_short_first_innings(), {})   # no file target: the guess stands
+    assert (guessed["max_balls"] == 100).all()
+
+
+def test_duplicate_targets_do_not_break_scoring():
+    targets = pd.DataFrame({"match_id": ["8", "8"], "innings": [2, 2], "target_runs": [101, 101],
+                            "target_balls": [120, 120]})
+    assert (cricsheet_frame(_short_first_innings(), {}, targets)["max_balls"] == 0).all()

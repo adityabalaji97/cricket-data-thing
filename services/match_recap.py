@@ -184,6 +184,8 @@ def build_recap(scorecard: Dict[str, Any], db: Session) -> Dict[str, Any]:
     chosen = chosen[:4]
     recap = {
         "available": True,
+        # Cricsheet-scored numbers for a match the feed has not delivered yet (the cache key carries the source).
+        **({"provisional": True} if ((scorecard.get("summary") or {}).get("primer") or {}).get("provisional") else {}),
         "source": "typed" if jev else "deterministic",
         "headline": chosen[0]["text"],
         "bullets": [f["text"] for f in chosen[1:]] + [f["text"] for f in fixed],

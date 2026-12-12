@@ -204,9 +204,7 @@ def write_full(params: DLParams, par: pd.DataFrame, balls: pd.DataFrame, validat
 
 def run_full(args) -> None:
     t0 = time.time()
-    df = pd.read_parquet(args.cache) if args.cache and Path(args.cache).exists() else export_deliveries()
-    if args.cache and not Path(args.cache).exists():
-        df.to_parquet(args.cache, index=False)
+    df = _cached_history(args.cache)
     log.info("deliveries: %s (%.0fs)", len(df), time.time() - t0)
 
     params, dl_summary = fit_dl(df)
@@ -229,14 +227,10 @@ def run_full(args) -> None:
 
 def run_incremental(args) -> None:
     engine = _engine()
+    params, version = _stored_model()
     with engine.connect() as conn:
         from sqlalchemy import text
 
-        stored = conn.execute(text(
-            "SELECT params FROM metric_models WHERE format = :f AND gender = :g ORDER BY version DESC LIMIT 1"
-        ), {"f": FORMAT, "g": GENDER}).scalar()
-        version = conn.execute(text("SELECT max(version) FROM metric_models WHERE format = :f AND gender = :g"),
-                               {"f": FORMAT, "g": GENDER}).scalar()
         todo = [r[0] for r in conn.execute(text("""
             SELECT DISTINCT dd.p_match FROM delivery_details dd
             WHERE dd.format = :f AND dd.gender = :g
@@ -245,16 +239,14 @@ def run_incremental(args) -> None:
                    OR dd.p_match = ANY(CAST(:m AS text[])))
         """), {"f": FORMAT, "g": GENDER, "excluded": list(EXCLUDED_COMPETITIONS),
                "m": args.matches.split(",") if args.matches else None})]
-    if stored is None:
-        raise SystemExit("No stored metric model: run `full --write` first.")
-    params = DLParams.from_dict(stored["dl"] if isinstance(stored, dict) else json.loads(stored)["dl"])
     log.info("matches without metrics: %s", len(todo))
     if not todo:
         return
 
     # Par needs the whole bucket history, so recompute it over everything; only the new matches'
     # pars are written -- stored pars for older matches stay fixed for this model version.
-    history = export_deliveries()
+    # --cache shares this export with the `cricsheet` step that follows in the nightly run.
+    history = _cached_history(args.cache, need=todo)
     par = compute_par_scores(first_innings_table(history))
     par["lam"] = solve_lambda(par["par"].values, params)
     new_par = par[par["p_match"].isin(todo)]
@@ -295,11 +287,15 @@ CHECK_COLUMNS = ["p_match", "status", "balls_cricsheet", "balls_feed", "par_cric
 # Matches whose overs or target were cut, as the feed recorded them (any innings with a set allotment
 # under 120 balls, or a chase target other than the first-innings total + 1).
 RAIN_SQL = """
+    WITH first AS (
+        SELECT p_match, MAX(inns_runs) AS total FROM delivery_details
+        WHERE p_match = ANY(:ids) AND inns = 1 GROUP BY p_match
+    )
     SELECT DISTINCT dd.p_match FROM delivery_details dd
+    LEFT JOIN first ON first.p_match = dd.p_match
     WHERE dd.p_match = ANY(:ids)
       AND ((dd.max_balls > 0 AND dd.max_balls < 120)
-           OR (dd.inns = 2 AND NULLIF(dd.target, '')::numeric > 0 AND NULLIF(dd.target, '')::numeric <> (
-                SELECT MAX(f.inns_runs) + 1 FROM delivery_details f WHERE f.p_match = dd.p_match AND f.inns = 1)))
+           OR (dd.inns = 2 AND NULLIF(dd.target, '')::numeric > 0 AND NULLIF(dd.target, '')::numeric <> first.total + 1))
 """
 FEED_ROWS_SQL = """
     SELECT dd.p_match, dd.inns, dd.bat, dd.bowl, COALESCE(dd.wide, 0) AS wide, bm.impact, bm.wpa,
@@ -333,15 +329,21 @@ def _stored_model():
     return DLParams.from_dict(stored["dl"]), row[1]
 
 
-def _cached_history(path) -> pd.DataFrame:
-    """The full feed export, read from / saved to `path` when given (.pkl, or parquet if pyarrow is installed)."""
+def _cached_history(path, need=()) -> pd.DataFrame:
+    """
+    The full feed export, read from / saved to `path` when given (.pkl, or parquet if pyarrow is installed).
+    A saved export that lacks any match in `need` is stale and is exported afresh.
+    """
     if not path:
         return export_deliveries()
     pickled = str(path).endswith(".pkl")
     if Path(path).exists():
-        return pd.read_pickle(path) if pickled else pd.read_parquet(path)
+        history = pd.read_pickle(path) if pickled else pd.read_parquet(path)
+        if set(map(str, need)) <= set(history["p_match"]):
+            return history
+        log.info("cached export lacks matches to score: exporting again")
     history = export_deliveries()
-    history.to_pickle(path) if pickled else history.to_parquet(path)
+    history.to_pickle(path) if pickled else history.to_parquet(path, index=False)
     return history
 
 
@@ -397,7 +399,7 @@ def run_cricsheet(args) -> None:
     log.info("Cricsheet matches to score: %s", len(ids))
     if not ids:
         return
-    history = _cached_history(args.cache)
+    history = _cached_history(args.cache, need=())
     chase_targets = pd.read_csv(args.targets_csv, dtype={"match_id": str}) if args.targets_csv else None
     balls, par = score_cricsheet(ids, history, chase_targets)
     log.info("scored %s balls in %s matches", len(balls), balls["p_match"].nunique() if len(balls) else 0)
@@ -425,7 +427,6 @@ def run_cricsheet(args) -> None:
         return
     if not args.write:
         return
-    balls = balls.rename(columns={"id": "delivery_id"}) if "id" in balls else balls
     # The feed covers 2015 on: a match from then is provisional until the feed has it.
     balls["provisional"] = balls["year"] >= 2015
     balls["out"] = balls["out"].astype(bool)
@@ -454,6 +455,9 @@ def run_verify(args) -> None:
     prov = _read("""
         SELECT p.* FROM cricsheet_ball_metrics p
         WHERE p.provisional AND EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = p.p_match)
+          -- Checked once: rows of a match that differed stay for inspection, not for a nightly re-check.
+          AND NOT EXISTS (SELECT 1 FROM cricsheet_metric_checks c
+                          WHERE c.p_match = p.p_match AND c.checked_at >= p.scored_at)
     """, {})
     ids = sorted(prov["p_match"].astype(str).unique())
     log.info("provisional matches the feed has now scored: %s", len(ids))
@@ -469,7 +473,7 @@ def run_verify(args) -> None:
     _report(result)
     if not args.write:
         return
-    rows = result.assign(detail=result["detail"].map(json.dumps))
+    rows = result.assign(detail=result["detail"].map(lambda d: json.dumps(_finite(d), allow_nan=False)))
     # Rain games are recorded but not kept: they cannot agree ball by ball, and the feed's version replaces them.
     agreed = tuple(result.loc[result["status"].isin(["match", "rain"]), "p_match"])
     raw = _engine().raw_connection()
@@ -486,6 +490,17 @@ def run_verify(args) -> None:
     finally:
         raw.close()
     log.info("recorded %s checks; dropped provisional rows of %s matching matches", len(rows), len(agreed))
+
+
+def _finite(value):
+    """NaN/inf -> None, recursively: Postgres JSONB has no NaN, and one would fail the whole check."""
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_finite(v) for v in value]
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    return value
 
 
 def _report(result: pd.DataFrame) -> None:
@@ -514,7 +529,7 @@ def main() -> None:
     parser.add_argument("--out", help="cricsheet --compare: write the comparison to this JSON file")
     parser.add_argument("--write", action="store_true", help="write to the database (default: compute and report only)")
     parser.add_argument("--version", type=int, default=1, help="model version for a full run")
-    parser.add_argument("--cache", help="parquet path to cache the full export between runs")
+    parser.add_argument("--cache", help="path (.pkl, or parquet) to keep the full feed export between runs and steps; one lacking a match to score is exported afresh")
     parser.add_argument("--matches", help="incremental: rescore these match ids (comma-separated), replacing their metrics")
     args = parser.parse_args()
     {"full": run_full, "incremental": run_incremental, "cricsheet": run_cricsheet, "verify": run_verify}[args.mode](args)

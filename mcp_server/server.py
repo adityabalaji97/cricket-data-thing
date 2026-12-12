@@ -1306,6 +1306,9 @@ def match_recap(
     if recap.get("available"):
         lines.append(recap["headline"])
         lines += [f"- {b}" for b in recap["bullets"]]
+        if recap.get("provisional"):
+            lines += ["", "Provisional: Impact and WPA scored from Cricsheet's ball-by-ball until the full data arrives; "
+                          "say so if you quote them."]
     else:
         lines.append("No ball-by-ball Impact/WPA for this match, so no recap; the scorecard is linked below.")
     lines += ["", f"Scorecard on Hindsight: {link}", CREDIT]

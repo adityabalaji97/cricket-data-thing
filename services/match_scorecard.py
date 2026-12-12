@@ -121,16 +121,11 @@ def get_match_scorecard_service(match_id: str, min_balls: int, db: Session) -> D
         warnings.append("Legacy deliveries data does not include wagon zone, line/length, shot, or control tracking.")
 
     summary = _build_summary(match, innings)
-    if use_details:
-        summary["primer"] = _details_primer_series(match_id, innings, db)
-    elif basic_data:
-        summary["primer"] = _details_primer_series(match_id, innings, db, source="provisional")
-        if summary["primer"]:
-            summary["primer"]["provisional"] = True
-            warnings[0] = ("Basic data from Cricsheet; Impact and WPA are provisional, scored from Cricsheet's "
-                           "ball-by-ball until the full feed arrives. Line/length, shot and control pending.")
-    else:
-        summary["primer"] = None
+    # The Cricsheet path covers 2005-2014 ('legacy') and matches the feed has not delivered ('cricsheet').
+    summary["primer"] = _details_primer_series(match_id, innings, db, source="feed" if use_details else "cricsheet")
+    if summary["primer"] and summary["primer"].get("provisional") and basic_data:
+        warnings[0] = ("Basic data from Cricsheet; Impact and WPA are provisional, scored from Cricsheet's "
+                       "ball-by-ball until the full feed arrives. Line/length, shot and control pending.")
 
     return {
         "match": _format_match(match, innings),
@@ -1039,10 +1034,10 @@ _PRIMER_ROWS_SQL = {
             WHERE dd.p_match = :match_id AND dd.inns IN (1, 2)
             ORDER BY dd.inns, dd.over, dd.ball
             """,
-    # Scored from Cricsheet balls (migration 041) for a match the feed has not delivered yet.
-    "provisional": """
+    # Scored from Cricsheet balls (migration 041): 2005-2014, or provisionally a match the feed lacks.
+    "cricsheet": """
             SELECT inns, over, ball, CASE WHEN out THEN 'true' ELSE 'false' END AS out,
-                   impact, wp_before, wp_after
+                   impact, wp_before, wp_after, provisional
             FROM cricsheet_ball_metrics
             WHERE p_match = :match_id AND inns IN (1, 2)
             ORDER BY inns, seq
@@ -1077,7 +1072,7 @@ def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Ses
     innings_break = sum(1 for row in rows if int(row["inns"]) == 1)
 
     teams = {item["innings"]: item["batting_team"] for item in innings}
-    return {
+    series = {
         "innings": [
             {
                 "innings": inns,
@@ -1094,6 +1089,11 @@ def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Ses
             "innings_break": innings_break,
         },
     }
+    # Cricsheet-scored for a match the feed has not delivered yet: replaced when it does. Only set when true,
+    # so the feed's scorecards are unchanged.
+    if any(bool(row.get("provisional")) for row in rows):
+        series["provisional"] = True
+    return series
 
 
 def _group_player_rows(rows: Iterable[Dict[str, Any]], role: str) -> Dict[int, List[Dict[str, Any]]]:

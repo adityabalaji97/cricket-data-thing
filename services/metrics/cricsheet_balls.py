@@ -58,24 +58,34 @@ def cricsheet_frame(raw: pd.DataFrame, keys: Dict[str, tuple], targets: Optional
     df["inns_runs"] = grouped["score"].cumsum()
     df["inns_wkts"] = df["out"].astype(int).groupby([df["p_match"], df["inns"]]).cumsum()
     df["inns_balls"] = legal.groupby([df["p_match"], df["inns"]]).cumsum()
-    # A first innings that stopped short of 120 legal balls without being bowled out was cut by the
-    # weather: its length is the allotment, for both sides when the game was shortened before it began.
+    df["target"] = np.nan          # first-innings total + 1 (prepare_states)
+    df["max_balls"] = 0            # 120
+    has_chase = set(df.loc[df["inns"] == 2, "p_match"])
+    t = pd.DataFrame(columns=["p_match", "inns", "target_runs", "target_balls"])
+    if targets is not None and len(targets):
+        t = (targets.assign(p_match=targets["match_id"].astype(str), inns=targets["innings"].astype(int))
+             .drop_duplicates(["p_match", "inns"], keep="last"))
+    chase = t[t["inns"] == 2].set_index("p_match")
+
+    # The chase as Cricsheet's file sets it -- a revised (DLS) target and the overs it is set over -- decides
+    # the allotment where the file has it: 20 overs means the game was not cut, whatever innings 1 looks like.
+    in_chase = (df["inns"] == 2) & df["p_match"].isin(chase.index)
+    df.loc[in_chase, "target"] = df.loc[in_chase, "p_match"].map(chase["target_runs"]).astype(float)
+    chase_balls = df.loc[in_chase, "p_match"].map(chase["target_balls"]).astype(int)
+    df.loc[in_chase, "max_balls"] = chase_balls.where(chase_balls != 120, 0)
+
+    # Without it: a first innings that stopped short of 120 legal balls without being bowled out was cut by
+    # the weather, and its length is the allotment for both sides (the game was shortened before it began).
+    # With it, only when the chase was shortened too: innings 1 takes its own length.
     first = df[df["inns"] == 1].groupby("p_match").agg(legal=("inns_balls", "max"), wkts=("inns_wkts", "max"))
     cut = first[(first["legal"] < 120) & (first["wkts"] < 10)]["legal"]
-    has_chase = set(df.loc[df["inns"] == 2, "p_match"])
     cut = cut[cut.index.isin(has_chase)]
-    df["max_balls"] = df["p_match"].map(cut).fillna(0).astype(int)   # 0 = 120
-    df["target"] = np.nan          # first-innings total + 1 (prepare_states)
-    # The chase as Cricsheet's file sets it: a revised (DLS) target and the overs it is set over.
-    if targets is not None and len(targets):
-        t = targets.assign(p_match=targets["match_id"].astype(str), inns=targets["innings"].astype(int))
-        t = t.set_index(["p_match", "inns"])
-        key = pd.MultiIndex.from_arrays([df["p_match"], df["inns"].astype(int)])
-        runs = pd.Series(t["target_runs"].reindex(key).values, index=df.index)
-        balls = pd.Series(t["target_balls"].reindex(key).values, index=df.index)
-        df["target"] = runs.astype(float)
-        set_over = balls.notna() & (balls != 120)
-        df.loc[set_over, "max_balls"] = balls[set_over].astype(int)
+    short_chase = set(chase.index[chase["target_balls"] < 120])
+    cut = cut[~cut.index.isin(chase.index) | cut.index.isin(short_chase)]
+    in_first = (df["inns"] == 1) & df["p_match"].isin(cut.index)
+    df.loc[in_first, "max_balls"] = df.loc[in_first, "p_match"].map(cut).astype(int)
+    no_target = (df["inns"] == 2) & df["p_match"].isin(cut.index) & ~df["p_match"].isin(chase.index)
+    df.loc[no_target, "max_balls"] = df.loc[no_target, "p_match"].map(cut).astype(int)
     df["win_prob"] = np.nan
     df["year"] = pd.to_datetime(df["date"]).dt.year
 
