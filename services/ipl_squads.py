@@ -11,7 +11,10 @@ from), state (confirmed / reported). `reported=False` leaves out moves that aren
 """
 from __future__ import annotations
 
+import csv
 from datetime import date
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
@@ -52,13 +55,42 @@ def squad(db, code: str, season: int = 2027, as_of: Optional[date] = None, repor
             base = _lot(db, m["pid"], year) if m["pid"] else {}
             out[m["player_name"]] = {"name": m["player_name"], "pid": m["pid"], "role": base.get("role") or "",
                                      "price": float(m["price_lakh"] or base.get("price_lakh") or 0) / 100,
-                                     "overseas": bool(base.get("overseas")), "traded_in": m["from_team"],
+                                     "overseas": bool(base.get("overseas")) if base else _overseas(db, m["pid"]),
+                                     "traded_in": m["from_team"],
                                      "state": m["state"]}
+        if m["to_team"] == code and m["kind"] == "retained" and key not in out:
+            # Retained but not in the last auction's lots: a replacement signing during the season (Shanaka, RR 2026).
+            base = _lot(db, m["pid"], year) if m["pid"] else {}
+            out[m["player_name"]] = {"name": m["player_name"], "pid": m["pid"], "role": base.get("role") or "",
+                                     "price": float(base.get("price_lakh") or 0) / 100,
+                                     "overseas": bool(base.get("overseas")) if base else _overseas(db, m["pid"])}
+            key = m["player_name"]
         if m["to_team"] == code and m["kind"] == "retained" and key in out:
             out[key]["retained"] = True
             if m["price_lakh"] is not None:  # the retention price replaces his auction price
                 out[key]["price"] = float(m["price_lakh"]) / 100
     return out
+
+
+def _overseas(db, pid: Optional[int]) -> bool:
+    """A buy with no lot before this auction: overseas if any IPL auction (a past lot, or the 2027 list with its
+    countries, data/auction_raw/ipl/2027/auction_list.csv) has him from outside India."""
+    if not pid:
+        return False
+    c = db.execute(text("""SELECT country FROM auction_lots WHERE tournament = 'ipl' AND pid = :p AND country IS NOT NULL
+                           ORDER BY year DESC LIMIT 1"""), {"p": pid}).scalar()
+    if c is None:
+        c = _list_countries().get(int(pid))
+    return bool(c) and c != "India"
+
+
+@lru_cache(maxsize=1)
+def _list_countries() -> Dict[int, str]:
+    path = Path(__file__).resolve().parents[1] / "data/auction_raw/ipl/2027/auction_list.csv"
+    if not path.exists():
+        return {}
+    with open(path) as f:
+        return {int(r["pid"]): r["country"] for r in csv.DictReader(f) if r.get("pid")}
 
 
 def _lot(db, pid: int, year: int) -> Dict[str, Any]:

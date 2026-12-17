@@ -7,7 +7,9 @@ Load the IPL retained and released lists (17 Nov 2026) and the auction's buys (1
     python scripts/load_squad_lists.py lists.csv --write    # replace the season's retained/released moves
 
 CSV columns: team (IPL code: CSK, MI, ...), player (as published), status (retained | released | bought),
-price_crore (the retention price, or the auction price for a buy: required for a buy), source (optional). A file of
+price_crore (the retention price, or the auction price for a buy: required for a buy), source (optional), pid (optional:
+an id to use instead of the name match, or "none" when the namesake we hold isn't him).
+--keep-unmatched writes players we hold no id for (16 Dec: Siddharth Joon, Daksh Kamra...) with an empty pid. A file of
 buys replaces the season's buys; a file of retained / released replaces those. Names are matched to ours (services/name_match.py); an unmatched
 name stops a --write, so nobody is silently dropped. After a write the team pages pick it up (team_squad's key
 includes the latest move), and released players join the "who fits" auction pool.
@@ -31,6 +33,9 @@ def main() -> int:
     ap.add_argument("csv")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--date", default=date.today().isoformat())
+    ap.add_argument("--keep-unmatched", action="store_true",
+                    help="write a player we hold no id for under the name as given, pid empty: an uncapped buy, or a "
+                         "squad player whose auction lot has no pid (use the lot's player_name, so the move finds him)")
     args = ap.parse_args()
     from sqlalchemy import text
 
@@ -45,9 +50,20 @@ def main() -> int:
         assert team in TEAMS, f"unknown team {team!r}"
         assert status in ("retained", "released", "bought"), f"status must be retained, released or bought: {status!r}"
         assert status != "bought" or r.get("price_crore"), f"a buy needs its price: {r['player']}"
-        name = match_display_name(db, r["player"])
-        pid = db.execute(text("SELECT pid FROM player_identity WHERE display_name = :n"), {"n": name}).scalar() if name else None
-        if not pid:
+        forced = (r.get("pid") or "").strip().lower()
+        if forced == "none":  # a namesake in our data isn't him: keep him without an id
+            name, pid = r["player"].strip(), None
+        elif forced:  # the id is known (the auction list's hand match)
+            pid = int(forced)
+            name = db.execute(text("SELECT display_name FROM player_identity WHERE pid = :p"), {"p": pid}).scalar()
+            assert name, f"{r['player']}: pid {pid} is not in player_identity"
+        else:
+            name = match_display_name(db, r["player"])
+            pid = db.execute(text("SELECT pid FROM player_identity WHERE display_name = :n"), {"n": name}).scalar() if name else None
+        if not pid and (args.keep_unmatched or forced == "none"):
+            name = r["player"].strip()
+            print(f"  new to our data, kept without an id: {team} {name}")
+        elif not pid:
             missing.append((team, r["player"]))
             continue
         price = r.get("price_crore")
