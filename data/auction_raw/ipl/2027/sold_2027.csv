@@ -1,0 +1,69 @@
+team,player,country,role,price_cr
+CSK,Samant Jakhar,India,All-rounder,5.20
+CSK,Tushar Deshpande,India,Bowler,3.20
+CSK,Avesh Khan,India,Bowler,3.20
+CSK,Nathan Smith,New Zealand,All-rounder,2.00
+CSK,Nitish Rana,India,Batter,0.50
+CSK,Daksh Kamra,India,All-rounder,0.30
+CSK,Prashant Veer,India,All-rounder,0.30
+MI,Matheesha Pathirana,Sri Lanka,Bowler,28.00
+MI,Krish Bhagat,India,All-rounder,0.30
+MI,Divyansh Joshi,India,All-rounder,0.30
+MI,Rahul Kumar,India,Batter,0.30
+MI,SDNV Prasad,India,Wicketkeeper,0.30
+MI,Navpreet Singh,India,Bowler,0.30
+MI,Jhathavedh Subramanyan,India,Bowler,0.30
+MI,Kartik Yadav,India,All-rounder,0.30
+RCB,Tom Curran,England,All-rounder,2.00
+RCB,Shahrukh Khan,India,Batter,1.60
+RCB,Manvanth Kumar,India,All-rounder,0.30
+RCB,Pratyush Kumar,India,Bowler,0.30
+RCB,Badal Rawat,India,Bowler,0.30
+KKR,Ben Stokes,England,All-rounder,14.00
+KKR,Dan Lawrence,England,All-rounder,9.00
+KKR,Nehal Wadhera,India,Batter,6.00
+KKR,Shamar Joseph,West Indies,Bowler,0.75
+KKR,Rahul Tripathi,India,Batter,0.75
+KKR,Sairaj Patil,India,All-rounder,0.30
+KKR,Yudhvir Singh Charak,India,Bowler,0.30
+KKR,Onkar Tarmale,India,Bowler,0.30
+RR,Nahid Rana,Bangladesh,Bowler,15.00
+RR,James Coles,England,All-rounder,7.20
+RR,Vikalp Tiwari,India,All-rounder,2.60
+RR,JJ Basson,South Africa,Bowler,0.30
+RR,Kodimela Himateja,India,Batter,0.30
+RR,Pukhraj Mann,India,Batter,0.30
+SRH,Bailapudi Yeswanth,India,Bowler,15.25
+SRH,Shai Hope,West Indies,Wicketkeeper,3.80
+SRH,Ravi Singh,India,Wicketkeeper,3.20
+SRH,Abishek Porel,India,Wicketkeeper,3.00
+SRH,Shimron Hetmyer,West Indies,Batter,2.00
+SRH,Rachin Ravindra,New Zealand,All-rounder,2.00
+SRH,Abhilash Shetty,India,Bowler,0.30
+DC,Sonny Baker,England,Bowler,24.00
+DC,Paul Walter,England,Batter,5.20
+DC,Mahli Beardman,Australia,Bowler,4.40
+DC,Sukhdeep Singh Bajwa,India,All-rounder,1.00
+DC,Jaydev Unadkat,India,Bowler,1.00
+DC,Ashwin Hebbar,India,Batter,0.30
+DC,Sahil Parakh,India,Batter,0.30
+DC,Vivek Shelar,India,Bowler,0.30
+DC,Aryaman Singh Dhaliwal,India,All-rounder,0.30
+PBKS,Trent Boult,New Zealand,Bowler,5.20
+PBKS,Akash Deep,India,Bowler,3.20
+PBKS,Richard Gleeson,England,Bowler,1.50
+PBKS,Nikhil Chaudhary,Australia,All-rounder,1.00
+PBKS,Tejasvi Dahiya,India,Wicketkeeper,0.80
+PBKS,Kartik Chadha,India,Bowler,0.65
+PBKS,Aman Khan,India,All-rounder,0.30
+LSG,Siddharth Joon,India,Wicketkeeper,19.75
+LSG,Uday Saharan,India,Batter,6.40
+LSG,Deepak Chahar,India,Bowler,4.00
+LSG,Spencer Johnson,Australia,Bowler,2.00
+LSG,Dushmantha Chameera,Sri Lanka,Bowler,1.00
+LSG,Raj Limbani,India,Bowler,0.30
+LSG,Rohan Rana,India,All-rounder,0.30
+LSG,Emanjot Singh Chahal,India,All-rounder,0.30
+GT,Anrich Nortje,South Africa,Bowler,3.20
+GT,Md Kounain Quraishi,India,All-rounder,0.30
+GT,Yash Rathod,India,All-rounder,0.30

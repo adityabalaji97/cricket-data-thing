@@ -24,10 +24,17 @@ TRADES = [
     ("dc-srh-1", "Zeeshan Ansari", "SRH", "DC", 40, "confirmed", "IPL trade tracker", None),
     ("lsg-dc-1", "Rishabh Pant", "LSG", "DC", 1500, "confirmed", "IPL trade tracker", None),
     ("lsg-dc-1", "Kuldeep Yadav", "DC", "LSG", 1350, "confirmed", "IPL trade tracker", None),
-    ("pbks-mi-1", "Hardik Pandya", "MI", "PBKS", 1635, "reported", "agreed and reported, awaiting BCCI ratification",
+    ("pbks-mi-1", "Hardik Pandya", "MI", "PBKS", 1635, "confirmed", "IPL retention lists",
      date(2026, 11, 7)),
-    ("pbks-mi-1", "Arshdeep Singh", "PBKS", "MI", 1800, "reported", "agreed and reported, awaiting BCCI ratification",
+    ("pbks-mi-1", "Arshdeep Singh", "PBKS", "MI", 1800, "confirmed", "IPL retention lists",
      date(2026, 11, 7)),
+    # On the 15 Nov retention lists as traded in (retained_official.csv traded_in = 1); added 17 Dec 2026.
+    ("lsg-rr-1", "Mohammad Shami", "LSG", "RR", 800, "confirmed", "IPL retention lists", None),
+    ("lsg-rr-2", "Manimaran Siddharth", "LSG", "RR", 75, "confirmed", "IPL retention lists", None),
+    ("rr-lsg-1", "Sam Curran", "RR", "LSG", 240, "confirmed", "IPL retention lists", None),
+    ("srh-gt-1", "Harshal Patel", "SRH", "GT", 400, "confirmed", "IPL retention lists", None),
+    ("pbks-gt-1", "Suryansh Shedge", "PBKS", "GT", 100, "confirmed", "reported 9 Dec 2026", date(2026, 12, 9)),
+    ("pbks-gt-1", "Gurnoor Singh Brar", "GT", "PBKS", 130, "confirmed", "reported 9 Dec 2026", date(2026, 12, 9)),
 ]
 
 
