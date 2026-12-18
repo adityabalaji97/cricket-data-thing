@@ -35,6 +35,27 @@ def auction_data(request: Request, db: Session = Depends(get_session)):
     return Response(content=raw, media_type="application/json", headers=headers)
 
 
+@router.get("/lineup-lab/data")
+def lineup_lab_data(request: Request, db: Session = Depends(get_session)):
+    """The Lineup Lab (/team-builder): every IPL 2027 squad with each player's phase numbers and the IPL baselines, one call;
+    the page scores lineups itself. Built once per data version and squad change (the nightly load warms it), gzipped."""
+    import gzip
+    import json
+
+    from services.lineup_lab import get_page
+    from services.page_builds import PageBuilding
+
+    try:
+        page = get_page(db)
+    except PageBuilding:
+        raise HTTPException(status_code=503, detail="Building the lineup data; try again in a few seconds", headers=BUSY)
+    raw = json.dumps(page, separators=(",", ":")).encode()
+    headers = {"Cache-Control": CACHE, "Vary": "Accept-Encoding"}
+    if "gzip" in (request.headers.get("accept-encoding") or ""):
+        return Response(content=gzip.compress(raw, 6), media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(content=raw, media_type="application/json", headers=headers)
+
+
 @router.get("/venue-page")
 def venue_page(
     response: Response,

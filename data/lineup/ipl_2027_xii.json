@@ -1,0 +1,162 @@
+{
+ "CSK": {
+  "xi": [
+   "Sanju Samson",
+   "Ruturaj Gaikwad",
+   "Ayush Mhatre",
+   "Dewald Brevis",
+   "Shivam Dube",
+   "Samant Jakhar",
+   "Jamie Overton",
+   "Noor Ahmad",
+   "Anshul Kamboj",
+   "Avesh Khan",
+   "Mukesh Choudhary"
+  ],
+  "sub": "Nathan Smith"
+ },
+ "DC": {
+  "xi": [
+   "KL Rahul",
+   "Paul Walter",
+   "Rishabh Pant",
+   "Tristan Stubbs",
+   "Sameer Rizvi",
+   "Axar Patel",
+   "Ashutosh Sharma",
+   "Vipraj Nigam",
+   "Sonny Baker",
+   "Lungi Ngidi",
+   "Mukesh Kumar"
+  ],
+  "sub": "Ashwin Hebbar"
+ },
+ "GT": {
+  "xi": [
+   "Shubman Gill",
+   "Sai Sudharsan",
+   "Jos Buttler",
+   "Washington Sundar",
+   "Glenn Phillips",
+   "Rahul Tewatia",
+   "Suryansh Shedge",
+   "Rashid Khan",
+   "Kagiso Rabada",
+   "Mohammed Siraj",
+   "Prasidh Krishna"
+  ],
+  "sub": "Sai Kishore"
+ },
+ "PBKS": {
+  "xi": [
+   "Priyansh Arya",
+   "Prabhsimran Singh",
+   "Shreyas Iyer",
+   "Cooper Connolly",
+   "Marcus Stoinis",
+   "Shashank Singh",
+   "Hardik Pandya",
+   "Azmatullah Omarzai",
+   "Harpreet Brar",
+   "Yuzvendra Chahal",
+   "Trent Boult"
+  ],
+  "sub": "Akash Deep"
+ },
+ "KKR": {
+  "xi": [
+   "Sunil Narine",
+   "Angkrish Raghuvanshi",
+   "Cameron Green",
+   "Ben Stokes",
+   "Rinku Singh",
+   "Nehal Wadhera",
+   "Ramandeep Singh",
+   "Anukul Roy",
+   "Harshit Rana",
+   "Vaibhav Arora",
+   "Varun Chakaravarthy"
+  ],
+  "sub": "Kartik Tyagi"
+ },
+ "LSG": {
+  "xi": [
+   "Aiden Markram",
+   "Siddharth Joon",
+   "Nicholas Pooran",
+   "Ayush Badoni",
+   "Abdul Samad",
+   "Sam Curran",
+   "Digvesh Rathi",
+   "Kuldeep Yadav",
+   "Deepak Chahar",
+   "Mayank Yadav",
+   "Spencer Johnson"
+  ],
+  "sub": "Uday Saharan"
+ },
+ "MI": {
+  "xi": [
+   "Rohit Sharma",
+   "Ryan Rickelton",
+   "Suryakumar Yadav",
+   "Tilak Varma",
+   "Naman Dhir",
+   "Sherfane Rutherford",
+   "Mitchell Santner",
+   "Shardul Thakur",
+   "Jasprit Bumrah",
+   "Arshdeep Singh",
+   "Matheesha Pathirana"
+  ],
+  "sub": "Raghu Sharma"
+ },
+ "RCB": {
+  "xi": [
+   "Virat Kohli",
+   "Phil Salt",
+   "Devdutt Padikkal",
+   "Rajat Patidar",
+   "Jitesh Sharma",
+   "Tim David",
+   "Krunal Pandya",
+   "Bhuvneshwar Kumar",
+   "Josh Hazlewood",
+   "Yash Dayal",
+   "Suyash Sharma"
+  ],
+  "sub": "Shahrukh Khan"
+ },
+ "RR": {
+  "xi": [
+   "Yashasvi Jaiswal",
+   "Vaibhav Sooryavanshi",
+   "Riyan Parag",
+   "Dhruv Jurel",
+   "Donovan Ferreira",
+   "Ravindra Jadeja",
+   "James Coles",
+   "Jofra Archer",
+   "Nahid Rana",
+   "Ravi Bishnoi",
+   "Mohammad Shami"
+  ],
+  "sub": "Sandeep Sharma"
+ },
+ "SRH": {
+  "xi": [
+   "Abhishek Sharma",
+   "Ishan Kishan",
+   "Heinrich Klaasen",
+   "Nitish Kumar Reddy",
+   "Shimron Hetmyer",
+   "Aniket Verma",
+   "Harsh Dubey",
+   "Pat Cummins",
+   "Brydon Carse",
+   "Bailapudi Yeswanth",
+   "Khaleel Ahmed"
+  ],
+  "sub": "T Natarajan"
+ }
+}

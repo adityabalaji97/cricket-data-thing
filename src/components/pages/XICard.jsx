@@ -13,7 +13,7 @@ import { Slot } from './IntlXIPage';
 // batting on top. Two views (URL ?xi=last): Regulars, each spot's regular in the page's window, then the busiest other
 // bowlers; Last XI (the ten T20I sides), with each player's number in his role and how many contenders rate higher.
 // Tapping a player (T20I sides) opens "who else fits" in a sheet (?slot=N), as picking a slot in 19-0. IPL sides: the
-// names link to profiles and the header action is Fix my team.
+// names link to profiles and the header action is the Lineup Lab.
 
 const mono = { fontFamily: fonts.mono, fontVariantNumeric: 'tabular-nums' };
 const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
@@ -98,7 +98,7 @@ const XICard = ({ team, win, order, bowlGrid, batGrid, intl, ipl }) => {
         '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>Pick your XI ›</Box>
   ) : ipl ? (
     <Box component={Link} to={`/team-builder?team=${encodeURIComponent(team)}`}
-      sx={{ fontSize: 13.5, color: colors.accent, minHeight: 32, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', textDecoration: 'none' }}>Fix my team ›</Box>
+      sx={{ fontSize: 13.5, color: colors.accent, minHeight: 32, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', textDecoration: 'none' }}>Lineup Lab ›</Box>
   ) : null;
 
   const rowSx = (i) => ({ all: 'unset', boxSizing: 'border-box', width: '100%', display: 'grid', alignItems: 'center', columnGap: 1, py: 0.8, minHeight: 46,

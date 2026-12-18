@@ -1,0 +1,242 @@
+"""The Lineup Lab's data (/team-builder): every IPL 2027 squad with each player's phase numbers, and the IPL baselines the
+page scores a lineup against. The browser does the scoring (src/utils/lineupModel.js), so a swap or a drag costs nothing here.
+
+The model, in one paragraph. Every men's T20 ball since 2024 in the strong competitions (T20Is only between full members)
+counts. A player's runs per ball in each phase are rated against par in the competition and phase each ball came from
+(e = the balls times that competition-phase's average), so 140 in the Blast and 160 in the IPL can mean the same thing,
+and the page puts the ratio on the IPL's scale with K balls of par mixed in (small samples lean towards par). Batting: a
+slot's runs are its usual IPL balls in each over (occ, by batting position) times the batter's rate against that slot's
+par. Bowling: six times the bowler's rate against the IPL's par for the phase, per over. The page recentres on the mean
+of the ten default XIIs, so the headline reads "runs a match against the average IPL 2027 side".
+
+Five grouped queries, each one pass over the window; cached per data version (the nightly load bumps it) and warmed by
+scripts/warm_lineup_lab.py, so no visitor waits on a cold build.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any, Dict, List
+
+from sqlalchemy import text
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULTS = ROOT / "data/lineup/ipl_2027_xii.json"
+BUILD_VERSION = "2026-12-18b"  # bump when the JSON's shape or rules change (it is part of the cache key)
+
+SINCE = "2024-01-01"
+STRONG = ("IPL", "T20I", "BBL", "PSL", "SA20", "ILT20", "CPL", "MLC", "T20 Blast", "SMAT", "Super Smash", "LPL", "BPL")
+FULL_MEMBERS = ("India", "Australia", "England", "South Africa", "New Zealand", "Pakistan", "Sri Lanka", "West Indies",
+                "Bangladesh", "Afghanistan", "Zimbabwe", "Ireland")
+SPIN = ("SLA", "LBG", "LWS", "OB", "LB", "OB/LB", "RM/OB", "LBG/OB")
+PHASES = ("pp", "mid", "death")
+
+# One CTE every query shares: the window, a competition without its year ("CPL 2024" -> "CPL"), the phase, and the flags.
+WINDOW = f"""
+    WITH w AS (
+        SELECT id, p_match, inns, over, p_bat, p_bowl, batruns, bowlruns, out, dismissal,
+               regexp_replace(competition, ' [0-9]{{4}}$', '') AS comp,
+               CASE WHEN over <= 5 THEN 'pp' WHEN over <= 14 THEN 'mid' ELSE 'death' END AS ph,
+               COALESCE(wide, 0) = 0 AS faced,
+               COALESCE(wide, 0) = 0 AND COALESCE(noball, 0) = 0 AS legal,
+               LOWER(COALESCE(out, '')) = 'true' AND COALESCE(dismissal, '') !~* 'run out|retired|obstruct' AS wkt
+        FROM delivery_details
+        WHERE format = 'T20' AND gender = 'male' AND match_date >= '{SINCE}'
+          AND regexp_replace(competition, ' [0-9]{{4}}$', '') = ANY(:strong)
+          AND (regexp_replace(competition, ' [0-9]{{4}}$', '') <> 'T20I'
+               OR (team_bat = ANY(:full) AND team_bowl = ANY(:full)))
+    )"""
+
+
+def _params(**kw) -> Dict[str, Any]:
+    return {"strong": list(STRONG), "full": list(FULL_MEMBERS), **kw}
+
+
+def _squads(db) -> Dict[str, Dict[str, Any]]:
+    from services.ipl_squads import squad
+    from services.squad_view import TEAMS
+
+    return {c: {"name": v["name"], "players": list(squad(db, c).values())} for c, v in TEAMS.items()}
+
+
+def base(db) -> Dict[str, Any]:
+    """The IPL's baselines: balls faced per innings by batting position x over (occ), par runs per ball by position and
+    phase (posrpb), by phase (batrpb), conceded per legal ball by phase (bowl_rpb) and per over (conc_over)."""
+    q = WINDOW + """,
+    ipl AS (SELECT * FROM w WHERE comp = 'IPL'),
+    pos AS (SELECT p_match, inns, p_bat, RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(id)) AS pos
+            FROM ipl WHERE faced GROUP BY p_match, inns, p_bat)
+    SELECT pos.pos, ipl.over, COUNT(*) AS b, SUM(ipl.batruns) AS r
+    FROM ipl JOIN pos USING (p_match, inns, p_bat) WHERE ipl.faced AND pos.pos <= 11 GROUP BY 1, 2"""
+    rows = db.execute(text(q), _params()).fetchall()
+    meta = db.execute(text(WINDOW + """
+        SELECT COUNT(DISTINCT (p_match, inns)) AS n FROM w WHERE comp = 'IPL'"""), _params()).scalar()
+    overs = db.execute(text(WINDOW + """
+        SELECT over, ph, COUNT(DISTINCT (p_match, inns)) AS n, SUM(bowlruns) AS r, COUNT(*) FILTER (WHERE legal) AS b
+        FROM w WHERE comp = 'IPL' GROUP BY 1, 2"""), _params()).fetchall()
+
+    n = float(meta or 1)
+    occ = [[0.0] * 20 for _ in range(11)]
+    pb: Dict[str, List[float]] = {}
+    ph_bat: Dict[str, List[float]] = {}
+    for pos, over, b, r in rows:
+        if over is None or not 0 <= over < 20:
+            continue
+        occ[pos - 1][over] = round(b / n, 4)
+        ph = "pp" if over <= 5 else "mid" if over <= 14 else "death"
+        k = f"{pos}|{ph}"
+        pb.setdefault(k, [0, 0])
+        pb[k][0] += b
+        pb[k][1] += r
+        ph_bat.setdefault(ph, [0, 0])
+        ph_bat[ph][0] += b
+        ph_bat[ph][1] += r
+    conc, bowl = {}, {}
+    for over, ph, n_inns, r, b in overs:
+        if over is None or not 0 <= over < 20:
+            continue
+        conc[str(over)] = round(r / n_inns, 3)
+        bowl.setdefault(ph, [0, 0])
+        bowl[ph][0] += b
+        bowl[ph][1] += r
+    return {
+        "occ": occ,
+        "posrpb": {k: round(r / b, 4) for k, (b, r) in pb.items() if b},
+        "batrpb": {k: round(r / b, 4) for k, (b, r) in ph_bat.items() if b},
+        "bowl_rpb": {k: round(r / b, 4) for k, (b, r) in bowl.items() if b},
+        "conc_over": conc,
+        "innings": int(n),
+    }
+
+
+def players(db, pids: List[int]) -> Dict[int, Dict[str, Any]]:
+    """Each player's phase numbers since 2024, all strong competitions: bat[ph] = [balls, runs, outs, expected runs] and
+    bowl[ph] = [legal balls, runs, dots, wickets, expected runs], where expected = each ball at its competition-phase par;
+    how often he bats in each position; his bowling style and batting hand."""
+    bat = db.execute(text(WINDOW + """
+        SELECT p_bat, comp, ph, COUNT(*) AS b, SUM(batruns) AS r, COUNT(*) FILTER (WHERE wkt) AS o
+        FROM w WHERE faced AND p_bat IS NOT NULL GROUP BY 1, 2, 3"""), _params()).fetchall()
+    bowl = db.execute(text(WINDOW + """
+        SELECT p_bowl, comp, ph, COUNT(*) FILTER (WHERE legal) AS b, SUM(bowlruns) AS r,
+               COUNT(*) FILTER (WHERE legal AND bowlruns = 0) AS d, COUNT(*) FILTER (WHERE wkt) AS wk
+        FROM w WHERE p_bowl IS NOT NULL GROUP BY 1, 2, 3"""), _params()).fetchall()
+
+    # Par for each competition and phase, from every player's balls (the whole window, not just the squads).
+    cb: Dict[tuple, List[float]] = {}
+    for _, comp, ph, b, r, _o in bat:
+        cb.setdefault((comp, ph), [0, 0])
+        cb[(comp, ph)][0] += b
+        cb[(comp, ph)][1] += r
+    cw: Dict[tuple, List[float]] = {}
+    for _, comp, ph, b, r, _d, _w in bowl:
+        cw.setdefault((comp, ph), [0, 0])
+        cw[(comp, ph)][0] += b
+        cw[(comp, ph)][1] += r
+    cbat = {k: r / b for k, (b, r) in cb.items() if b}
+    cbowl = {k: r / b for k, (b, r) in cw.items() if b}
+
+    want = set(pids)
+    out: Dict[int, Dict[str, Any]] = {p: {"bat": {}, "bowl": {}, "pos": {}} for p in want}
+    for pid, comp, ph, b, r, o in bat:
+        if pid not in want:
+            continue
+        x = out[pid]["bat"].setdefault(ph, [0, 0, 0, 0.0])
+        x[0] += b
+        x[1] += r
+        x[2] += o
+        x[3] += b * cbat.get((comp, ph), 0)
+    for pid, comp, ph, b, r, d, wk in bowl:
+        if pid not in want:
+            continue
+        x = out[pid]["bowl"].setdefault(ph, [0, 0, 0, 0, 0.0])
+        x[0] += b
+        x[1] += r
+        x[2] += d
+        x[3] += wk
+        x[4] += b * cbowl.get((comp, ph), 0)
+    for p in out.values():
+        for side in ("bat", "bowl"):
+            for v in p[side].values():
+                v[-1] = round(v[-1], 1)
+
+    if want:
+        pos = db.execute(text(WINDOW + """,
+            f AS (SELECT p_match, inns, p_bat, RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(id)) AS pos
+                  FROM w WHERE faced GROUP BY p_match, inns, p_bat)
+            SELECT p_bat, LEAST(pos, 11), COUNT(*) FROM f WHERE p_bat = ANY(:p) GROUP BY 1, 2"""),
+                         _params(p=list(want))).fetchall()
+        for pid, k, c in pos:
+            out[pid]["pos"][str(k)] = int(c)
+        looks = db.execute(text("""
+            SELECT pid, MAX(style) AS style, MAX(kind) AS kind, MAX(hand) AS hand FROM (
+                SELECT p_bowl AS pid, MODE() WITHIN GROUP (ORDER BY bowl_style) AS style,
+                       MODE() WITHIN GROUP (ORDER BY bowl_kind) AS kind, NULL AS hand
+                FROM delivery_details WHERE p_bowl = ANY(:p) AND match_date >= '2022-01-01' GROUP BY 1
+                UNION ALL
+                SELECT p_bat, NULL, NULL, MODE() WITHIN GROUP (ORDER BY bat_hand)
+                FROM delivery_details WHERE p_bat = ANY(:p) AND match_date >= '2022-01-01' GROUP BY 1) x
+            GROUP BY pid"""), {"p": list(want)}).fetchall()
+        for pid, style, kind, hand in looks:
+            out[pid]["style"] = style or ""
+            out[pid]["spin"] = (style or "") in SPIN or (kind or "").lower().startswith("spin")
+            out[pid]["hand"] = (hand or "")[:3]
+    return out
+
+
+def defaults() -> Dict[str, Dict[str, Any]]:
+    with open(DEFAULTS) as f:
+        return json.load(f)
+
+
+def _fill(rows: List[Dict[str, Any]], xi: List[str], sub):
+    """A default XII that lost a player (traded, released, renamed) is topped up from the squad: the busiest players by
+    balls since SINCE, four overseas at most, until there are 11 and a 12th."""
+    os_ = {r["n"]: r["os"] for r in rows}
+    balls = {r["n"]: sum(v[0] for side in ("bat", "bowl") for v in r[side].values()) for r in rows}
+    xi = list(xi)
+    for r in sorted(rows, key=lambda r: -balls[r["n"]]):
+        if len(xi) >= 11 and sub:
+            break
+        n = r["n"]
+        if n in xi or n == sub or (os_[n] and sum(os_[x] for x in xi + ([sub] if sub else [])) >= 4):
+            continue
+        if len(xi) < 11:
+            xi.append(n)
+        else:
+            sub = n
+    return xi, sub
+
+
+def build(db) -> Dict[str, Any]:
+    sq = _squads(db)
+    pids = sorted({p["pid"] for t in sq.values() for p in t["players"] if p.get("pid")})
+    stats = players(db, pids)
+    xii = defaults()
+    teams = {}
+    for code, t in sq.items():
+        rows = []
+        for p in t["players"]:
+            s = stats.get(p.get("pid")) or {}
+            rows.append({"n": p["name"], "pid": p.get("pid"), "os": bool(p.get("overseas")),
+                         "hand": s.get("hand", ""), "style": s.get("style", ""), "spin": bool(s.get("spin")),
+                         "bat": s.get("bat", {}), "bowl": s.get("bowl", {}), "pos": s.get("pos", {})})
+        names = {r["n"] for r in rows}
+        d = xii.get(code, {})
+        xi = [n for n in d.get("xi", []) if n in names]
+        sub = d.get("sub") if d.get("sub") in names and d.get("sub") not in xi else None
+        xi, sub = _fill(rows, xi, sub)
+        teams[code] = {"name": t["name"], "squad": rows, "xi": xi, "sub": sub}
+    return {"build": BUILD_VERSION, "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "since": SINCE,
+            "base": base(db), "teams": teams}
+
+
+def get_page(db, wait: bool = False) -> Dict[str, Any]:
+    """The page data for the current data version and squad moves (a new trade rebuilds it), or PageBuilding while a cold
+    build runs (wait=True: the nightly warm job)."""
+    from services.page_builds import get_or_build
+    from services.query_cache import data_version
+
+    moves = db.execute(text("SELECT COALESCE(MAX(id), 0), MAX(created_at) FROM squad_moves WHERE league = 'ipl'")).fetchone()
+    key = {"kind": "lineup_lab", "build": BUILD_VERSION, "dv": data_version(db), "moves": [moves[0], str(moves[1])]}
+    return get_or_build(db, key, build, wait=wait)
