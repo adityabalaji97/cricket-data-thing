@@ -18,3 +18,36 @@ def test_fill_keeps_a_whole_default():
     rows = [_p(f"P{i}") for i in range(14)]
     xi = [f"P{i}" for i in range(11)]
     assert _fill(rows, xi, "P11") == (xi, "P11")
+
+
+class _Rows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def fetchall(self):
+        return self.rows
+
+
+class _FakeDb:
+    """Answers usage()'s three queries in order: overs by bowler, the playing XIs, and names to ids."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def execute(self, *_a, **_k):
+        return _Rows(self.answers.pop(0))
+
+
+def test_usage_counts_each_xi_players_overs_including_the_ones_who_did_not_bowl():
+    from services.lineup_lab import usage
+
+    pattern = [0, 1, 0, 1, 2, 1, 3, 4, 3, 4, 3, 4, 2, 3, 4, 0, 2, 0, 1, 2]
+    overs = [("m1", 1, "IPL", "Side", o, 100 + b, 6) for o, b in enumerate(pattern)]
+    overs.append(("m1", 1, "IPL", "Side", 3, 104, 1))  # a ball from someone else mid-over: the over stays with its bowler
+    xi = [("m1", "Side", f"P{i}") for i in range(11)]
+    names = [(f"P{i}", 100 + i) for i in range(11)]
+    use, prior, templates = usage(_FakeDb(overs, xi, names), [100, 105])
+    assert use[100]["k"][1] == [0, 0, 0, 0, 1] and use[100]["ph"][1] == [2, 0, 2]
+    assert use[105]["k"][1] == [1, 0, 0, 0, 0]  # in the XI, didn't bowl: a zero, which is what makes it a usage record
+    assert prior == [round(6 / 11, 4), 0, 0, 0, round(5 / 11, 4)]
+    assert templates == [pattern]

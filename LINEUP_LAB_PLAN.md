@@ -12,15 +12,21 @@ is the bar.
   `data/lineup/ipl_2027_xii.json` (a name that no longer resolves is topped up from the squad).
 * **Model:** `src/utils/lineupModel.js`, run in the browser.
   * Every men's T20 ball since 2024 in the strong leagues, plus T20Is between full members. A player's rate in each phase
-    is set against par for the competition and phase each ball came from, put on the IPL's scale, with K = 60 balls of
-    par mixed in.
-  * Batting: each slot's IPL balls by over × (the batter's rate − that slot's par).
-  * Bowling: 6 × (rate − the IPL's par for the phase) per over. An over nobody bowls costs 6.
+    is set against par for the competition and phase each ball came from, put on the IPL's scale, with K balls of par
+    mixed in. K was chosen by the test below: batting 250 / 120 / 1000 (powerplay / middle / death), bowling par / 500 /
+    250, dismissals 250.
+  * Batting: each slot's IPL balls by over × (the batter's rate − that slot's par − a wicket's runs × his dismissals
+    per ball above par). A wicket costs 17 runs in the powerplay, 8.3 in the middle, 2.3 at the death.
+  * Bowling: 6 × (rate − the IPL's par for the phase) per over; wickets don't count. An over nobody bowls costs 6.
   * Recentred on the mean of the ten default XIIs, so 0 = the average side.
 * **The XII:** `order[0..10]` bat, `order[11]` comes on when bowling for `off` (a batter, who then doesn't bowl). Four
   overseas at most.
-* **Overs:** the default plan is a depth-first search: the cheapest legal 20 overs that keep bowlers in the phases they
-  usually bowl (a penalty for a phase a bowler rarely bowls, and for going past his usual share).
+* **Overs:** the default plan predicts the captain. Every complete IPL innings since 2024 is a template (which bowler
+  bowled which overs); the side's likeliest bowlers fill it by how well each one's own usage fits (his overs per innings,
+  0 to 4, and his phases, from every complete innings with a known XI in the strong leagues), plus 0.1 × the runs he'd
+  give away and how unusual the spread is. A pure bowler (faces under 0.3 balls per ball he bowls) always gets overs.
+  A frontline bowler left with fewer than three overs is named under Bowling. Without usage data it falls back to the
+  cheapest legal plan.
   * Four overs each is a hard rule.
   * Back to back is allowed while editing; it is flagged in coral, with a Fix button that makes the cheapest swap.
 * **Interaction:**
@@ -36,14 +42,35 @@ is the bar.
 - [x] L2 Default over plan follows phase usage (18 Dec)
 - [x] L3 Backend: service, route, warm step in refresh-delivery-details (18 Dec)
 - [x] L4 Page in the app on `/team-builder`; the team page's "Lineup Lab ›" link (18 Dec)
-- [ ] L5 Ship: PR, merge, deploy (needs the owner's go)
+- [x] L5 Ship: PR #351, live 18 Dec (v684)
+- [x] L5b Compact first screen (the whole XII on one phone screen, a scorecard of Bat / Overs / Bowl), tested ratings and
+      the usage plan (19 Dec)
 - [ ] L6 Remove the old Fix my team code once L5 has been live a while: `XIBuilderPage.jsx`, `XITab.jsx`, `xiEngine.js`,
       `/xi-builder` routes, the og share card (ask first)
 - [ ] L7 Shareable lineups (the XII and overs in the URL, plus a share card)
 - [ ] L8 India and the other T20I sides: the same model with an XI (no impact sub), the whole player pool
 - [ ] L9 Free pick: build any XII from every current player
 
+## How the model was tested (18-19 Dec)
+
+Ratings built on data before IPL 2025 (and again before IPL 2026) against what players did in that IPL season, per ball,
+weighted by balls (scripts in the session scratchpad; numbers here so they aren't lost):
+
+| | Repeats next season? | Effect |
+|---|---|---|
+| Bowlers' wickets | No (r = −0.12) | worse at every K: left out |
+| Batters' dismissals | Yes (r = 0.21) | 5.6% better (K = 250): in |
+| Bowling economy, K = 60 (the old K) | | 7% worse than par; K ≈ 500 is 5% better |
+| Powerplay economy | No | every K worse than par: par |
+| Batting, K = 60 | | 12% better than par; K ≈ 250 is 16% better |
+
+Who bowls, fitted on IPL 2025 and tested on IPL 2026 (data from before each): overs given to a different bowler than the
+real one, per innings: usage plan 2.7 of 20, the side's previous match 5.8, the old cheapest-plan 6.8. Other leagues cut
+the error for IPL newcomers from 1.61 to 1.12 overs a player. The ratings barely move who bowls (0.1). "Pure bowlers
+bowl" helped in both seasons (2.80 → 2.73). Weighting the pecking order or the IPL record didn't help; sides with more
+frontline bowlers than overs barely happen in real IPL XIs (0 innings in 2025, 3 in 2026), so those get the note instead.
+
 ## Known limits
 
-* Batting is strike rate only, with no cost for a wicket.
 * Players with no T20 data since 2024 (six of the auction's buys) are rated at par.
+* A side with six or more frontline bowlers: the plan leaves one short (MI's Pathirana gets 1); the reader can drag.
