@@ -5,27 +5,77 @@
 //   order[0..10] bat in that order; order[11] is the XII, who doesn't bat and comes on when the side bowls,
 //   off is the batter he replaces (he doesn't bowl), and ov[0..19] is who bowls each over (null = nobody yet).
 
-export const K = 60; // balls of par mixed into every rate: small samples lean towards par
+// Balls of par mixed into each rate, so small samples lean towards par. Chosen by how well a rating built on data before
+// IPL 2025 (and 2026) predicted that season: bowling economy in the powerplay didn't predict it at all, so it stays at par.
+export const K_BAT = { pp: 250, mid: 120, death: 1000 };
+export const K_BOWL = { pp: Infinity, mid: 500, death: 250 };
+export const K_OUT = 250; // a batter's dismissal rate (a bowler's wicket rate didn't repeat, so wickets don't count)
 export const PHASES = ['pp', 'mid', 'death'];
 export const PH = (o) => (o <= 5 ? 'pp' : o <= 14 ? 'mid' : 'death');
 const PHASE_SHARE = { pp: 0.3, mid: 0.45, death: 0.25 }; // each phase's share of a side's overs
 export const MAX_OVERSEAS = 4;
+// The usage plan's weights, fitted on IPL 2025 (data before it) and checked on IPL 2026.
+const USE = { prior: 0.3, phase: 2, runs: 0.1, rarity: 1 };
+
+// The real spreads (base.templates: per innings, which bowler, numbered 0.., bowled each over), each with every bowler's
+// powerplay/middle/death split and how unusual the spread is among IPL innings.
+const TEMPLATE_CACHE = new WeakMap();
+function templates(base) {
+  if (TEMPLATE_CACHE.has(base)) return TEMPLATE_CACHE.get(base);
+  const T = (base.templates || []).filter((t) => t.length === 20);
+  const split = (t) => {
+    const v = Array.from({ length: Math.max(...t) + 1 }, () => [0, 0, 0]);
+    t.forEach((r, o) => { v[r][PH_I(o)] += 1; });
+    return v;
+  };
+  const traits = (v) => [v.filter((x) => x[0] >= 3).length, Math.max(...v.map((x) => x[2])), v.filter((x) => x[1] === 4).length,
+    Math.min(3, v.filter((x) => x.every(Boolean)).length)];
+  const each = {};
+  const whole = [{}, {}, {}, {}];
+  let n = 0;
+  const S = T.map(split);
+  S.forEach((v) => {
+    v.forEach((x) => { each[x] = (each[x] || 0) + 1; n += 1; });
+    traits(v).forEach((k, i) => { whole[i][k] = (whole[i][k] || 0) + 1; });
+  });
+  const seen = new Set();
+  const out = T.map((t, i) => ({ slots: t, split: S[i],
+    rarity: (S[i].reduce((s, x) => s - Math.log(each[x] / n), 0) / S[i].length) * 6
+      - traits(S[i]).reduce((s, k, j) => s + Math.log(whole[j][k] / T.length), 0) }))
+    .filter((t) => { // the same shares in a different order of overs cost the same: keep the first
+      const key = t.split.map((x) => x.join('')).sort().join('|');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  TEMPLATE_CACHE.set(base, out);
+  return out;
+}
+const PH_I = (o) => (o <= 5 ? 0 : o <= 14 ? 1 : 2);
 
 // A player's rate in a phase on the IPL's scale: his runs against par in the leagues he played (e), times the IPL's par.
-export function rate(x, ipl) {
-  if (!x || !x[0]) return { b: 0, rpb: ipl };
+export function rate(x, ipl, k = 60) {
+  if (!x || !x[0] || k === Infinity) return { b: x ? x[0] || 0 : 0, rpb: ipl };
   const b = x[0];
   const r = x[1];
   const e = x[x.length - 1] || b * ipl;
   const c = e / b;
-  return { b, rpb: ((r + K * c) / (e + K * c)) * ipl };
+  return { b, rpb: ((r + k * c) / (e + k * c)) * ipl };
 }
 
 export function makeModel(base, squad) {
   const byName = new Map(squad.map((p) => [p.n, p]));
   const P = (n) => byName.get(n);
-  const bstat = (p, ph) => rate((p.bat || {})[ph], base.batrpb[ph]);
-  const wstat = (p, ph) => rate((p.bowl || {})[ph], base.bowl_rpb[ph]);
+  const bstat = (p, ph) => rate((p.bat || {})[ph], base.batrpb[ph], K_BAT[ph]);
+  const wstat = (p, ph) => rate((p.bowl || {})[ph], base.bowl_rpb[ph], K_BOWL[ph]);
+  // Dismissals per ball faced, on the IPL's scale (dis: [outs, outs expected at par in the leagues he played]).
+  const ostat = (p, ph) => {
+    const x = (p.dis || {})[ph];
+    const b = ((p.bat || {})[ph] || [0])[0];
+    if (!x || !b) return base.dis_rate[ph];
+    const c = x[1] / b; // par outs per ball in his leagues
+    return ((x[0] + K_OUT * c) / (x[1] + K_OUT * c)) * base.dis_rate[ph];
+  };
   const sum = (p, side, i) => PHASES.reduce((a, ph) => a + (((p[side] || {})[ph] || [0, 0])[i]), 0);
   const totBowl = (p) => sum(p, 'bowl', 0);
   const totBatB = (p) => sum(p, 'bat', 0);
@@ -40,21 +90,104 @@ export function makeModel(base, squad) {
   const benchOut = (st) => st.order[11];
   const bowlSide = (st) => st.order.filter((n) => n !== st.off);
 
-  // Runs a batter adds in slot k: the IPL's balls at that slot in each over, times his rate against the slot's par.
+  // Runs a batter adds in slot k: the IPL's balls at that slot in each over, times his scoring rate against the slot's par,
+  // less what his dismissals above par cost (a wicket is worth base.wicket_runs[phase] to the batting side).
   function batRuns(p, k) {
     let d = 0;
     for (let o = 0; o < 20; o += 1) {
       const ph = PH(o);
-      d += base.occ[k][o] * (bstat(p, ph).rpb - base.posrpb[`${k + 1}|${ph}`]);
+      const out = base.dis_rate ? base.wicket_runs[ph] * (ostat(p, ph) - base.dis_rate[ph]) : 0;
+      d += base.occ[k][o] * (bstat(p, ph).rpb - base.posrpb[`${k + 1}|${ph}`] - out);
     }
     return d;
   }
   // Runs a bowler gives away in over o above the IPL's par for its phase (negative = saved).
   const overRuns = (p, o) => 6 * (wstat(p, PH(o)).rpb - base.bowl_rpb[PH(o)]);
 
-  // The default plan: the cheapest legal 20 overs (four each, none back to back) that keeps bowlers in the phases they
-  // usually bowl. Death first, then the powerplay, then the middle; a depth-first search so no over is left empty.
+  // How a player is used: his overs per innings (0-4) and the phases he bowls, from every complete innings since 2024 in the
+  // strong leagues (p.use: k = [elsewhere, IPL] counts, ph = [elsewhere, IPL] phase counts). Leans on the average XI
+  // player's spread when the record is thin.
+  function usage(p) {
+    if (USE_CACHE.has(p)) return USE_CACHE.get(p);
+    const v = p.use;
+    const k = base.use_prior.map((g, i) => (v ? v.k[0][i] + v.k[1][i] : 0) + USE.prior * g);
+    const ks = k.reduce((s, y) => s + y, 0);
+    const ph = [0.3, 0.45, 0.25].map((g, i) => (v ? v.ph[0][i] + v.ph[1][i] : 0) + USE.phase * g);
+    const phs = ph.reduce((s, y) => s + y, 0);
+    const out = { lk: k.map((y) => -Math.log(y / ks)), lph: ph.map((y) => -Math.log(y / phs)),
+      expect: k.reduce((s, y, i) => s + i * y, 0) / ks, n: v ? v.k[0].concat(v.k[1]).reduce((s, y) => s + y, 0) : 0 };
+    USE_CACHE.set(p, out);
+    return out;
+  }
+  const USE_CACHE = new Map();
+  const pure = (p) => totBowl(p) >= 120 && totBatB(p) < 0.3 * totBowl(p); // in the XI to bowl
+
+  // The default plan: what this side's captain would most likely do. Every complete IPL innings since 2024 is a template
+  // (which bowler took which overs); the side's likeliest bowlers fill it by how well each one's own usage fits his
+  // share, plus a little for the runs he'd give away and for how unusual the spread is. A pure bowler always gets overs.
+  // Tested on IPL 2026 with data from before it: 2.7 of 20 overs went to a different bowler than the real one.
   function autoOvers(st) {
+    const tp = templates(base);
+    if (!tp.length || !base.use_prior) return searchOvers(st);
+    const cand = bowlSide(st).map(P).filter(Boolean).map((p) => ({ p, u: usage(p) }))
+      .sort((a, b) => b.u.expect - a.u.expect).slice(0, 8);
+    if (!tp.length || cand.length < 4) return searchOvers(st);
+    const must = cand.reduce((m, c, i) => (pure(c.p) ? m | (1 << i) : m), 0);
+    const run = cand.map((c) => [0, 8, 17].map((o) => overRuns(c.p, o)));
+    // For each template, the cheapest way to give its bowlers' shares to distinct candidates: a pass per share over the
+    // sets of candidates used so far (at most 2^8), in flat arrays so a swap sheet can re-plan a dozen options at once.
+    const nc = cand.length;
+    const size = 1 << nc;
+    let best = null;
+    for (const t of tp) {
+      const k = t.split.length;
+      if (k > nc) continue;
+      const rc = t.split.map((v) => {
+        const n = v[0] + v[1] + v[2];
+        return cand.map((c, b) => (n > 4 ? Infinity
+          : c.u.lk[n] - c.u.lk[0] + v[0] * (c.u.lph[0] + USE.runs * run[b][0]) + v[1] * (c.u.lph[1] + USE.runs * run[b][1])
+            + v[2] * (c.u.lph[2] + USE.runs * run[b][2])));
+      });
+      let cost = new Float64Array(size).fill(Infinity);
+      cost[0] = USE.rarity * t.rarity;
+      const from = [];
+      for (let r = 0; r < k; r += 1) {
+        const nx = new Float64Array(size).fill(Infinity);
+        const pick = new Int8Array(size).fill(-1);
+        for (let mask = 0; mask < size; mask += 1) {
+          const c0 = cost[mask];
+          if (c0 === Infinity) continue;
+          for (let b = 0; b < nc; b += 1) {
+            if (mask & (1 << b)) continue;
+            const c = c0 + rc[r][b];
+            const nm = mask | (1 << b);
+            if (c < nx[nm]) { nx[nm] = c; pick[nm] = b; }
+          }
+        }
+        from.push(pick);
+        cost = nx;
+      }
+      for (let mask = 0; mask < size; mask += 1) {
+        if (cost[mask] === Infinity || (mask & must) !== must || (best && cost[mask] >= best.c)) continue;
+        const who = [];
+        for (let r = k - 1, m = mask; r >= 0; r -= 1) { const b = from[r][m]; who[r] = b; m &= ~(1 << b); }
+        best = { c: cost[mask], ov: t.slots.map((r) => cand[who[r]].p.n) };
+      }
+    }
+    return best ? best.ov : searchOvers(st);
+  }
+
+  // Bowlers whose record says three or four overs a game but who get fewer than three here: the side has more frontline
+  // bowlers than overs, so the plan left someone short, and the reader may prefer someone else.
+  function shortOfOvers(st) {
+    const front = bowlSide(st).map(P).filter((p) => p && usage(p).n >= 3 && usage(p).expect >= 3);
+    const q = {};
+    st.ov.forEach((n) => { if (n) q[n] = (q[n] || 0) + 1; });
+    return { count: front.length, short: front.filter((p) => (q[p.n] || 0) < 3).map((p) => [p.n, q[p.n] || 0]) };
+  }
+
+  // The fallback: the cheapest legal 20 overs by the ratings (a side with too few bowlers for the usage plan).
+  function searchOvers(st) {
     const bw = bowlSide(st).map(P).filter((p) => p && canBowl(p)).sort((a, b) => totBowl(b) - totBowl(a));
     const cap = {};
     bw.forEach((p, i) => { cap[p.n] = (i < 5 || totBowl(p) >= totBatB(p)) ? 4 : 2; });
@@ -137,8 +270,8 @@ export function makeModel(base, squad) {
     return st;
   }
 
-  return { P, bstat, wstat, totBowl, totBatB, totBatR, canBowl, share, batters, benchOut, bowlSide, batRuns, overRuns,
-    autoOvers, defaultOff, settle, raw, fresh };
+  return { P, bstat, wstat, ostat, totBowl, totBatB, totBatR, canBowl, share, batters, benchOut, bowlSide, batRuns, overRuns,
+    autoOvers, shortOfOvers, usage, defaultOff, settle, raw, fresh };
 }
 
 // Each over's rule: nobody past four. (Back to back is allowed while editing and flagged, with a fix.)

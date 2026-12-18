@@ -50,7 +50,8 @@ export default function LineupLabPage() {
   if (!data) return <div className="ll"><p className="ll-msg">Loading the squads…</p></div>;
   const codes = CODES.filter((c) => data.teams[c]);
   const code = codes.includes(want) ? want : resolve(data, want) || codes[0];
-  return <Lab data={data} code={code} codes={codes} pick={(c) => navigate(`/team-builder?team=${c}`, { replace: true })} />;
+  // A new side starts afresh (key): its lineup state never meets the last side's players.
+  return <Lab key={code} data={data} code={code} codes={codes} pick={(c) => navigate(`/team-builder?team=${c}`, { replace: true })} />;
 }
 
 // ?team= takes a code or a full name ("Chennai Super Kings"): the team page's links use the name.
@@ -66,7 +67,8 @@ function Lab({ data, code, codes, pick }) {
   const AVG = useMemo(() => averageConceded(B), [B]);
   const [st, setSt] = useState(() => m.fresh(team.xi, team.sub));
   const [hl, setHl] = useState(null);
-  const [sheet, setSheet] = useState(null); // { kind: 'swap' | 'off' | 'over', k | o }
+  const [sheet, setSheet] = useState(null); // { kind: 'player' | 'over' | 'teams', k | o }
+  const closeSheet = useCallback(() => setSheet(null), []);
   const [toastMsg, setToastMsg] = useState('');
   const [tick, setTick] = useState(null);
   const lastScore = useRef(null);
@@ -152,7 +154,7 @@ function Lab({ data, code, codes, pick }) {
   const drag = useRef(null);
   const onRowDown = (e, k) => {
     if (e.button) return;
-    const onGrip = e.target.classList.contains('ll-grip');
+    const onGrip = !!e.target.closest('.ll-no'); // the row's number is a handle: a drag starts at once
     const el = e.currentTarget;
     const d = { k, el, x0: e.clientX, y0: e.clientY, y: e.clientY, started: false, moved: false };
     drag.current = d;
@@ -193,7 +195,7 @@ function Lab({ data, code, codes, pick }) {
     clearTimeout(d.timer);
     drag.current = null;
     document.body.classList.remove('ll-dragging');
-    if (!d.started) { if (!d.moved) setSheet({ kind: 'swap', k: d.k }); return; }
+    if (!d.started) { if (!d.moved) setSheet({ kind: 'player', k: d.k }); return; }
     const before = snapRows();
     d.rows.forEach((r) => { r.style.transform = ''; r.classList.remove('moving', 'lift'); });
     if (d.to !== d.k) {
@@ -350,11 +352,12 @@ function Lab({ data, code, codes, pick }) {
   const tc = getTeamColor(team.name) || '#888';
   const os = st.order.filter((n) => P(n) && P(n).os).length;
   const q = {};
-  st.ov.forEach((n) => { if (n) q[n] = (q[n] || 0) + 1; });
+  const saved = {};
+  st.ov.forEach((n, o) => { if (n) { q[n] = (q[n] || 0) + 1; saved[n] = (saved[n] || 0) - m.overRuns(P(n), o); } });
   const given = st.ov.filter(Boolean).length;
   const bb = [...backToBack(st.ov)].sort((a, b) => a - b);
   const bowlers = m.bowlSide(st).map(P).filter((p) => p && (m.canBowl(p) || q[p.n]));
-  const bench = st.order[11];
+  const shortOf = m.shortOfOvers(st);
 
   const meta = (p, long) => {
     const bbn = m.totBatB(p);
@@ -365,63 +368,49 @@ function Lab({ data, code, codes, pick }) {
     if (bw >= 120 && kind(p) && (long || bbn < 60)) bits.push(kind(p));
     return bits.join(' · ') || (bbn || bw ? `few T20 balls since ${data.since.slice(0, 4)}` : `no T20 data since ${data.since.slice(0, 4)}`);
   };
+  const dot = <span className="v dot">·</span>;
+  const num = (r) => <span className={`v ${tone(r)}`}>{fmt(r)}</span>;
 
   return (
     <div className="ll" style={{ '--tc': tc }}>
-      <nav className="ll-teams" aria-label="Teams">
-        {codes.map((c) => (
-          <button key={c} type="button" className={c === code ? 'on' : ''} style={{ '--c': getTeamColor(data.teams[c].name) || '#888' }}
-            onClick={() => pick(c)} aria-pressed={c === code}>{c}</button>
-        ))}
-      </nav>
-      <h1>{team.name}</h1>
-      <p className="ll-sub">Your XII against the average IPL 2027 side</p>
+      <button type="button" className="ll-team" onClick={() => setSheet({ kind: 'teams' })} aria-haspopup="dialog">
+        <span>{team.name}</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
       <div className="ll-hero">
         <span className={`ll-big ${rounded > 0 ? 'pos' : rounded < 0 ? 'neg' : ''}`}>{fmt(sc.m)}</span>
-        <span className="ll-unit">runs a match</span>
-        <span className={`ll-tick ${tick !== null ? `show ${tick > 0 ? 'pos' : 'neg'}` : ''}`} aria-live="polite">
-          {tick !== null ? `${tick > 0 ? '▲' : '▼'} ${Math.abs(tick)}` : ''}
+        <span className="ll-hx">
+          <b>runs a match</b> v the average side
+          <span className={`ll-tick ${tick !== null ? `show ${tick > 0 ? 'pos' : 'neg'}` : ''}`} aria-live="polite">
+            {tick !== null ? `${tick > 0 ? '▲' : '▼'} ${Math.abs(tick)}` : ''}
+          </span>
+          <br />
+          Bats <em>{Math.round(AVG + sc.bat)}</em> · concedes <em>{Math.round(AVG + sc.bowl)}</em> · average {Math.round(AVG)}
         </span>
       </div>
-      <p className="ll-split">
-        Bats <b>{Math.round(AVG + sc.bat)}</b> · concedes <b>{Math.round(AVG + sc.bowl)}</b> · average side {Math.round(AVG)}
-      </p>
 
-      <h2>Batting <small>✈ {os} of {MAX_OVERSEAS} overseas</small></h2>
-      <p className="ll-hint">Hold and drag to reorder. Tap a player to swap him out.</p>
-      <div className="ll-axis" aria-hidden="true"><span /><div className="ov"><span>Powerplay</span><span>Overs 7-15</span><span>Death</span></div><span /></div>
+      <div className="ll-head" aria-hidden="true"><span>#</span><span>Batting order</span><span>Bat</span><span>Overs</span><span>Bowl</span></div>
       <div ref={batRef}>
         {st.order.map((n, k) => {
           const p = P(n);
           if (!p) return null;
-          const out = k === 11;
-          const r = out ? 0 : m.batRuns(p, k);
+          const sub = k === 11;
+          const off = n === st.off;
           return (
-            <React.Fragment key={n}>
-              {out && <div className="ll-divider">Doesn't bat · comes on when you bowl</div>}
-              <div className={`ll-row${out ? ' out' : ''}`} data-n={n} onPointerDown={(e) => onRowDown(e, k)}
-                onContextMenu={(e) => e.preventDefault()} role="button" tabIndex={0}
-                onKeyDown={(e) => { if (e.key === 'Enter') setSheet({ kind: 'swap', k }); }}>
-                <span className="no">{out ? 'XII' : k + 1}</span>
-                <span className="nm"><b>{n}</b>{p.os && <span className="ll-os">✈</span>}<i>{meta(p)}</i></span>
-                <span className={`d ${tone(r)}`}>{out ? '' : fmt(r)}</span>
-                <span className="ll-grip" aria-hidden="true">⋮⋮</span>
-                <div className="cells">
-                  {Array.from({ length: 20 }, (_, o) => {
-                    const g = o === 6 || o === 15 ? 'gap6' : '';
-                    if (out) return <i key={o} className={g} />;
-                    const ph = PH(o);
-                    const w = B.occ[k][o];
-                    const dd = m.bstat(p, ph).rpb - B.posrpb[`${k + 1}|${ph}`];
-                    return <i key={o} className={g} style={{ background: w < 0.05 ? 'rgba(255,255,255,.04)' : cellColour(dd, 0.45, w) }} />;
-                  })}
-                </div>
-              </div>
-            </React.Fragment>
+            <div key={n} className={`ll-row${sub ? ' sub' : ''}${off ? ' off' : ''}`} data-n={n} onPointerDown={(e) => onRowDown(e, k)}
+              onContextMenu={(e) => e.preventDefault()} role="button" tabIndex={0}
+              aria-label={`${n}, ${sub ? 'impact sub' : `No. ${k + 1}`}. Hold to move, or open his numbers.`}
+              onKeyDown={(e) => { if (e.key === 'Enter') setSheet({ kind: 'player', k }); }}>
+              <span className="ll-no">{sub ? 'Sub' : k + 1}</span>
+              <span className="nm">{sub ? short(n) : n}{p.os && <span className="ll-os">✈</span>}{sub && <i>for {short(st.off)}</i>}</span>
+              {sub ? dot : num(m.batRuns(p, k))}
+              <span className="ov">{q[n] || <span className="dot">·</span>}</span>
+              {off ? <span className="v dot">off</span> : q[n] ? num(saved[n]) : dot}
+            </div>
           );
         })}
       </div>
-      <div className="ll-key"><span style={{ '--k': 'var(--lime)' }}>Faster than par for the slot</span><span style={{ '--k': 'var(--coral)' }}>Slower</span></div>
+      <p className="ll-note">Hold a row or drag its number to move · ✈ {os} of {MAX_OVERSEAS}</p>
 
       <h2>
         Bowling
@@ -434,9 +423,11 @@ function Lab({ data, code, codes, pick }) {
           {given === 20 && !bb.length && '20 of 20 overs'}
         </small>
       </h2>
-      <button type="button" className="ll-sublink" onClick={() => setSheet({ kind: 'off' })}>
-        <b>{short(bench)}</b> comes on for <b>{short(st.off)}</b> when you bowl
-      </button>
+      {shortOf && shortOf.short.length > 0 && (
+        <p className="ll-note">
+          {shortOf.short.slice(0, 2).map(([n, k]) => `${short(n)} gets ${k || 'no'} over${k === 1 ? '' : 's'}, usually ${Math.round(m.usage(P(n)).expect)}`).join(' · ')}
+        </p>
+      )}
       <p className="ll-hint">Tap an over to pick, or drag names and overs around.</p>
       <div className="ll-quota">
         {bowlers.map((p) => {
@@ -472,16 +463,18 @@ function Lab({ data, code, codes, pick }) {
       </div>
       <button type="button" className="ll-reset" onClick={shareOut}>Share the overs out again</button>
       <p className="ll-foot">
-        Runs against the average of the ten likely IPL 2027 sides. Batting: each batter's strike rate in the overs his slot
-        usually bats. Bowling: each bowler's economy in the overs he bowls. Every men's T20 ball since {data.since.slice(0, 4)} in
-        the major leagues and full-member T20Is counts, rated against par in its own league and put on the IPL's scale; small
-        samples lean towards par. It describes the side; it doesn't predict a season.
+        Runs a match against the average of the ten likely IPL 2027 sides. Batting counts runs and dismissals, bowling
+        counts runs conceded, and the overs follow how each bowler is usually used. Every men's T20 ball
+        since {data.since.slice(0, 4)} in the major leagues counts.
       </p>
 
-      <Sheet open={!!sheet} onClose={() => setSheet(null)}>
-        {sheet && sheet.kind === 'swap' && <SwapSheet k={sheet.k} st={st} m={m} team={team} os={os} meta={meta} trial={trial} onPick={swapIn} />}
-        {sheet && sheet.kind === 'off' && <OffSheet st={st} m={m} trial={trial} onPick={setOff} />}
+      <Sheet open={!!sheet} onClose={closeSheet}>
+        {sheet && sheet.kind === 'player' && (
+          <PlayerSheet k={sheet.k} st={st} m={m} B={B} team={team} os={os} meta={meta} trial={trial} q={q} saved={saved}
+            onSwap={swapIn} onOff={setOff} />
+        )}
         {sheet && sheet.kind === 'over' && <OverSheet o={sheet.o} st={st} m={m} q={q} onPick={setOver} />}
+        {sheet && sheet.kind === 'teams' && <TeamSheet data={data} codes={codes} code={code} BASE={BASE} onPick={(c) => { setSheet(null); pick(c); }} />}
       </Sheet>
       <div className={`ll-toast${toastMsg ? ' show' : ''}`} role="status">{toastMsg}</div>
     </div>
@@ -505,23 +498,81 @@ function Sheet({ open, onClose, children }) {
   );
 }
 
-function SwapSheet({ k, st, m, team, os, meta, trial, onPick }) {
-  const out = m.P(st.order[k]);
-  const osWithout = os - (out.os ? 1 : 0);
-  const rows = team.squad.filter((p) => !st.order.includes(p.n))
-    .map((p) => {
+// A player: how he bats in his slot (by phase, and over by over), how he bowls in the plan, and who could replace him.
+function PlayerSheet({ k, st, m, B, team, os, meta, trial, q, saved, onSwap, onOff }) {
+  const n = st.order[k];
+  const p = m.P(n);
+  const sub = k === 11;
+  const osWithout = os - (p.os ? 1 : 0);
+  const phase = (ph) => {
+    let d = 0;
+    let w = 0;
+    for (let o = 0; o < 20; o += 1) {
+      if (PH(o) !== ph) continue;
+      w += B.occ[k][o];
+      d += B.occ[k][o] * (m.bstat(p, ph).rpb - B.posrpb[`${k + 1}|${ph}`]
+        - B.wicket_runs[ph] * (m.ostat(p, ph) - B.dis_rate[ph]));
+    }
+    return w < 0.3 ? null : d;
+  };
+  const one = (v) => (v === null ? '·' : `${v > 0.05 ? '+' : v < -0.05 ? '−' : ''}${Math.abs(v).toFixed(1)}`);
+  const swaps = team.squad.filter((x) => !st.order.includes(x.n))
+    .map((x) => {
       const order = [...st.order];
-      order[k] = p.n;
-      return { p, ok: !(p.os && osWithout >= MAX_OVERSEAS), r: trial({ order, off: st.off === out.n ? null : st.off }) };
+      order[k] = x.n;
+      return { x, ok: !(x.os && osWithout >= MAX_OVERSEAS), r: trial({ order, off: st.off === n ? null : st.off }) };
     })
-    .sort((a, b) => b.r - a.r);
+    .sort((a, b) => (b.ok - a.ok) || (b.r - a.r));
   return (
     <>
-      <h3>Instead of {out.n}</h3>
-      <p>{k === 11 ? 'The player who comes on when you bowl.' : `At No. ${k + 1}.`} Runs for the whole match.</p>
-      {rows.map(({ p, ok, r }) => (
-        <button key={p.n} type="button" className="ll-opt" disabled={!ok} onClick={() => onPick(k, p.n)}>
-          <span><b>{p.n}</b>{p.os && <span className="ll-os">✈</span>}<i>{ok ? meta(p, true) : 'Four overseas in the XII already'}</i></span>
+      <h3>{n}</h3>
+      <p>{meta(p, true)}</p>
+      {!sub && (
+        <>
+          <h4>Batting at No. {k + 1}: {fmt(m.batRuns(p, k))} runs</h4>
+          <div className="ll-ph3">
+            {[['pp', 'Powerplay'], ['mid', 'Overs 7-15'], ['death', 'Death']].map(([ph, label]) => {
+              const v = phase(ph);
+              return <div key={ph}>{label}<b className={v === null ? 'zero' : tone(v * 2)}>{one(v)}</b></div>;
+            })}
+          </div>
+          <div className="cells">
+            {Array.from({ length: 20 }, (_, o) => {
+              const w = B.occ[k][o];
+              const ph = PH(o);
+              const dd = m.bstat(p, ph).rpb - B.posrpb[`${k + 1}|${ph}`];
+              return <i key={o} className={o === 6 || o === 15 ? 'gap6' : ''} style={{ background: w < 0.05 ? 'rgba(255,255,255,.04)' : cellColour(dd, 0.45, w) }} />;
+            })}
+          </div>
+        </>
+      )}
+      {n === st.off && <><h4>Bowling</h4><p>Off the field when you bowl: {st.order[11]} comes on for him.</p></>}
+      {n !== st.off && q[n] > 0 && (
+        <>
+          <h4>Bowling: {fmt(saved[n])} runs</h4>
+          <p>Overs {st.ov.map((x, o) => (x === n ? o + 1 : null)).filter(Boolean).join(', ')}. Change them in the overs below.</p>
+        </>
+      )}
+      {sub && (
+        <>
+          <h4>Comes on for</h4>
+          {m.batters(st).map((b) => {
+            const x = m.P(b);
+            const cur = b === st.off;
+            const r = cur ? 0 : trial({ off: b });
+            return (
+              <button key={b} type="button" className={`ll-opt${cur ? ' cur' : ''}`} onClick={() => onOff(b)}>
+                <span><b>{b}</b><i>{m.canBowl(x) ? `${kind(x)} · his overs go to others` : 'doesn’t bowl'}</i></span>
+                <em className={cur ? 'zero' : tone(r)}>{cur ? 'now' : fmt(r)}</em>
+              </button>
+            );
+          })}
+        </>
+      )}
+      <h4>Swap {short(n)} for</h4>
+      {swaps.map(({ x, ok, r }) => (
+        <button key={x.n} type="button" className="ll-opt" disabled={!ok} onClick={() => onSwap(k, x.n)}>
+          <span><b>{x.n}</b>{x.os && <span className="ll-os">✈</span>}<i>{ok ? meta(x, true) : 'Four overseas in the XII already'}</i></span>
           <em className={tone(r)}>{fmt(r)}</em>
         </button>
       ))}
@@ -529,23 +580,24 @@ function SwapSheet({ k, st, m, team, os, meta, trial, onPick }) {
   );
 }
 
-function OffSheet({ st, m, trial, onPick }) {
-  const sub = m.benchOut(st);
+// Every side, with its likely XII's score.
+function TeamSheet({ data, codes, code, BASE, onPick }) {
+  const rows = useMemo(() => codes.map((c) => {
+    const t = data.teams[c];
+    const mm = makeModel(data.base, t.squad);
+    const r = mm.raw(mm.fresh(t.xi, t.sub));
+    return { c, t, v: (r.bat - BASE.bat) - (r.bowl - BASE.bowl) };
+  }), [data, codes, BASE]);
   return (
     <>
-      <h3>{sub} comes on for</h3>
-      <p>He bats, then {sub} takes his place.</p>
-      {m.batters(st).map((n) => {
-        const p = m.P(n);
-        const cur = n === st.off;
-        const r = cur ? 0 : trial({ off: n });
-        return (
-          <button key={n} type="button" className={`ll-opt${cur ? ' cur' : ''}`} onClick={() => onPick(n)}>
-            <span><b>{n}</b><i>{m.canBowl(p) ? `${kind(p)} · his overs go to others` : 'doesn’t bowl'}</i></span>
-            <em className={cur ? 'zero' : tone(r)}>{cur ? 'now' : fmt(r)}</em>
-          </button>
-        );
-      })}
+      <h3>Pick a side</h3>
+      <p>Each with its likely XII.</p>
+      {rows.map(({ c, t, v }) => (
+        <button key={c} type="button" className={`ll-opt${c === code ? ' cur' : ''}`} onClick={() => onPick(c)}>
+          <span><span className="ll-bar" style={{ background: getTeamColor(t.name) || '#888' }} /><b>{t.name}</b></span>
+          <em className={tone(v)}>{fmt(v)}</em>
+        </button>
+      ))}
     </>
   );
 }
