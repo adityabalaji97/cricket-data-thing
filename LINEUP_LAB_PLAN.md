@@ -35,6 +35,12 @@ is the bar.
   * Bowling: drag an over onto an over to trade them, or drag a bowler's name onto an over. Tap an over to pick its
     bowler.
   * A change keeps the reader's overs unless someone in the plan left the field or a bowler joined it.
+* **Sharing:** the address always holds the lineup on screen: `?team=MI&xi=Suryakumar+Yadav~Ryan+Rickelton~…&off=5&ov=a987…`
+  (the XII by name, sub last; `off` is the batter the sub replaces, by his place in `xi`; `ov` is each over's bowler, by
+  place in base 36, `-` for nobody). The default lineup is just `?team=`. A link that no longer fits the squad falls back to
+  the default (or keeps the XII and shares the overs out again). The share icon opens the phone's share sheet, or copies
+  the link on a computer. Link previews (`api/_lib/share.mjs` lineupSummary, `api/og.mjs` lineupCard) score it with
+  `api/_lib/lineupModel.mjs`, a copy of the model that `scripts/dev/check_engine_copies.mjs` keeps identical.
 
 ## Status
 
@@ -47,7 +53,8 @@ is the bar.
       the usage plan (19 Dec)
 - [ ] L6 Remove the old Fix my team code once L5 has been live a while: `XIBuilderPage.jsx`, `XITab.jsx`, `xiEngine.js`,
       `/xi-builder` routes, the og share card (ask first)
-- [ ] L7 Shareable lineups (the XII and overs in the URL, plus a share card)
+- [x] L7 Shareable lineups (19 Dec): the link always holds the lineup on screen, a share button by the team name, and a
+      preview card scored by a checked copy of the model
 - [ ] L8 India and the other T20I sides: the same model with an XI (no impact sub), the whole player pool
 - [ ] L9 Free pick: build any XII from every current player
 

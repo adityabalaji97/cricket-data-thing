@@ -3,7 +3,8 @@
 //   node scripts/dev/check_engine_copies.mjs
 import { readFileSync } from 'node:fs';
 
-const PAIRS = [['src/utils/draftEngine.js', 'api/_lib/draftEngine.mjs'], ['src/utils/xiEngine.js', 'api/_lib/xiEngine.mjs']];
+const PAIRS = [['src/utils/draftEngine.js', 'api/_lib/draftEngine.mjs'], ['src/utils/xiEngine.js', 'api/_lib/xiEngine.mjs'],
+  ['src/utils/lineupModel.js', 'api/_lib/lineupModel.mjs']];
 let bad = 0;
 for (const [src, copy] of PAIRS) {
   const a = readFileSync(new URL(`../../${src}`, import.meta.url), 'utf8');

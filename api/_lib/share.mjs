@@ -240,10 +240,48 @@ async function xiTabSummary(params) {
   };
 }
 
+// A Lineup Lab XII (/team-builder?team=&xi=&off=&ov=, LINEUP_LAB_PLAN.md L7): scored by api/_lib/lineupModel.mjs, a checked
+// copy of the page's model, from the same cached payload, so the card and the page show the same number. With no lineup in
+// the link (or one that no longer fits the squad): the side's default XII.
+async function lineupSummary(params) {
+  const data = await getJSON('/lineup-lab/data', 8000);
+  if (!data?.teams) return null;
+  const want = (params.get('team') || 'CSK').toUpperCase();
+  const code = data.teams[want] ? want : Object.keys(data.teams).find((c) => data.teams[c].name.toUpperCase() === want);
+  if (!code) return null;
+  const { makeModel, baseline, averageConceded, fromLink, toQuery, fmt, short } = await import('./lineupModel.mjs');
+  const t = data.teams[code];
+  const m = makeModel(data.base, t.squad);
+  const dflt = () => m.fresh(t.xi, t.sub);
+  const st = params.get('xi') ? fromLink(m, Object.fromEntries(params), dflt) : dflt();
+  const mine = toQuery(st) !== toQuery(dflt());
+  const B = baseline(data);
+  const r = m.raw(st);
+  const bat = r.bat - B.bat; const bowl = r.bowl - B.bowl; const score = bat - bowl;
+  const avg = averageConceded(data.base);
+  const q = {};
+  st.ov.forEach((n) => { if (n) q[n] = (q[n] || 0) + 1; });
+  const attack = Object.entries(q).sort((a, b) => b[1] - a[1]).map(([n, k]) => `${short(n)} ${k}`).join(', ');
+  const poss = t.name.endsWith('s') ? `${t.name}'` : `${t.name}'s`; // Mumbai Indians' XII, Punjab Kings' XII
+  const who = mine ? `${t.name} as a reader picked them` : `${poss} likely XII`;
+  return {
+    kind: 'lineup',
+    title: `${t.name}: ${fmt(score)} runs a match v the average IPL side | ${SITE_NAME}`,
+    description: `${who}: ${fmt(score)} runs a match against the average IPL 2027 side. Order: ${st.order.slice(0, 11).map(short).join(', ')}; `
+      + `sub ${short(st.order[11])} for ${short(st.off)}. Overs: ${attack}. Pick yours on Hindsight.`,
+    card: {
+      team: t.name, colour: teamColour(t.name), mine, score: Math.round(score), fmt: fmt(score),
+      bats: Math.round(avg + bat), concedes: Math.round(avg + bowl), avg: Math.round(avg),
+      rows: st.order.map((n, k) => ({ no: k === 11 ? 'Sub' : String(k + 1), name: k === 11 ? `${short(n)} for ${short(st.off)}` : n,
+        overseas: !!m.P(n)?.os, overs: q[n] || 0 })),
+    },
+  };
+}
+
 async function builderSummary(params) {
   const team = params.get('team');
-  if (!team) return null;
   if (params.get('tab') === 'xi') return xiTabSummary(params);
+  if (!team || !(params.get('add') || params.get('drop') || params.get('pin'))) return lineupSummary(params);
   const q = new URLSearchParams({ team, add: params.get('add') || '', drop: params.get('drop') || '', pin: params.get('pin') || '' });
   const s = await getJSON(`/xi-builder/score?${q.toString()}`, 8000);
   if (!s) return null;
