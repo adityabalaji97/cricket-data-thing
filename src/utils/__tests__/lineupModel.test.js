@@ -1,5 +1,5 @@
 import {
-  K_BOWL, backToBack, baseline, fixBackToBack, fmt, makeModel, overLimit, rate, usual,
+  K_BOWL, backToBack, baseline, fixBackToBack, fmt, fromLink, makeModel, overLimit, rate, toLink, usual,
 } from '../lineupModel';
 
 // A flat IPL: every slot and phase at par, so a player's runs come only from how far he is off par.
@@ -79,6 +79,23 @@ describe('lineupModel', () => {
     const rx = makeModel(base, squad).raw(makeModel(base, squad).fresh(xi, 'Spin'));
     const ry = makeModel(base, squad).raw(makeModel(base, squad).fresh(xi, 'Bench'));
     expect((rx.bat - b.bat) - (rx.bowl - b.bowl) + (ry.bat - b.bat) - (ry.bowl - b.bowl)).toBeCloseTo(0, 6);
+  });
+
+  test('a lineup survives a link, and a link that no longer fits falls back', () => {
+    const st = m.settle({ ...m.fresh(xi, 'Spin'), order: ['B', 'A', 'C', 'D', 'E', 'F', 'P1', 'P2', 'P3', 'P4', 'Spin', 'P5'] });
+    st.ov = [...st.ov].reverse();
+    const back = fromLink(m, toLink(st), () => 'default');
+    expect(back.order).toEqual(st.order);
+    expect(back.off).toBe(st.off);
+    expect(back.ov).toEqual(st.ov);
+    // A player who has left the squad: the default.
+    expect(fromLink(m, { ...toLink(st), xi: toLink(st).xi.replace('A', 'Gone') }, () => 'default')).toBe('default');
+    // Overs that break the four-over rule: the XII stays, the overs are shared out again.
+    const five = fromLink(m, { ...toLink(st), ov: '6'.repeat(5) + toLink(st).ov.slice(5) }, () => 'default');
+    expect(five.order).toEqual(st.order);
+    expect(overLimit(five.ov)).toBe('');
+    // The sub's man can't be the sub himself: the default batter comes off.
+    expect(fromLink(m, { ...toLink(st), off: '11' }, () => null).off).toBe(m.defaultOff(st));
   });
 
   test('labels', () => {

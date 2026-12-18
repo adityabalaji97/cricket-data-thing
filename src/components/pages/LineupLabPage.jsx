@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
 import { getTeamColor } from '../../utils/teamColors';
 import {
-  MAX_OVERSEAS, PH, averageConceded, backToBack, baseline, fixBackToBack, fmt, makeModel, overLimit, short, tone, usual,
+  MAX_OVERSEAS, PH, averageConceded, backToBack, baseline, fixBackToBack, fmt, fromLink, makeModel, overLimit, short, toQuery, tone,
+  usual,
 } from '../../utils/lineupModel';
 import './lineupLab.css';
 
@@ -51,7 +52,11 @@ export default function LineupLabPage() {
   const codes = CODES.filter((c) => data.teams[c]);
   const code = codes.includes(want) ? want : resolve(data, want) || codes[0];
   // A new side starts afresh (key): its lineup state never meets the last side's players.
-  return <Lab key={code} data={data} code={code} codes={codes} pick={(c) => navigate(`/team-builder?team=${c}`, { replace: true })} />;
+  return (
+    <Lab key={code} data={data} code={code} codes={codes} search={location.search}
+      pick={(c) => navigate(`/team-builder?team=${c}`, { replace: true })}
+      keep={(q) => { if (q !== location.search) navigate(`/team-builder${q}`, { replace: true }); }} />
+  );
 }
 
 // ?team= takes a code or a full name ("Chennai Super Kings"): the team page's links use the name.
@@ -59,13 +64,17 @@ function resolve(data, want) {
   return Object.keys(data.teams).find((c) => data.teams[c].name.toUpperCase() === want);
 }
 
-function Lab({ data, code, codes, pick }) {
+function Lab({ data, code, codes, search, pick, keep }) {
   const team = data.teams[code];
   const B = data.base;
   const m = useMemo(() => makeModel(B, team.squad), [B, team]);
   const BASE = useMemo(() => baseline(data), [data]);
   const AVG = useMemo(() => averageConceded(B), [B]);
-  const [st, setSt] = useState(() => m.fresh(team.xi, team.sub));
+  // A shared link (?xi=&off=&ov=) opens on the reader's lineup; anything that no longer fits falls back to the default.
+  const [st, setSt] = useState(() => {
+    const q = Object.fromEntries(new URLSearchParams(search));
+    return q.xi ? fromLink(m, q, () => m.fresh(team.xi, team.sub)) : m.fresh(team.xi, team.sub);
+  });
   const [hl, setHl] = useState(null);
   const [sheet, setSheet] = useState(null); // { kind: 'player' | 'over' | 'teams', k | o }
   const closeSheet = useCallback(() => setSheet(null), []);
@@ -77,9 +86,13 @@ function Lab({ data, code, codes, pick }) {
   const batRef = useRef(null);
   const oversRef = useRef(null);
 
-  useEffect(() => {
-    setSt(m.fresh(team.xi, team.sub)); setHl(null); setSheet(null); lastScore.current = null; window.scrollTo({ top: 0 });
-  }, [m, team]);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, []);
+
+  // The link always holds the lineup on screen, so it can be shared or bookmarked; the default is just ?team=.
+  const dflt = useMemo(() => toQuery(m.fresh(team.xi, team.sub)), [m, team]);
+  const link = toQuery(st);
+  const query = `?team=${code}${link === dflt ? '' : `&${link}`}`;
+  useEffect(() => { keep(query); }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const margin = useCallback((s) => {
     const r = m.raw(s);
@@ -346,6 +359,17 @@ function Lab({ data, code, codes, pick }) {
   const setOver = (o, n) => { const ov = [...st.ov]; ov[o] = n; flashOvers.current = [o]; setSt({ ...st, ov }); setSheet(null); };
   const fixOvers = () => setSt({ ...st, ov: fixBackToBack(st.ov, m.overRuns, m.P) });
   const shareOut = () => setSt({ ...st, ov: m.autoOvers(st) });
+  const shareLink = async () => {
+    const url = `${window.location.origin}/team-builder${query}`;
+    const title = `${team.name}: ${fmt(sc.m)} runs a match v the average side`;
+    try {
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) { await navigator.share({ title, url }); return; }
+      await navigator.clipboard.writeText(url);
+      toast('Link copied: it opens this XII and these overs');
+    } catch (e) {
+      if (e && e.name !== 'AbortError') toast('Copy the link from the address bar');
+    }
+  };
 
   // ---- what's on screen
   const { P } = m;
@@ -373,10 +397,16 @@ function Lab({ data, code, codes, pick }) {
 
   return (
     <div className="ll" style={{ '--tc': tc }}>
-      <button type="button" className="ll-team" onClick={() => setSheet({ kind: 'teams' })} aria-haspopup="dialog">
-        <span>{team.name}</span>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
+      <div className="ll-top">
+        <button type="button" className={`ll-team${team.name.length > 22 ? ' long' : ''}`} onClick={() => setSheet({ kind: 'teams' })}
+          aria-haspopup="dialog">
+          <span>{team.name}</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        <button type="button" className="ll-share" onClick={shareLink} aria-label="Share this lineup" title="Share this lineup">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M7 11H5.5A1.5 1.5 0 0 0 4 12.5v7A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      </div>
       <div className="ll-hero">
         <span className={`ll-big ${rounded > 0 ? 'pos' : rounded < 0 ? 'neg' : ''}`}>{fmt(sc.m)}</span>
         <span className="ll-hx">

@@ -206,6 +206,31 @@ function xiTabCard(card) {
     h('div', { marginTop: 'auto', fontSize: 17, color: C.low }, 'hindsightcricket.com · Data: Himanish Ganjoo & TechRadar, Cricsheet'));
 }
 
+// A Lineup Lab XII: the side in its colour, the score in runs a match against the average side (lime above, coral below),
+// and the XII as the page's scorecard: batting order, the sub and whom he replaces, and each bowler's overs.
+function lineupCard(card) {
+  const accent = card.colour || C.lime;
+  const tint = card.score > 0 ? C.lime : card.score < 0 ? '#ff7b72' : C.text;
+  const row = (r) => h('div', { alignItems: 'center', height: 36, borderBottom: `1px solid ${C.border}`, borderTop: r.no === 'Sub' ? '1px solid rgba(255,255,255,0.3)' : 'none' },
+    h('div', { width: 48, fontSize: 18, color: C.low, fontWeight: 600 }, r.no),
+    h('div', { width: 400, alignItems: 'center', gap: 8, fontSize: 23, fontWeight: 600, color: r.no === 'Sub' ? C.mid : C.text }, r.name, r.overseas ? PLANE : null),
+    h('div', { width: 60, justifyContent: 'flex-end', fontSize: 21, color: r.overs ? C.mid : C.low }, r.overs ? String(r.overs) : '·'));
+  return h('div', { width: '100%', height: '100%', flexDirection: 'column', background: C.bg, color: C.text, padding: '32px 56px 30px', fontFamily: 'Barlow', borderTop: `12px solid ${accent}` },
+    top('Lineup Lab · IPL 2027'),
+    h('div', { marginTop: 16, gap: 40, flexGrow: 1 },
+      h('div', { flexDirection: 'column', width: 520 },
+        h('div', { fontFamily: DISPLAY, fontSize: card.team.length > 20 ? 50 : 60, fontWeight: 700, lineHeight: 1.05, color: accent, textTransform: 'uppercase' }, card.team),
+        h('div', { fontFamily: DISPLAY, fontSize: 168, fontWeight: 700, lineHeight: 1, color: tint, marginTop: 18 }, card.fmt),
+        h('div', { fontSize: 30, color: C.mid, marginTop: 6 }, 'runs a match v the average IPL side'),
+        h('div', { fontSize: 24, color: C.low, marginTop: 10 }, `Bats ${card.bats} · concedes ${card.concedes} · average ${card.avg}`),
+        h('div', { fontSize: 24, color: C.text, marginTop: 'auto', fontWeight: 600 }, card.mine ? 'A reader’s XII. Can you beat it?' : 'The likely XII. Can you beat it?')),
+      h('div', { flexDirection: 'column' },
+        h('div', { alignItems: 'center', height: 28, fontSize: 17, color: C.low, borderBottom: '1px solid rgba(255,255,255,0.3)' },
+          h('div', { width: 448 }, 'Batting order'), h('div', { width: 60, justifyContent: 'flex-end' }, 'Overs')),
+        card.rows.map(row))),
+    h('div', { fontSize: 17, color: C.low, marginTop: 12 }, 'hindsightcricket.com · Data: Himanish Ganjoo & TechRadar, Cricsheet'));
+}
+
 // A locked-in Season Draft: the score and the one-line result, the drafted XI (plane: overseas, WK: keeper), and the
 // 19 seasons as a strip (made / topped / missed). With no valid draft in the link: the game's own card.
 // The overseas mark, as in the app (Material's Flight, tilted): drawn, as the card's fonts have no plane.
@@ -308,6 +333,7 @@ export default async function handler(req, res) {
     : summary?.kind === 'xi_tab' ? xiTabCard(card)
     : summary?.kind === 'draft' ? draftCard(card)
     : summary?.kind === 'auction' ? auctionCard(card)
+    : summary?.kind === 'lineup' ? lineupCard(card)
       : textCard(card);
 
   const image = new ImageResponse(element, { width: 1200, height: 630, fonts: FONTS });

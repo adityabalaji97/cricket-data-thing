@@ -13,10 +13,14 @@ body.ll-dragging { user-select: none; -webkit-user-select: none; }
 
 /* The first screen holds the whole XII at 390 x ~560 px: a one-line team name, the score beside its two-line gloss, and a
    scorecard of 12 rows at 35 px (measured under the site's 64 px bar and its bottom menu). */
-.ll-team { display: flex; align-items: center; gap: 6px; max-width: 100%; background: none; border: 0; color: var(--hi);
+.ll-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ll-share { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; background: none; border: 0; color: var(--lime);
+  padding: 6px 0 0; width: 40px; height: 40px; margin: -3px 0; cursor: pointer; }
+.ll-team { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; background: none; border: 0; color: var(--hi);
   padding: 6px 0 0 10px; margin: 0; border-left: 4px solid var(--tc); cursor: pointer; text-align: left; min-height: 34px; }
 .ll-team span { font: 800 22px/1 var(--disp); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ll-team svg { flex: 0 0 auto; color: var(--lo); }
+.ll-team.long span { font-size: 18px; }
 .ll-hero { display: flex; align-items: center; gap: 12px; margin: 3px 0 0; }
 .ll-big { font: 800 48px/.9 var(--disp); }
 .ll-hx { font-size: 14px; color: var(--lo); line-height: 1.35; white-space: nowrap; }

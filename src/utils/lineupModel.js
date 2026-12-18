@@ -355,3 +355,35 @@ export const fmt = (r) => {
   return m > 0 ? `+${m}` : m < 0 ? `−${-m}` : '0';
 };
 export const tone = (r) => (r > 0.5 ? 'pos' : r < -0.5 ? 'neg' : 'zero');
+
+// A lineup in a link (/team-builder?team=CSK&xi=&off=&ov=): xi is the XII by name, joined by ~ (the sub last); off is the
+// batter the sub replaces, by his place in xi; ov is the 20 overs, each its bowler's place in xi in base 36 (- = nobody).
+// Names, not squad numbers, so a link survives the squad changing; whatever no longer fits falls back to the default.
+export function toLink(st) {
+  const at = (n) => st.order.indexOf(n);
+  return {
+    xi: st.order.join('~'),
+    off: String(at(st.off)),
+    ov: st.ov.map((n) => (n && at(n) >= 0 ? at(n).toString(36) : '-')).join(''),
+  };
+}
+
+// The link's query: the names stay readable (Suryakumar+Yadav~Ryan+Rickelton~...).
+export function toQuery(st) {
+  const l = toLink(st);
+  const enc = (x) => encodeURIComponent(x).replace(/%20/g, '+');
+  return `xi=${l.xi.split('~').map(enc).join('~')}&off=${l.off}&ov=${l.ov}`;
+}
+
+export function fromLink(m, q, fallback) {
+  const xi = (q.xi || '').split('~').filter(Boolean);
+  if (xi.length !== 12 || new Set(xi).size !== 12 || !xi.every((n) => m.P(n))) return fallback();
+  const k = Number.parseInt(q.off, 10);
+  const st = { order: xi, off: k >= 0 && k < 11 ? xi[k] : null, ov: null };
+  if (!st.off) st.off = m.defaultOff(st);
+  const side = m.bowlSide(st);
+  const ov = (q.ov || '').length === 20
+    ? [...q.ov].map((c) => (c === '-' ? null : xi[Number.parseInt(c, 36)])) : null;
+  if (ov && ov.every((n) => n === null || side.includes(n)) && !overLimit(ov)) st.ov = ov;
+  return m.settle(st);
+}
