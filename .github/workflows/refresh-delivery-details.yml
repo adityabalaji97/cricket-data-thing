@@ -188,6 +188,11 @@ jobs:
         continue-on-error: true
         run: python scripts/warm_team_squads.py
 
+      # The Lineup Lab (/team-builder): every IPL squad with phase numbers, ~50 s cold. Never blocks the rest of the run.
+      - name: Warm the Lineup Lab
+        continue-on-error: true
+        run: python scripts/warm_lineup_lab.py
+
       # Pick your XI for the top 10 T20I sides (XI_BUILDER_PLAN.md stage 3a): 30-50 s a side cold, after the night's
       # matches so "what moved" is current. Never blocks the rest of the run.
       - name: Warm Pick your XI

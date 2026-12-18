@@ -38,7 +38,7 @@ const UnifiedPlayerProfile = lazyWithRetry(() => import('./components/UnifiedPla
 const TeamPage = lazyWithRetry(() => import('./components/pages/TeamPage'));
 const UpcomingPreviews = lazyWithRetry(() => import('./components/preview/UpcomingPreviews'));
 const IntlXIPage = lazyWithRetry(() => import('./components/pages/IntlXIPage'));
-const XIBuilderPage = lazyWithRetry(() => import('./components/pages/XIBuilderPage'));
+const LineupLabPage = lazyWithRetry(() => import('./components/pages/LineupLabPage'));
 const VenuePage = lazyWithRetry(() => import('./components/pages/VenuePage'));
 const QueryPage = lazyWithRetry(() => import('./components/query2/QueryPage'));
 const ComparePage = lazyWithRetry(() => import('./components/pages/ComparePage'));
@@ -759,7 +759,7 @@ const AppContent = () => {
         <Route path="/query" element={<QueryPage isMobile={isMobile} />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/pick-xi" element={<IntlXIPage />} />
-        <Route path="/team-builder" element={<XIBuilderPage />} />
+        <Route path="/team-builder" element={<LineupLabPage />} />
         <Route path="/team-comparison" element={<Navigate to="/team" replace />} />
         <Route path="/doppelgangers" element={<Navigate to="/player" replace />} />
         <Route path="/ipl-predictions" element={<MensT20Scope><IPLPredictions /></MensT20Scope>} />

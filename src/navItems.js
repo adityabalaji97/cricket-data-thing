@@ -60,7 +60,7 @@ const UNLISTED_TITLES = [
   { match: (path) => path === '/games/19-0', title: '19-0' },
   { match: (path) => path === '/auction', title: 'Auction list' },
   { match: (path) => path === '/games/15-0', title: '15-0' },
-  { match: (path) => path === '/team-builder', title: 'Fix my team' },
+  { match: (path) => path === '/team-builder', title: 'Lineup Lab' },
   { match: (path) => path === '/pick-xi', title: 'Pick your XI' },
   { match: (path) => path === '/credits', title: 'Credits & Acknowledgements' },
   { match: (path) => path === '/connect', title: 'Connect' },
