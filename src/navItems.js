@@ -15,7 +15,7 @@
 // The menu overhaul (5 Nov 2026): 19 entries down to 8, by use over the previous 60 days. Rankings, Doppelgangers,
 // Batter Comparison, Matchups and Team Comparison went (their routes redirect; Compare replaces the comparisons);
 // Make a Graphic is reached from the query builder; IPL Predictions and the Fantasy Planner are off the menu until the
-// IPL; 2025 Wrapped is off until the next one. Their URLs still work.
+// IPL; 2025 Wrapped is off until the next one. Their URLs still work. Lineup Lab joined Explore on 19 Dec 2026.
 export const NAV_ITEMS = [
   { path: '/', label: 'Home', title: 'Home', group: 'primary', short: 'Home' },
   { path: '/search', label: 'Search', title: 'Search', group: 'primary', short: 'Search' },
@@ -23,6 +23,7 @@ export const NAV_ITEMS = [
   { path: '/query', label: 'Query Builder', title: 'Query Builder', group: 'primary', short: 'Query' },
   { path: '/player', label: 'Players', title: 'Player Profile', group: 'explore' },
   { path: '/team', label: 'Teams', title: 'Teams', group: 'explore' },
+  { path: '/team-builder', label: 'Lineup Lab', title: 'Lineup Lab', group: 'explore' },
   { path: '/venues', label: 'Venues', title: 'Venues', group: 'explore' },
   { path: '/scorecards', label: 'Scorecards', title: 'Scorecards', group: 'explore' },
   { path: '/notes', label: 'Notes', title: 'Notes', group: 'explore' },
@@ -60,7 +61,6 @@ const UNLISTED_TITLES = [
   { match: (path) => path === '/games/19-0', title: '19-0' },
   { match: (path) => path === '/auction', title: 'Auction list' },
   { match: (path) => path === '/games/15-0', title: '15-0' },
-  { match: (path) => path === '/team-builder', title: 'Lineup Lab' },
   { match: (path) => path === '/pick-xi', title: 'Pick your XI' },
   { match: (path) => path === '/credits', title: 'Credits & Acknowledgements' },
   { match: (path) => path === '/connect', title: 'Connect' },
