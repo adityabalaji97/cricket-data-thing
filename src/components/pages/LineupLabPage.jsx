@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
-import { getTeamColor } from '../../utils/teamColors';
+import { getTeamColor, readableOnDark } from '../../utils/teamColors';
 import {
   MAX_OVERSEAS, PH, averageConceded, backToBack, baseline, fixBackToBack, fmt, fromLink, makeModel, overLimit, short, toQuery, tone,
   usual,
@@ -14,6 +14,16 @@ import './lineupLab.css';
 // answers at once. Descriptive: it rates the side on paper, it doesn't predict a season.
 
 const CODES = ['CSK', 'MI', 'RCB', 'KKR', 'DC', 'LSG', 'SRH', 'RR', 'PBKS', 'GT'];
+// The T20I sides (LINEUP_LAB_PLAN.md L8): the twelve full members, an XI each and no impact sub.
+const NATIONS = { IND: 'India', AUS: 'Australia', ENG: 'England', SA: 'South Africa', NZ: 'New Zealand', PAK: 'Pakistan',
+  SL: 'Sri Lanka', WI: 'West Indies', BAN: 'Bangladesh', AFG: 'Afghanistan', ZIM: 'Zimbabwe', IRE: 'Ireland' };
+const COMP = {
+  ipl: { label: 'IPL 2027', codes: CODES, size: 12 },
+  t20i: { label: 'T20Is', codes: Object.keys(NATIONS), size: 11 },
+};
+// ?team= takes a code or a full name ("Chennai Super Kings", "India"): the team pages' links use the name.
+const compOf = (want) => (NATIONS[want] || Object.values(NATIONS).some((n) => n.toUpperCase() === want) ? 't20i' : 'ipl');
+const colourOf = (name) => readableOnDark(getTeamColor(name) || '#888888', 0.1); // navy and maroon lifted off the dark page
 const HOLD_MS = 240;
 const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) { /* not on this device */ } };
 
@@ -29,42 +39,45 @@ const kind = (p) => (p.style ? `${p.style} ${p.spin ? 'spin' : 'pace'}` : '');
 export default function LineupLabPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
+  const [all, setAll] = useState({}); // { ipl, t20i }: each competition's data once it has loaded
   const [error, setError] = useState(false);
   const want = (new URLSearchParams(location.search).get('team') || 'CSK').toUpperCase();
+  const comp = compOf(want);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loading = useRef({});
+  const load = useCallback((c) => {
+    if (loading.current[c]) return;
+    loading.current[c] = true;
     let tries = 0;
-    const go = () => fetch(`${config.API_URL}/lineup-lab/data`)
+    const go = () => fetch(`${config.API_URL}/lineup-lab/data${c === 't20i' ? '?comp=t20i' : ''}`)
       .then((r) => {
         if (r.status === 503 && tries < 10) { tries += 1; setTimeout(go, 4000); return null; }
         return r.ok ? r.json() : Promise.reject(r.status);
       })
-      .then((d) => { if (d && !cancelled) setData(d); })
-      .catch(() => { if (!cancelled) setError(true); });
+      .then((d) => { if (d) setAll((a) => ({ ...a, [c]: d })); })
+      .catch(() => { loading.current[c] = false; setError(true); });
     go();
-    return () => { cancelled = true; };
   }, []);
+  useEffect(() => { load(comp); }, [comp, load]);
 
-  if (error) return <div className="ll"><p className="ll-msg">The lineups didn't load. Try again in a minute.</p></div>;
+  const data = all[comp];
+  if (error && !data) return <div className="ll"><p className="ll-msg">The lineups didn't load. Try again in a minute.</p></div>;
   if (!data) return <div className="ll"><p className="ll-msg">Loading the squads…</p></div>;
-  const codes = CODES.filter((c) => data.teams[c]);
+  const codes = COMP[comp].codes.filter((c) => data.teams[c]);
   const code = codes.includes(want) ? want : resolve(data, want) || codes[0];
   // A new side starts afresh (key): its lineup state never meets the last side's players.
   return (
-    <Lab key={code} data={data} code={code} codes={codes} search={location.search}
+    <Lab key={code} data={data} all={all} load={load} comp={comp} code={code} codes={codes} search={location.search}
       pick={(c) => navigate(`/team-builder?team=${c}`, { replace: true })}
       keep={(q) => { if (q !== location.search) navigate(`/team-builder${q}`, { replace: true }); }} />
   );
 }
 
-// ?team= takes a code or a full name ("Chennai Super Kings"): the team page's links use the name.
 function resolve(data, want) {
   return Object.keys(data.teams).find((c) => data.teams[c].name.toUpperCase() === want);
 }
 
-function Lab({ data, code, codes, search, pick, keep }) {
+function Lab({ data, all, load, comp, code, codes, search, pick, keep }) {
   const team = data.teams[code];
   const B = data.base;
   const m = useMemo(() => makeModel(B, team.squad), [B, team]);
@@ -73,7 +86,7 @@ function Lab({ data, code, codes, search, pick, keep }) {
   // A shared link (?xi=&off=&ov=) opens on the reader's lineup; anything that no longer fits falls back to the default.
   const [st, setSt] = useState(() => {
     const q = Object.fromEntries(new URLSearchParams(search));
-    return q.xi ? fromLink(m, q, () => m.fresh(team.xi, team.sub)) : m.fresh(team.xi, team.sub);
+    return q.xi ? fromLink(m, q, () => m.fresh(team.xi, team.sub), COMP[comp].size) : m.fresh(team.xi, team.sub);
   });
   const [hl, setHl] = useState(null);
   const [sheet, setSheet] = useState(null); // { kind: 'player' | 'over' | 'teams', k | o }
@@ -373,7 +386,8 @@ function Lab({ data, code, codes, search, pick, keep }) {
 
   // ---- what's on screen
   const { P } = m;
-  const tc = getTeamColor(team.name) || '#888';
+  const tc = colourOf(team.name);
+  const intl = comp === 't20i';
   const os = st.order.filter((n) => P(n) && P(n).os).length;
   const q = {};
   const saved = {};
@@ -387,8 +401,13 @@ function Lab({ data, code, codes, search, pick, keep }) {
     const bbn = m.totBatB(p);
     const bw = m.totBowl(p);
     const bits = [];
+    if (p.caps) {
+      const [y, mo] = p.last.split('-');
+      const when = `${new Date(+y, +mo - 1, 1).toLocaleString('en-GB', { month: 'short' })} ${long ? y : `’${y.slice(2)}`}`;
+      bits.push(long ? `${p.caps} T20I${p.caps === 1 ? '' : 's'}, last ${when}` : `last ${when}`);
+    }
     if (usual(p)) bits.push(usual(p));
-    if (bbn >= 60) bits.push(`SR ${Math.round((100 * m.totBatR(p)) / bbn)}${long ? ` in ${bbn.toLocaleString()} balls` : ''}`);
+    if (bbn >= 60) bits.push(`SR ${Math.round((100 * m.totBatR(p)) / bbn)}${long && !p.caps ? ` in ${bbn.toLocaleString()} balls` : ''}`);
     if (bw >= 120 && kind(p) && (long || bbn < 60)) bits.push(kind(p));
     return bits.join(' · ') || (bbn || bw ? `few T20 balls since ${data.since.slice(0, 4)}` : `no T20 data since ${data.since.slice(0, 4)}`);
   };
@@ -440,7 +459,7 @@ function Lab({ data, code, codes, search, pick, keep }) {
           );
         })}
       </div>
-      <p className="ll-note">Hold a row or drag its number to move · ✈ {os} of {MAX_OVERSEAS}</p>
+      <p className="ll-note">Hold a row or drag its number to move{intl ? '' : ` · ✈ ${os} of ${MAX_OVERSEAS}`}</p>
 
       <h2>
         Bowling
@@ -492,11 +511,21 @@ function Lab({ data, code, codes, search, pick, keep }) {
         })}
       </div>
       <button type="button" className="ll-reset" onClick={shareOut}>Share the overs out again</button>
-      <p className="ll-foot">
-        Runs a match against the average of the ten likely IPL 2027 sides. Batting counts runs and dismissals, bowling
-        counts runs conceded, and the overs follow how each bowler is usually used. Every men's T20 ball
-        since {data.since.slice(0, 4)} in the major leagues counts.
-      </p>
+      {intl ? (
+        <p className="ll-foot">
+          Runs a match against the average of the twelve full members' likely XIs, on T20I par (T20Is between full
+          members). Each side's pool is everyone who has played a T20I for it since the 2024 World Cup; the likely XI is
+          its most-picked players, recent matches counting more. Batting counts runs and dismissals, bowling counts runs
+          conceded, and the overs follow how each bowler is usually used. Every men's T20 ball
+          since {data.since.slice(0, 4)} in the major leagues counts.
+        </p>
+      ) : (
+        <p className="ll-foot">
+          Runs a match against the average of the ten likely IPL 2027 sides. Batting counts runs and dismissals, bowling
+          counts runs conceded, and the overs follow how each bowler is usually used. Every men's T20 ball
+          since {data.since.slice(0, 4)} in the major leagues counts.
+        </p>
+      )}
 
       <Sheet open={!!sheet} onClose={closeSheet}>
         {sheet && sheet.kind === 'player' && (
@@ -504,7 +533,7 @@ function Lab({ data, code, codes, search, pick, keep }) {
             onSwap={swapIn} onOff={setOff} />
         )}
         {sheet && sheet.kind === 'over' && <OverSheet o={sheet.o} st={st} m={m} q={q} onPick={setOver} />}
-        {sheet && sheet.kind === 'teams' && <TeamSheet data={data} codes={codes} code={code} BASE={BASE} onPick={(c) => { setSheet(null); pick(c); }} />}
+        {sheet && sheet.kind === 'teams' && <TeamSheet all={all} load={load} comp={comp} code={code} onPick={(c) => { setSheet(null); pick(c); }} />}
       </Sheet>
       <div className={`ll-toast${toastMsg ? ' show' : ''}`} role="status">{toastMsg}</div>
     </div>
@@ -546,13 +575,30 @@ function PlayerSheet({ k, st, m, B, team, os, meta, trial, q, saved, onSwap, onO
     return w < 0.3 ? null : d;
   };
   const one = (v) => (v === null ? '·' : `${v > 0.05 ? '+' : v < -0.05 ? '−' : ''}${Math.abs(v).toFixed(1)}`);
-  const swaps = team.squad.filter((x) => !st.order.includes(x.n))
-    .map((x) => {
-      const order = [...st.order];
-      order[k] = x.n;
-      return { x, ok: !(x.os && osWithout >= MAX_OVERSEAS), r: trial({ order, off: st.off === n ? null : st.off }) };
-    })
-    .sort((a, b) => (b.ok - a.ok) || (b.r - a.r));
+  // Each swap re-plans the overs, which takes a moment on a phone for a 40-man T20I pool, so the sheet opens at once and the
+  // list follows, worked out a few at a time between frames.
+  const [swaps, setSwaps] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const xs = team.squad.filter((x) => !st.order.includes(x.n));
+    const out = [];
+    let i = 0;
+    const step = () => {
+      if (!alive) return;
+      const t0 = performance.now();
+      while (i < xs.length && performance.now() - t0 < 12) {
+        const x = xs[i];
+        const order = [...st.order];
+        order[k] = x.n;
+        out.push({ x, ok: !(x.os && osWithout >= MAX_OVERSEAS), r: trial({ order, off: st.off === n ? null : st.off }) });
+        i += 1;
+      }
+      if (i < xs.length) setTimeout(step, 0);
+      else setSwaps(out.sort((a, b) => (b.ok - a.ok) || (b.r - a.r)));
+    };
+    const id = setTimeout(step, 30); // after the sheet has started to slide up
+    return () => { alive = false; clearTimeout(id); };
+  }, [k, st]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <h3>{n}</h3>
@@ -600,7 +646,8 @@ function PlayerSheet({ k, st, m, B, team, os, meta, trial, q, saved, onSwap, onO
         </>
       )}
       <h4>Swap {short(n)} for</h4>
-      {swaps.map(({ x, ok, r }) => (
+      {!swaps && <p>Working out each swap…</p>}
+      {swaps && swaps.map(({ x, ok, r }) => (
         <button key={x.n} type="button" className="ll-opt" disabled={!ok} onClick={() => onSwap(k, x.n)}>
           <span><b>{x.n}</b>{x.os && <span className="ll-os">✈</span>}<i>{ok ? meta(x, true) : 'Four overseas in the XII already'}</i></span>
           <em className={tone(r)}>{fmt(r)}</em>
@@ -610,21 +657,35 @@ function PlayerSheet({ k, st, m, B, team, os, meta, trial, q, saved, onSwap, onO
   );
 }
 
-// Every side, with its likely XII's score.
-function TeamSheet({ data, codes, code, BASE, onPick }) {
-  const rows = useMemo(() => codes.map((c) => {
-    const t = data.teams[c];
-    const mm = makeModel(data.base, t.squad);
-    const r = mm.raw(mm.fresh(t.xi, t.sub));
-    return { c, t, v: (r.bat - BASE.bat) - (r.bowl - BASE.bowl) };
-  }), [data, codes, BASE]);
+// Every side, with its likely XII's score, IPL 2027 and T20Is in two tabs (the other's data loads when its tab opens).
+function TeamSheet({ all, load, comp, code, onPick }) {
+  const [tab, setTab] = useState(comp);
+  useEffect(() => { load(tab); }, [tab, load]);
+  const data = all[tab];
+  const rows = useMemo(() => {
+    if (!data) return null;
+    const B0 = baseline(data);
+    return COMP[tab].codes.filter((c) => data.teams[c]).map((c) => {
+      const t = data.teams[c];
+      const mm = makeModel(data.base, t.squad);
+      const r = mm.raw(mm.fresh(t.xi, t.sub));
+      return { c, t, v: (r.bat - B0.bat) - (r.bowl - B0.bowl) };
+    });
+  }, [data, tab]);
   return (
     <>
-      <h3>Pick a side</h3>
-      <p>Each with its likely XII.</p>
-      {rows.map(({ c, t, v }) => (
+      <div className="ll-tabs" role="tablist">
+        {Object.entries(COMP).map(([k, v]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      <p>{tab === 't20i' ? 'Each with its likely XI, against the average of the twelve.' : 'Each with its likely XII, against the average of the ten.'}</p>
+      {!rows && <p>Loading the sides…</p>}
+      {rows && rows.map(({ c, t, v }) => (
         <button key={c} type="button" className={`ll-opt${c === code ? ' cur' : ''}`} onClick={() => onPick(c)}>
-          <span><span className="ll-bar" style={{ background: getTeamColor(t.name) || '#888' }} /><b>{t.name}</b></span>
+          <span><span className="ll-bar" style={{ background: colourOf(t.name) }} /><b>{t.name}</b></span>
           <em className={tone(v)}>{fmt(v)}</em>
         </button>
       ))}

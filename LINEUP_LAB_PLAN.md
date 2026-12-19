@@ -55,7 +55,8 @@ is the bar.
       `/xi-builder` routes, the og share card (ask first)
 - [x] L7 Shareable lineups (19 Dec): the link always holds the lineup on screen, a share button by the team name, and a
       preview card scored by a checked copy of the model
-- [ ] L8 India and the other T20I sides: the same model with an XI (no impact sub), the whole player pool
+- [x] L8 India and the other T20I sides (19 Dec): the twelve full members, an XI each (no impact sub), on T20I par and
+      T20I spreads; the team sheet has IPL 2027 and T20Is tabs
 - [ ] L9 Free pick: build any XII from every current player
 
 ## How the model was tested (18-19 Dec)
@@ -77,7 +78,28 @@ the error for IPL newcomers from 1.61 to 1.12 overs a player. The ratings barely
 bowl" helped in both seasons (2.80 → 2.73). Weighting the pecking order or the IPL record didn't help; sides with more
 frontline bowlers than overs barely happen in real IPL XIs (0 innings in 2025, 3 in 2026), so those get the note instead.
 
+## The T20I sides (L8, 19 Dec)
+
+* **Data:** `GET /lineup-lab/data?comp=t20i` (`build_t20i` in `services/lineup_lab.py`), cached per data version, warmed
+  nightly with the IPL build (one after the other). The same player ratings, put on **T20I par** (T20Is between full
+  members since 2024: dismissals, runs a ball by slot and phase, conceded by over) instead of the IPL's; the spreads are
+  the 420 complete T20I innings between full members (Afghanistan's recent XIs aren't recorded, so a T20I innings counts as
+  a spread even without a known XI; usage still needs one). A wicket's cost is the IPL's (17 / 8.3 / 2.3): not refitted
+  on T20Is yet.
+* **The sides:** India, Australia, England, South Africa, New Zealand, Pakistan, Sri Lanka, West Indies, Bangladesh,
+  Afghanistan, Zimbabwe, Ireland. A side's pool is everyone who has played a T20I for it since the 2024 World Cup (21 to
+  44 players; XIs from `match_players`, or from the ball by ball where they aren't recorded). The likely XI is its eleven
+  most-picked players, each match counting half as much per year old, in their average batting place. Checked by eye: a
+  180-day half-life picked the second-string sides of the latest tours, a year picks the World Cup sides.
+* **The page:** `?team=IND` (or `?team=India`); links carry an XI and no `off`. Player lines show T20Is played and the
+  last one. The score is against the average of the twelve likely XIs (India +14, England +12 ... Zimbabwe −19 on 19 Dec).
+* **Speed:** a 40-man pool made the swap sheet slow (each option re-plans the overs). Plans are cached by their
+  candidate bowlers and the spreads solved best-first with a lower bound (both give the same plans: checked on 1,169
+  swaps), and the sheet opens at once with the list following (under 0.4 s on a laptop).
+
 ## Known limits
 
 * Players with no T20 data since 2024 (six of the auction's buys) are rated at par.
-* A side with six or more frontline bowlers: the plan leaves one short (MI's Pathirana gets 1); the reader can drag.
+* A side with six or more frontline bowlers: the plan leaves one short (MI's Pathirana gets 1, Afghanistan's Omarzai 0);
+  the reader can drag.
+* T20I likely XIs are the most-picked players, not a selector's pick: an injured regular drops out after a year.

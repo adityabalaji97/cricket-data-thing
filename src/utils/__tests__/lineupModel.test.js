@@ -1,5 +1,5 @@
 import {
-  K_BOWL, backToBack, baseline, fixBackToBack, fmt, fromLink, makeModel, overLimit, rate, toLink, usual,
+  K_BOWL, backToBack, baseline, fixBackToBack, fmt, fromLink, makeModel, overLimit, rate, toLink, toQuery, usual,
 } from '../lineupModel';
 
 // A flat IPL: every slot and phase at par, so a player's runs come only from how far he is off par.
@@ -96,6 +96,21 @@ describe('lineupModel', () => {
     expect(overLimit(five.ov)).toBe('');
     // The sub's man can't be the sub himself: the default batter comes off.
     expect(fromLink(m, { ...toLink(st), off: '11' }, () => null).off).toBe(m.defaultOff(st));
+  });
+
+  test('a side with no impact sub: an XI, everyone can bowl, and its link has no off', () => {
+    const st = m.fresh(xi, null);
+    expect(st.order).toEqual(xi);
+    expect(st.off).toBeNull();
+    expect(st.ov.filter(Boolean)).toHaveLength(20);
+    expect(overLimit(st.ov)).toBe('');
+    expect(m.settle({ ...st, order: [...xi].reverse() }).off).toBeNull();
+    const back = fromLink(m, Object.fromEntries(new URLSearchParams(toQuery(st))), () => 'default', 11);
+    expect(toQuery(st)).not.toContain('off=');
+    expect(back.order).toEqual(st.order);
+    expect(back.ov).toEqual(st.ov);
+    // An XII link on an XI side falls back.
+    expect(fromLink(m, { xi: [...xi, 'Spin'].join('~') }, () => 'default', 11)).toBe('default');
   });
 
   test('labels', () => {
