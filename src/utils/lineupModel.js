@@ -4,6 +4,7 @@
 // A lineup state is { order, off, ov }:
 //   order[0..10] bat in that order; order[11] is the XII, who doesn't bat and comes on when the side bowls,
 //   off is the batter he replaces (he doesn't bowl), and ov[0..19] is who bowls each over (null = nobody yet).
+//   A side with no impact sub (T20Is): order is the XI and off is null.
 
 // Balls of par mixed into each rate, so small samples lean towards par. Chosen by how well a rating built on data before
 // IPL 2025 (and 2026) predicted that season: bowling economy in the powerplay didn't predict it at all, so it stays at par.
@@ -132,22 +133,47 @@ export function makeModel(base, squad) {
     const cand = bowlSide(st).map(P).filter(Boolean).map((p) => ({ p, u: usage(p) }))
       .sort((a, b) => b.u.expect - a.u.expect).slice(0, 8);
     if (!tp.length || cand.length < 4) return searchOvers(st);
+    // The plan depends only on the candidates (in order), so a swap that leaves them alone (a batter for a batter) reuses it.
+    const key = cand.map((c) => c.p.n).join('|');
+    if (PLAN_CACHE.has(key)) return [...PLAN_CACHE.get(key)];
+    const ov = planFor(cand, tp);
+    if (!ov) return searchOvers(st);
+    if (PLAN_CACHE.size > 500) PLAN_CACHE.clear();
+    PLAN_CACHE.set(key, ov);
+    return [...ov];
+  }
+  const PLAN_CACHE = new Map();
+
+  function planFor(cand, tp) {
     const must = cand.reduce((m, c, i) => (pure(c.p) ? m | (1 << i) : m), 0);
     const run = cand.map((c) => [0, 8, 17].map((o) => overRuns(c.p, o)));
     // For each template, the cheapest way to give its bowlers' shares to distinct candidates: a pass per share over the
     // sets of candidates used so far (at most 2^8), in flat arrays so a swap sheet can re-plan a dozen options at once.
     const nc = cand.length;
     const size = 1 << nc;
-    let best = null;
-    for (const t of tp) {
-      const k = t.split.length;
-      if (k > nc) continue;
+    // Each spread's lower bound: every share given to its cheapest candidate, ignoring that they must differ (true whatever
+    // the signs). Spreads are solved cheapest bound first and the search stops at the first that can't win, which made the
+    // swap sheets of the T20I pools fast enough for a phone (19 Dec); ties still go to the earlier spread, as before.
+    const rows = [];
+    const lbs = [];
+    tp.forEach((t, i) => {
+      if (t.split.length > nc) return;
       const rc = t.split.map((v) => {
         const n = v[0] + v[1] + v[2];
         return cand.map((c, b) => (n > 4 ? Infinity
           : c.u.lk[n] - c.u.lk[0] + v[0] * (c.u.lph[0] + USE.runs * run[b][0]) + v[1] * (c.u.lph[1] + USE.runs * run[b][1])
             + v[2] * (c.u.lph[2] + USE.runs * run[b][2])));
       });
+      rows[i] = rc;
+      lbs.push([rc.reduce((lb, row) => lb + Math.min(...row), USE.rarity * t.rarity), i]);
+    });
+    lbs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let best = null;
+    for (const [lb, i] of lbs) {
+      if (best && lb > best.c) break;
+      const t = tp[i];
+      const rc = rows[i];
+      const k = t.split.length;
       let cost = new Float64Array(size).fill(Infinity);
       cost[0] = USE.rarity * t.rarity;
       const from = [];
@@ -168,13 +194,15 @@ export function makeModel(base, squad) {
         cost = nx;
       }
       for (let mask = 0; mask < size; mask += 1) {
-        if (cost[mask] === Infinity || (mask & must) !== must || (best && cost[mask] >= best.c)) continue;
+        const c = cost[mask];
+        if (c === Infinity || (mask & must) !== must) continue;
+        if (best && (c > best.c || (c === best.c && i >= best.i))) continue;
         const who = [];
         for (let r = k - 1, m = mask; r >= 0; r -= 1) { const b = from[r][m]; who[r] = b; m &= ~(1 << b); }
-        best = { c: cost[mask], ov: t.slots.map((r) => cand[who[r]].p.n) };
+        best = { c, i, ov: t.slots.map((r) => cand[who[r]].p.n) };
       }
     }
-    return best ? best.ov : searchOvers(st);
+    return best ? best.ov : null;
   }
 
   // Bowlers whose record says three or four overs a game but who get fewer than three here: the side has more frontline
@@ -239,7 +267,8 @@ export function makeModel(base, squad) {
   // After any change to the XII, keep the rules: the sub replaces a batter, and nobody off the field bowls.
   function settle(st) {
     const s = { ...st };
-    if (!batters(s).includes(s.off)) s.off = defaultOff(s);
+    if (s.order.length < 12) s.off = null;
+    else if (!batters(s).includes(s.off)) s.off = defaultOff(s);
     const side = bowlSide(s);
     if (!s.ov || s.ov.some((n) => n && !side.includes(n))) s.ov = autoOvers(s);
     return s;
@@ -265,7 +294,7 @@ export function makeModel(base, squad) {
       order.push(tail.n);
     }
     const st = { order, off: null, ov: null };
-    st.off = defaultOff(st);
+    if (order.length === 12) st.off = defaultOff(st);
     st.ov = autoOvers(st);
     return st;
   }
@@ -325,7 +354,7 @@ export function baseline(data) {
   let n = 0;
   codes.forEach((c) => {
     const t = data.teams[c];
-    if (!t.sub || t.xi.length < 11) return;
+    if (t.xi.length < 11) return;
     const m = makeModel(data.base, t.squad);
     const r = m.raw(m.fresh(t.xi, t.sub));
     bat += r.bat; bowl += r.bowl; n += 1;
@@ -358,6 +387,7 @@ export const tone = (r) => (r > 0.5 ? 'pos' : r < -0.5 ? 'neg' : 'zero');
 
 // A lineup in a link (/team-builder?team=CSK&xi=&off=&ov=): xi is the XII by name, joined by ~ (the sub last); off is the
 // batter the sub replaces, by his place in xi; ov is the 20 overs, each its bowler's place in xi in base 36 (- = nobody).
+// A side with no sub (T20Is: ?team=IND&xi=&ov=) has an XI and no off.
 // Names, not squad numbers, so a link survives the squad changing; whatever no longer fits falls back to the default.
 export function toLink(st) {
   const at = (n) => st.order.indexOf(n);
@@ -372,15 +402,15 @@ export function toLink(st) {
 export function toQuery(st) {
   const l = toLink(st);
   const enc = (x) => encodeURIComponent(x).replace(/%20/g, '+');
-  return `xi=${l.xi.split('~').map(enc).join('~')}&off=${l.off}&ov=${l.ov}`;
+  return `xi=${l.xi.split('~').map(enc).join('~')}${st.off ? `&off=${l.off}` : ''}&ov=${l.ov}`;
 }
 
-export function fromLink(m, q, fallback) {
+export function fromLink(m, q, fallback, size = 12) {
   const xi = (q.xi || '').split('~').filter(Boolean);
-  if (xi.length !== 12 || new Set(xi).size !== 12 || !xi.every((n) => m.P(n))) return fallback();
+  if (xi.length !== size || new Set(xi).size !== size || !xi.every((n) => m.P(n))) return fallback();
   const k = Number.parseInt(q.off, 10);
-  const st = { order: xi, off: k >= 0 && k < 11 ? xi[k] : null, ov: null };
-  if (!st.off) st.off = m.defaultOff(st);
+  const st = { order: xi, off: size === 12 && k >= 0 && k < 11 ? xi[k] : null, ov: null };
+  if (size === 12 && !st.off) st.off = m.defaultOff(st);
   const side = m.bowlSide(st);
   const ov = (q.ov || '').length === 20
     ? [...q.ov].map((c) => (c === '-' ? null : xi[Number.parseInt(c, 36)])) : null;

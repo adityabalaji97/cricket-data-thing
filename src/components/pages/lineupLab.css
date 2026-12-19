@@ -119,6 +119,10 @@ body.ll-dragging { user-select: none; -webkit-user-select: none; }
 .ll-panel .neg { color: #ff7b72; }
 .ll-panel .zero { color: #9aa1ac; }
 .ll-panel .ll-os { color: #6b7280; font-size: 11px; margin-left: 4px; }
+.ll-tabs { display: flex; gap: 22px; margin-bottom: 2px; }
+.ll-tabs button { background: none; border: 0; padding: 4px 0 6px; color: #9aa1ac; font: 700 21px 'Barlow Semi Condensed', sans-serif;
+  cursor: pointer; border-bottom: 2px solid transparent; }
+.ll-tabs button.on { color: #f3f4f6; border-bottom-color: #b6f24a; }
 .ll-panel h4 { font: 600 14px 'Barlow', sans-serif; color: #c3c8d0; margin: 18px 0 6px; }
 .ll-panel .cells { margin-top: 10px; }
 .ll-ph3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

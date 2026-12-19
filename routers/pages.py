@@ -36,9 +36,10 @@ def auction_data(request: Request, db: Session = Depends(get_session)):
 
 
 @router.get("/lineup-lab/data")
-def lineup_lab_data(request: Request, db: Session = Depends(get_session)):
+def lineup_lab_data(request: Request, comp: str = "ipl", db: Session = Depends(get_session)):
     """The Lineup Lab (/team-builder): every IPL 2027 squad with each player's phase numbers and the IPL baselines, one call;
-    the page scores lineups itself. Built once per data version and squad change (the nightly load warms it), gzipped."""
+    the page scores lineups itself. Built once per data version and squad change (the nightly load warms it), gzipped.
+    comp=t20i: the twelve full members' T20I pools on T20I baselines instead."""
     import gzip
     import json
 
@@ -46,7 +47,7 @@ def lineup_lab_data(request: Request, db: Session = Depends(get_session)):
     from services.page_builds import PageBuilding
 
     try:
-        page = get_page(db)
+        page = get_page(db, comp="t20i" if comp == "t20i" else "ipl")
     except PageBuilding:
         raise HTTPException(status_code=503, detail="Building the lineup data; try again in a few seconds", headers=BUSY)
     raw = json.dumps(page, separators=(",", ":")).encode()

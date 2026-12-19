@@ -51,3 +51,20 @@ def test_usage_counts_each_xi_players_overs_including_the_ones_who_did_not_bowl(
     assert use[105]["k"][1] == [1, 0, 0, 0, 0]  # in the XI, didn't bowl: a zero, which is what makes it a usage record
     assert prior == [round(6 / 11, 4), 0, 0, 0, round(5 / 11, 4)]
     assert templates == [pattern]
+
+
+def test_pick_takes_the_most_picked_eleven_in_their_usual_order_and_old_matches_fade():
+    from datetime import date
+
+    from services.lineup_lab import _pick
+
+    regulars = [(i, f"R{i}") for i in range(11)]
+    tour = [(i, f"R{i}") for i in range(6)] + [(100 + i, f"T{i}") for i in range(5)]  # five rested for a late tour
+    old = [(date(2026, 2, 7 + k), regulars) for k in range(8)]  # a World Cup ten months ago
+    late = [(date(2026, 12, 1 + k), tour) for k in range(3)]
+    pool, xi = _pick(late + old)
+    assert xi == [f"R{i}" for i in range(11)]  # 8 matches ten months old (0.56 each) outweigh 3 new ones
+    assert {p["name"] for p in pool} == {f"R{i}" for i in range(11)} | {f"T{i}" for i in range(5)}
+    assert next(p for p in pool if p["name"] == "T0")["caps"] == 3
+    pool, xi = _pick(late * 4 + old)  # twelve new matches: the new men are in
+    assert "T0" in xi and xi.index("R0") == 0

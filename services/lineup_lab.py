@@ -38,9 +38,13 @@ FULL_MEMBERS = ("India", "Australia", "England", "South Africa", "New Zealand", 
                 "Bangladesh", "Afghanistan", "Zimbabwe", "Ireland")
 SPIN = ("SLA", "LBG", "LWS", "OB", "LB", "OB/LB", "RM/OB", "LBG/OB")
 PHASES = ("pp", "mid", "death")
+CLEAN = "regexp_replace(regexp_replace(display_name, E'\\u00a0', ' ', 'g'), ' {2,}', ' ', 'g')"  # services/auctions.py
 # What a wicket costs the batting side, by phase: IPL first innings 2024-26, the runs still to come regressed on wickets
 # down at the start of each over, averaged over the phase's overs.
 WICKET_RUNS = {"pp": 17.0, "mid": 8.3, "death": 2.3}
+# The same fit on the 328 first innings of T20Is between full members since SINCE (19 Dec 2026; bootstrap 90% ranges
+# 7.1-17.4, 3.1-7.0, 0.7-2.2): lower-scoring sides have fewer runs to lose.
+T20I_WICKET_RUNS = {"pp": 12.5, "mid": 5.3, "death": 1.5}
 
 # One CTE every query shares: the window, a competition without its year ("CPL 2024" -> "CPL"), the phase, and the flags.
 WINDOW = f"""
@@ -71,21 +75,21 @@ def _squads(db) -> Dict[str, Dict[str, Any]]:
     return {c: {"name": v["name"], "players": list(squad(db, c).values())} for c, v in TEAMS.items()}
 
 
-def base(db) -> Dict[str, Any]:
-    """The IPL's baselines: balls faced per innings by batting position x over (occ), par runs per ball by position and
+def base(db, home: str = "IPL") -> Dict[str, Any]:
+    """The home competition's baselines (the IPL's, or T20Is between full members): balls faced per innings by batting position x over (occ), par runs per ball by position and
     phase (posrpb), by phase (batrpb), conceded per legal ball by phase (bowl_rpb) and per over (conc_over)."""
     q = WINDOW + """,
-    ipl AS (SELECT * FROM w WHERE comp = 'IPL'),
+    ipl AS (SELECT * FROM w WHERE comp = :home),
     pos AS (SELECT p_match, inns, p_bat, RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(id)) AS pos
             FROM ipl WHERE faced GROUP BY p_match, inns, p_bat)
     SELECT pos.pos, ipl.over, COUNT(*) AS b, SUM(ipl.batruns) AS r
     FROM ipl JOIN pos USING (p_match, inns, p_bat) WHERE ipl.faced AND pos.pos <= 11 GROUP BY 1, 2"""
-    rows = db.execute(text(q), _params()).fetchall()
+    rows = db.execute(text(q), _params(home=home)).fetchall()
     meta = db.execute(text(WINDOW + """
-        SELECT COUNT(DISTINCT (p_match, inns)) AS n FROM w WHERE comp = 'IPL'"""), _params()).scalar()
+        SELECT COUNT(DISTINCT (p_match, inns)) AS n FROM w WHERE comp = :home"""), _params(home=home)).scalar()
     overs = db.execute(text(WINDOW + """
         SELECT over, ph, COUNT(DISTINCT (p_match, inns)) AS n, SUM(bowlruns) AS r, COUNT(*) FILTER (WHERE legal) AS b
-        FROM w WHERE comp = 'IPL' GROUP BY 1, 2"""), _params()).fetchall()
+        FROM w WHERE comp = :home GROUP BY 1, 2"""), _params(home=home)).fetchall()
 
     n = float(meta or 1)
     occ = [[0.0] * 20 for _ in range(11)]
@@ -121,11 +125,11 @@ def base(db) -> Dict[str, Any]:
     }
 
 
-def players(db, pids: List[int]) -> Dict[int, Dict[str, Any]]:
+def players(db, pids: List[int], home: str = "IPL") -> Dict[int, Dict[str, Any]]:
     """Each player's phase numbers since 2024, all strong competitions: bat[ph] = [balls, runs, outs, expected runs],
     dis[ph] = [outs, expected outs] and bowl[ph] = [legal balls, runs, dots, wickets, expected runs], where expected =
     each ball at its competition-phase par; how often he bats in each position; his bowling style and batting hand.
-    Also returns the IPL's dismissals per ball faced by phase (the par the page rates outs against)."""
+    Also returns the home competition's dismissals per ball faced by phase (the par the page rates outs against)."""
     bat = db.execute(text(WINDOW + """
         SELECT p_bat, comp, ph, COUNT(*) AS b, SUM(batruns) AS r, COUNT(*) FILTER (WHERE dis) AS o
         FROM w WHERE faced AND p_bat IS NOT NULL GROUP BY 1, 2, 3"""), _params()).fetchall()
@@ -200,15 +204,18 @@ def players(db, pids: List[int]) -> Dict[int, Dict[str, Any]]:
             out[pid]["style"] = style or ""
             out[pid]["spin"] = (style or "") in SPIN or (kind or "").lower().startswith("spin")
             out[pid]["hand"] = (hand or "")[:3]
-    dis_rate = {ph: round(cout.get(("IPL", ph), 0), 5) for ph in PHASES}
+    dis_rate = {ph: round(cout.get((home, ph), 0), 5) for ph in PHASES}
     return out, dis_rate
 
 
-def usage(db, pids: List[int]):
-    """How each player is used, and how IPL sides share out their overs. From every complete innings (all 20 overs) with a
-    known XI since SINCE: use[pid] = {k: [elsewhere, IPL] counts of innings in which he bowled 0..4 overs, ph: [elsewhere,
-    IPL] overs by phase}; prior = the share of all XI players' innings at 0..4 overs; templates = per complete IPL
-    innings, which bowler (numbered 0.. in order of appearance) bowled each over."""
+def usage(db, pids: List[int], home: str = "IPL", known: Dict[tuple, List[int]] = None):
+    """How each player is used, and how sides in the home competition share out their overs. From every complete innings
+    (all 20 overs) with a known XI since SINCE: use[pid] = {k: [elsewhere, home] counts of innings in which he bowled 0..4
+    overs, ph: [elsewhere, home] overs by phase}; prior = the share of all XI players' innings at 0..4 overs; templates = per
+    complete home innings, which bowler (numbered 0.. in order of appearance) bowled each over. In T20Is a complete innings
+    counts as a template even without a known XI (Afghanistan's recent XIs aren't recorded): a spread doesn't need one.
+    known: XIs to use where match_players has none, {(match id, team): [pid, ...]} (the T20I XIs rebuilt from the ball by
+    ball, so Afghanistan's players have T20I usage too)."""
     rows = db.execute(text(WINDOW + """
         SELECT p_match, inns, comp, MIN(team_bowl), over, p_bowl, COUNT(*) FROM w
         WHERE over BETWEEN 0 AND 19 AND inns IN (1, 2) AND p_bowl IS NOT NULL GROUP BY 1, 2, 3, 5, 6"""),
@@ -232,16 +239,21 @@ def usage(db, pids: List[int]):
     side: Dict[tuple, List[Any]] = {}
     for m, team, player in xis:
         side.setdefault((str(m), team), []).append(names.get(player))
+    for k, xi in (known or {}).items():
+        side.setdefault(k, list(xi))
 
     want = set(pids)
     use: Dict[int, Dict[str, Any]] = {}
     prior = [0] * 5
     templates = []
     for (m, i), x in sorted(full.items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
+        ipl = 1 if x["comp"] == home else 0
         xi = side.get((str(m), x["team"]))
         if not xi or not all(xi):  # an unknown XI, or a player we can't place: his zeros would be lost
+            if ipl and home != "IPL":
+                ids0: Dict[int, int] = {}
+                templates.append([ids0.setdefault(p, len(ids0)) for p in x["ov"]])
             continue
-        ipl = 1 if x["comp"] == "IPL" else 0
         cnt: Dict[int, List[int]] = {}
         for o, p in enumerate(x["ov"]):
             cnt.setdefault(p, [0, 0, 0])[0 if o <= 5 else 1 if o <= 14 else 2] += 1
@@ -285,6 +297,113 @@ def _fill(rows: List[Dict[str, Any]], xi: List[str], sub):
     return xi, sub
 
 
+# The T20I sides (LINEUP_LAB_PLAN.md L8): the twelve full members. A side's pool is everyone who has played a T20I for it
+# since the 2024 World Cup; its default XI is its most-picked players lately, in their usual order. No impact sub.
+NATIONS = {"IND": "India", "AUS": "Australia", "ENG": "England", "SA": "South Africa", "NZ": "New Zealand",
+           "PAK": "Pakistan", "SL": "Sri Lanka", "WI": "West Indies", "BAN": "Bangladesh", "AFG": "Afghanistan",
+           "ZIM": "Zimbabwe", "IRE": "Ireland"}
+CYCLE = "2024-07-01"  # the day after the 2024 World Cup final
+# Picking the default XI, a match counts half as much for each year it is old. Checked by eye on the twelve sides (19 Dec):
+# a 180-day half-life picks the second-string sides of the latest tours (Australia's Harper, Chaudhary and Davies), a year
+# picks the World Cup sides. Readers can change it; it's a starting point, not a prediction.
+HALF_LIFE_DAYS = 365
+
+
+def _nations(db) -> tuple:
+    """Every T20I XI each full member has fielded since CYCLE, newest first: [(date, [(pid, name), ...] in batting order)],
+    and the same XIs by (match id, team) as pids.
+    From match_players where the XI is recorded; otherwise (Afghanistan's recent matches, for one) from the ball by ball:
+    the batters in the order they came in, then those who only bowled."""
+    full = list(NATIONS.values())
+    ms = db.execute(text("""
+        SELECT id, date FROM matches WHERE format = 'T20' AND gender = 'male' AND match_type = 'international'
+          AND competition = 'T20I' AND date >= :c AND (team1 = ANY(:fm) OR team2 = ANY(:fm))"""),
+                    {"c": CYCLE, "fm": full}).fetchall()
+    when = {str(m): d for m, d in ms}
+    ids = sorted(when)
+    listed = db.execute(text("""
+        SELECT match_id, team, position, pid, player FROM match_players WHERE match_id = ANY(:m) AND team = ANY(:fm)"""),
+                        {"m": ids, "fm": full}).fetchall()
+    balls = db.execute(text("""
+        SELECT p_match, team_bat, p_bat, MIN(bat) AS name, MIN(id) AS first FROM delivery_details
+        WHERE p_match = ANY(:m) AND team_bat = ANY(:fm) AND p_bat IS NOT NULL GROUP BY 1, 2, 3
+        UNION ALL
+        SELECT p_match, team_bowl, p_bowl, MIN(bowl), NULL FROM delivery_details
+        WHERE p_match = ANY(:m) AND team_bowl = ANY(:fm) AND p_bowl IS NOT NULL GROUP BY 1, 2, 3"""),
+                      {"m": ids, "fm": full}).fetchall()
+    seen: Dict[tuple, Dict[int, tuple]] = {}
+    for m, team, pid, name, first in balls:
+        x = seen.setdefault((str(m), team), {})
+        old = x.get(pid)
+        x[pid] = (name, first if first is not None else (old[1] if old else None))
+    names = dict(db.execute(text(f"""SELECT pid, {CLEAN} FROM player_identity WHERE pid = ANY(:p)"""),
+                            {"p": sorted({int(p) for x in seen.values() for p in x} | {int(r[3]) for r in listed if r[3]})}).fetchall())
+    xis: Dict[tuple, List[tuple]] = {}
+    for m, team, pos, pid, player in sorted(listed, key=lambda r: (str(r[0]), r[1], r[2] or 99)):
+        if not pid:  # an unplaced name: take the id he played under in this match, if the name matches
+            pid = next((p for p, (n, _f) in seen.get((str(m), team), {}).items() if n == player), None)
+        if pid:
+            xis.setdefault((str(m), team), []).append((int(pid), names.get(int(pid)) or player))
+    for (m, team), x in seen.items():
+        if (m, team) in xis:
+            continue
+        order = sorted(x.items(), key=lambda kv: (kv[1][1] is None, kv[1][1] or 0))
+        xis[(m, team)] = [(int(p), names.get(int(p)) or n) for p, (n, _f) in order]
+    out: Dict[str, Dict[str, Any]] = {}
+    for code, team in NATIONS.items():
+        games = sorted(((when[m], xi) for (m, t), xi in xis.items() if t == team), key=lambda g: g[0], reverse=True)
+        out[code] = {"name": team, "games": games}
+    return out, {k: [p for p, _n in xi] for k, xi in xis.items()}
+
+
+def _pick(games: List[tuple]) -> tuple:
+    """A side's pool and default XI from its T20Is, newest first: the eleven most picked (each match weighted by its age,
+    HALF_LIFE_DAYS), in their usual order (their average place in the batting order, weighted the same way)."""
+    w: Dict[int, float] = {}
+    at: Dict[int, float] = {}
+    caps: Dict[int, int] = {}
+    last: Dict[int, str] = {}
+    name: Dict[int, str] = {}
+    newest = games[0][0] if games else None
+    for d, xi in games:
+        f = 0.5 ** ((newest - d).days / HALF_LIFE_DAYS)
+        for j, (pid, n) in enumerate(xi):
+            w[pid] = w.get(pid, 0) + f
+            at[pid] = at.get(pid, 0) + f * (j + 1)
+            caps[pid] = caps.get(pid, 0) + 1
+            last.setdefault(pid, str(d))
+            name.setdefault(pid, n)
+    top = sorted(w, key=lambda p: -w[p])[:11]
+    xi = sorted(top, key=lambda p: at[p] / w[p])
+    pool = [{"pid": p, "name": name[p], "caps": caps[p], "last": last[p]} for p in sorted(w, key=lambda p: -w[p])]
+    return pool, [name[p] for p in xi]
+
+
+def build_t20i(db) -> Dict[str, Any]:
+    """The T20I sides: the same shape as build(), on T20I baselines (between full members), with an XI and no sub."""
+    sides, known = _nations(db)
+    picked = {c: _pick(v["games"]) for c, v in sides.items()}
+    pids = sorted({p["pid"] for pool, _ in picked.values() for p in pool})
+    stats, dis_rate = players(db, pids, home="T20I")
+    use, use_prior, templates = usage(db, pids, home="T20I", known=known)
+    teams = {}
+    for code, (pool, xi) in picked.items():
+        if len(xi) < 11:
+            continue
+        rows = []
+        for p in pool:
+            s_ = stats.get(p["pid"]) or {}
+            rows.append({"n": p["name"], "pid": p["pid"], "os": False, "caps": p["caps"], "last": p["last"],
+                         "hand": s_.get("hand", ""), "style": s_.get("style", ""), "spin": bool(s_.get("spin")),
+                         "bat": s_.get("bat", {}), "dis": s_.get("dis", {}), "bowl": s_.get("bowl", {}),
+                         "pos": s_.get("pos", {}), "use": use.get(p["pid"])})
+        teams[code] = {"name": sides[code]["name"], "squad": rows, "xi": xi, "sub": None}
+    b = base(db, home="T20I")
+    b.update({"dis_rate": dis_rate, "wicket_runs": T20I_WICKET_RUNS, "use_prior": use_prior, "templates": templates})
+    return {"build": BUILD_VERSION, "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "since": SINCE,
+            "comp": "t20i", "cycle": CYCLE, "base": b, "teams": teams}
+
+
 def build(db) -> Dict[str, Any]:
     sq = _squads(db)
     pids = sorted({p["pid"] for t in sq.values() for p in t["players"] if p.get("pid")})
@@ -312,11 +431,14 @@ def build(db) -> Dict[str, Any]:
             "base": b, "teams": teams}
 
 
-def get_page(db, wait: bool = False) -> Dict[str, Any]:
+def get_page(db, wait: bool = False, comp: str = "ipl") -> Dict[str, Any]:
     """The page data for the current data version and squad moves (a new trade rebuilds it), or PageBuilding while a cold
-    build runs (wait=True: the nightly warm job)."""
+    build runs (wait=True: the nightly warm job). comp="t20i": the T20I sides."""
     from services.page_builds import get_or_build
     from services.query_cache import data_version
+
+    if comp == "t20i":
+        return get_or_build(db, {"kind": "lineup_lab_t20i", "v": 2, "build": BUILD_VERSION, "dv": data_version(db)}, build_t20i, wait=wait)
 
     moves = db.execute(text("SELECT COALESCE(MAX(id), 0), MAX(created_at) FROM squad_moves WHERE league = 'ipl'")).fetchone()
     key = {"kind": "lineup_lab", "build": BUILD_VERSION, "dv": data_version(db), "moves": [moves[0], str(moves[1])]}
