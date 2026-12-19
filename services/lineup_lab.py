@@ -42,6 +42,9 @@ CLEAN = "regexp_replace(regexp_replace(display_name, E'\\u00a0', ' ', 'g'), ' {2
 # What a wicket costs the batting side, by phase: IPL first innings 2024-26, the runs still to come regressed on wickets
 # down at the start of each over, averaged over the phase's overs.
 WICKET_RUNS = {"pp": 17.0, "mid": 8.3, "death": 2.3}
+# The same fit on the 328 first innings of T20Is between full members since SINCE (19 Dec 2026; bootstrap 90% ranges
+# 7.1-17.4, 3.1-7.0, 0.7-2.2): lower-scoring sides have fewer runs to lose.
+T20I_WICKET_RUNS = {"pp": 12.5, "mid": 5.3, "death": 1.5}
 
 # One CTE every query shares: the window, a competition without its year ("CPL 2024" -> "CPL"), the phase, and the flags.
 WINDOW = f"""
@@ -205,12 +208,14 @@ def players(db, pids: List[int], home: str = "IPL") -> Dict[int, Dict[str, Any]]
     return out, dis_rate
 
 
-def usage(db, pids: List[int], home: str = "IPL"):
+def usage(db, pids: List[int], home: str = "IPL", known: Dict[tuple, List[int]] = None):
     """How each player is used, and how sides in the home competition share out their overs. From every complete innings
     (all 20 overs) with a known XI since SINCE: use[pid] = {k: [elsewhere, home] counts of innings in which he bowled 0..4
     overs, ph: [elsewhere, home] overs by phase}; prior = the share of all XI players' innings at 0..4 overs; templates = per
     complete home innings, which bowler (numbered 0.. in order of appearance) bowled each over. In T20Is a complete innings
-    counts as a template even without a known XI (Afghanistan's recent XIs aren't recorded): a spread doesn't need one."""
+    counts as a template even without a known XI (Afghanistan's recent XIs aren't recorded): a spread doesn't need one.
+    known: XIs to use where match_players has none, {(match id, team): [pid, ...]} (the T20I XIs rebuilt from the ball by
+    ball, so Afghanistan's players have T20I usage too)."""
     rows = db.execute(text(WINDOW + """
         SELECT p_match, inns, comp, MIN(team_bowl), over, p_bowl, COUNT(*) FROM w
         WHERE over BETWEEN 0 AND 19 AND inns IN (1, 2) AND p_bowl IS NOT NULL GROUP BY 1, 2, 3, 5, 6"""),
@@ -234,6 +239,8 @@ def usage(db, pids: List[int], home: str = "IPL"):
     side: Dict[tuple, List[Any]] = {}
     for m, team, player in xis:
         side.setdefault((str(m), team), []).append(names.get(player))
+    for k, xi in (known or {}).items():
+        side.setdefault(k, list(xi))
 
     want = set(pids)
     use: Dict[int, Dict[str, Any]] = {}
@@ -302,8 +309,9 @@ CYCLE = "2024-07-01"  # the day after the 2024 World Cup final
 HALF_LIFE_DAYS = 365
 
 
-def _nations(db) -> Dict[str, Dict[str, Any]]:
-    """Every T20I XI each full member has fielded since CYCLE, newest first: [(date, [(pid, name), ...] in batting order)].
+def _nations(db) -> tuple:
+    """Every T20I XI each full member has fielded since CYCLE, newest first: [(date, [(pid, name), ...] in batting order)],
+    and the same XIs by (match id, team) as pids.
     From match_players where the XI is recorded; otherwise (Afghanistan's recent matches, for one) from the ball by ball:
     the batters in the order they came in, then those who only bowled."""
     full = list(NATIONS.values())
@@ -345,7 +353,7 @@ def _nations(db) -> Dict[str, Dict[str, Any]]:
     for code, team in NATIONS.items():
         games = sorted(((when[m], xi) for (m, t), xi in xis.items() if t == team), key=lambda g: g[0], reverse=True)
         out[code] = {"name": team, "games": games}
-    return out
+    return out, {k: [p for p, _n in xi] for k, xi in xis.items()}
 
 
 def _pick(games: List[tuple]) -> tuple:
@@ -373,11 +381,11 @@ def _pick(games: List[tuple]) -> tuple:
 
 def build_t20i(db) -> Dict[str, Any]:
     """The T20I sides: the same shape as build(), on T20I baselines (between full members), with an XI and no sub."""
-    sides = _nations(db)
+    sides, known = _nations(db)
     picked = {c: _pick(v["games"]) for c, v in sides.items()}
     pids = sorted({p["pid"] for pool, _ in picked.values() for p in pool})
     stats, dis_rate = players(db, pids, home="T20I")
-    use, use_prior, templates = usage(db, pids, home="T20I")
+    use, use_prior, templates = usage(db, pids, home="T20I", known=known)
     teams = {}
     for code, (pool, xi) in picked.items():
         if len(xi) < 11:
@@ -391,7 +399,7 @@ def build_t20i(db) -> Dict[str, Any]:
                          "pos": s_.get("pos", {}), "use": use.get(p["pid"])})
         teams[code] = {"name": sides[code]["name"], "squad": rows, "xi": xi, "sub": None}
     b = base(db, home="T20I")
-    b.update({"dis_rate": dis_rate, "wicket_runs": WICKET_RUNS, "use_prior": use_prior, "templates": templates})
+    b.update({"dis_rate": dis_rate, "wicket_runs": T20I_WICKET_RUNS, "use_prior": use_prior, "templates": templates})
     return {"build": BUILD_VERSION, "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "since": SINCE,
             "comp": "t20i", "cycle": CYCLE, "base": b, "teams": teams}
 
@@ -430,7 +438,7 @@ def get_page(db, wait: bool = False, comp: str = "ipl") -> Dict[str, Any]:
     from services.query_cache import data_version
 
     if comp == "t20i":
-        return get_or_build(db, {"kind": "lineup_lab_t20i", "build": BUILD_VERSION, "dv": data_version(db)}, build_t20i, wait=wait)
+        return get_or_build(db, {"kind": "lineup_lab_t20i", "v": 2, "build": BUILD_VERSION, "dv": data_version(db)}, build_t20i, wait=wait)
 
     moves = db.execute(text("SELECT COALESCE(MAX(id), 0), MAX(created_at) FROM squad_moves WHERE league = 'ipl'")).fetchone()
     key = {"kind": "lineup_lab", "build": BUILD_VERSION, "dv": data_version(db), "moves": [moves[0], str(moves[1])]}
