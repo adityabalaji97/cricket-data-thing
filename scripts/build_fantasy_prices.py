@@ -8,6 +8,9 @@ rebuild asks ESPN only about new players. A role the owner has reviewed is never
 
     python scripts/build_fantasy_prices.py --on 2027-01-01 --dry-run --out review.json
     python scripts/build_fantasy_prices.py --on 2027-01-01 --season 2027
+    python scripts/build_fantasy_prices.py --add-new --season 2027 --on-the-first   # nightly: on the 1st (IST), new players only
+
+--add-new never changes a price or role already there: prices are fixed for the year (FANTASY_PLAN.md).
 """
 from __future__ import annotations
 
@@ -51,6 +54,8 @@ def main() -> int:
     ap.add_argument("--season", default=None, help="default: the year of --on")
     ap.add_argument("--game", default="year")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--add-new", action="store_true", help="only players with no price this season yet")
+    ap.add_argument("--on-the-first", action="store_true", help="do nothing unless today is the 1st in India")
     ap.add_argument("--out", help="also write the list as JSON, dearest first")
     args = ap.parse_args()
 
@@ -58,6 +63,11 @@ def main() -> int:
 
     from database import SessionLocal
     from services import fantasy_prices as fp
+    from services.fantasy_teams import today
+
+    if args.on_the_first and today().day != 1:
+        print("not the 1st: nothing to do")
+        return 0
     from services.fantasy_scoring import match_balls, matches_to_score, score_match
 
     db = SessionLocal()
@@ -104,12 +114,16 @@ def main() -> int:
     print(f"settled by outside sources: {len(changed)}: {', '.join(sorted(changed))}")
     cheap = [sorted(price[p] for p in use if role[p] == r) for r in fp.ROLES]
     print(f"dearest {out[0]['price']}, cheapest {out[-1]['price']}; at 5.0: {sum(r['price'] == 5 for r in out)}; {[len(c) for c in cheap]}")
+    season = args.season or str(args.on.year)
+    if args.add_new:
+        priced = {r[0] for r in db.execute(text("SELECT pid FROM fantasy_prices WHERE game = :g AND season = :s"), {"g": args.game, "s": season})}
+        out = [r for r in out if r["pid"] not in priced]
+        print(f"new this time: {len(out)}: {', '.join(r['name'] + ' ' + str(r['price']) for r in out[:40])}")
     if args.out:
         Path(args.out).write_text(json.dumps(out))
     if not args.dry_run:
         FACTS.parent.mkdir(parents=True, exist_ok=True)
         FACTS.write_text(json.dumps({str(k): facts[k] for k in sorted(facts)}, separators=(",", ":")) + "\n")
-        season = args.season or str(args.on.year)
         # One statement for each table, from arrays: a row at a time took ten minutes to Heroku (a round trip each).
         db.execute(text("""INSERT INTO player_roles AS t (pid, name, role, country, basis)
             SELECT pid, name, role, country, CAST(basis AS jsonb) FROM unnest(CAST(:pid AS bigint[]), CAST(:name AS text[]),
@@ -119,7 +133,8 @@ def main() -> int:
                 country = CASE WHEN t.reviewed THEN t.country ELSE EXCLUDED.country END"""),
                    {**{c: [r[c] for r in out] for c in ("pid", "name", "role", "country")},
                     "basis": [json.dumps({k: r[k] for k in ("label", "matches", "faced", "bowled", "kept")}) for r in out]})
-        db.execute(text("DELETE FROM fantasy_prices WHERE game = :g AND season = :s"), {"g": args.game, "s": season})
+        if not args.add_new:
+            db.execute(text("DELETE FROM fantasy_prices WHERE game = :g AND season = :s"), {"g": args.game, "s": season})
         db.execute(text("""INSERT INTO fantasy_prices (game, season, pid, price, basis)
             SELECT :g, :s, pid, price, CAST(basis AS jsonb)
             FROM unnest(CAST(:pid AS bigint[]), CAST(:price AS numeric[]), CAST(:basis AS text[])) x(pid, price, basis)"""),

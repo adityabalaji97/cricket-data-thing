@@ -3,6 +3,7 @@ Captains, and what a team scored (FANTASY_PLAN.md F7; routes in routers/fantasy.
 
     captain_on(plays, chosen, order)   who counts double on a day: the whole rule, no database
     team_days(db, team_ids)            {team id: [each day's players, captain and totals]}: every score comes from here
+    breakdown(db, team, today)         one team's days and players, for the scores page
     ahead(db, team, now)               the days coming up, who is likely to play, and when each one locks
     choose / save_order                a captain for a day; the fallback order
 
@@ -19,7 +20,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from sqlalchemy import text
 
-from services.fantasy_teams import GAME, IST, SEASON, STARTS, TeamError
+from services.fantasy_teams import GAME, IST, SEASON, STARTS, TeamError, today
 
 DAYS_AHEAD = 7
 SIDE_MEMORY = 400  # days: long enough to remember his side from a league's last season
@@ -98,6 +99,31 @@ def team_days(db, team_ids: Iterable[int], until: Optional[date] = None) -> Dict
     return out
 
 
+def breakdown(db, team: int, today: date) -> Dict[str, Any]:
+    """A team's score taken apart: its days, newest first, and each player's share, the captain's extra included, which adds
+    up to the total. Players who only count from tomorrow aren't in it, so a friend's transfer isn't given away early."""
+    days = team_days(db, [team], today)[team]
+    spells = [dict(r) for r in db.execute(text("""
+        SELECT tp.pid, r.name, r.role, tp.from_day, tp.to_day FROM fantasy_team_players tp JOIN player_roles r USING (pid)
+        WHERE tp.team_id = :t AND tp.from_day <= :d ORDER BY tp.from_day"""), {"t": team, "d": today}).mappings()]
+    people: Dict[int, Dict[str, Any]] = {}
+    for s in spells:
+        p = people.setdefault(s["pid"], {"pid": s["pid"], "name": s["name"], "role": s["role"], "impact": 0.0, "classic": 0.0, "matches": 0, "captained": 0})
+        p["out"] = s["to_day"] is not None and s["to_day"] < today
+    for d in days:
+        for p in d["players"]:
+            mine, times = people[p["pid"]], 2 if p["pid"] == d["captain"] else 1
+            mine["impact"] += times * p["impact"]
+            mine["classic"] += times * p["classic"]
+            mine["matches"] += len(p["matches"])
+            mine["captained"] += times - 1
+    for p in people.values():
+        p["impact"] = round(p["impact"], 2)
+    return {"impact": round(sum(d["impact"] for d in days), 2), "classic": sum(d["classic"] for d in days),
+            "players": sorted(people.values(), key=lambda p: (-p["impact"], p["name"])),
+            "days": [{**d, "day": d["day"].isoformat(), "players": sorted(d["players"], key=lambda p: (-p["impact"], p["pid"]))} for d in reversed(days)]}
+
+
 # ---- the days ahead --------------------------------------------------------------------------------------------------------
 
 def _team_id(db, user_id: int) -> int:
@@ -105,6 +131,10 @@ def _team_id(db, user_id: int) -> int:
     if not team:
         raise TeamError("Pick your 11 first.", 404)
     return team
+
+
+def scores(db, user_id: int, on: Optional[date] = None) -> Dict[str, Any]:
+    return breakdown(db, _team_id(db, user_id), max(on or today(), STARTS))
 
 
 def _squad(db, team: int, day: date) -> Dict[int, Dict[str, Any]]:
@@ -185,7 +215,8 @@ def save_order(db, user_id: int, pids: List[int], now: Optional[datetime] = None
     day = max(now.astimezone(IST).date(), STARTS)
     if db.execute(text("SELECT 1 FROM fantasy_fixtures WHERE match_day = :d AND starts_at <= :n LIMIT 1"), {"d": day, "n": now}).scalar():
         day += timedelta(days=1)
-    if len(pids) != len(set(pids)) or set(pids) != set(_squad(db, team, day)):
+    # With a transfer waiting, the page may show today's 11 or tomorrow's; order_on places whoever is missing.
+    if len(pids) != len(set(pids)) or set(pids) not in (set(_squad(db, team, day)), set(_squad(db, team, day - timedelta(days=1)))):
         raise TeamError("Your 11 has changed since this page opened. Reload it and order them again.")
     db.execute(text("""INSERT INTO fantasy_captain_orders (team_id, from_day, pids) VALUES (:t, :d, :p)
         ON CONFLICT (team_id, from_day) DO UPDATE SET pids = EXCLUDED.pids"""), {"t": team, "d": day, "p": pids})

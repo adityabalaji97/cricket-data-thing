@@ -72,7 +72,8 @@ const FantasyHome = () => {
       {team ? (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 24px', mt: 2 }}>
           <Button component={Link} to="/fantasy/captain" sx={mainButton}>Set your captain</Button>
-          <Button component={Link} to="/fantasy/pick" sx={{ ...quietButton, color: colors.accent }}>See your 11</Button>
+          <Button component={Link} to="/fantasy/pick" sx={{ ...quietButton, color: colors.accent }}>Your 11</Button>
+          <Button component={Link} to="/fantasy/scores" sx={{ ...quietButton, color: colors.accent }}>Your scores</Button>
         </Box>
       ) : <Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button>}
 

@@ -30,11 +30,11 @@ const api = async (path, options = {}) => {
   return body;
 };
 
-const Spot = ({ spot, onDrop, onChoose, locked }) => {
+const Spot = ({ spot, onDrop, onChoose }) => {
   const { player, role } = spot;
   const line = player ? colors.accent : role ? colors.textFaint : colors.borderStrong;
   return (
-    <Tap disabled={locked || (!player && !role)} onClick={() => (player ? onDrop(player) : onChoose(role))}
+    <Tap disabled={!player && !role} onClick={() => (player ? onDrop(player) : onChoose(role))}
       aria-label={player ? `Drop ${player.name}` : role ? `Choose ${ROLES[role].one}` : 'Open spot, any role'}
       sx={{ minHeight: 48, minWidth: 0, pt: '5px', borderTop: `2px solid ${line}` }}>
       <Box component="span" sx={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: player ? colors.textHi : colors.textMed }}>
@@ -101,7 +101,11 @@ const PickPage = () => {
 
   const picked = useMemo(() => (ids || []).map((id) => byId.get(id)).filter(Boolean), [ids, byId]);
   const started = Boolean(data) && Date.now() >= new Date(`${data.starts}T00:00:00+05:30`).getTime();
-  const locked = Boolean(saved) && started;
+  // Once the saved 11 counts, changes are transfers: measured from the 11 that counts today, so today's can be undone.
+  const moving = Boolean(saved?.counting);
+  const base = moving ? saved.players.filter((id) => !saved.today?.in.includes(id)).concat(saved.today?.out || []) : [];
+  const moves = moving ? (ids || []).filter((id) => !base.includes(id)).length : 0;
+  const allowed = moving ? saved.transfers_left + (saved.today?.in.length || 0) : 0;
   const complete = picked.length === SIZE && !validate(picked, RULES).length;
   const isSaved = Boolean(saved) && sameTeam(saved.players, ids || []);
 
@@ -114,7 +118,7 @@ const PickPage = () => {
       setSaved(team);
       writeDraft(null);
       setAsk('');
-      setNote(replacing ? 'Your saved 11 is updated.' : 'Your 11 is saved.');
+      setNote(moving ? (team.today ? 'Done. It counts from tomorrow, and you can undo it until then.' : 'Undone. Your 11 stays as it was.') : replacing ? 'Your saved 11 is updated.' : 'Your 11 is saved.');
     } catch (e) {
       if (e.status === 401) setAsk('signin');
       else setNote(e.message || 'Your 11 didn’t save. It’s still here: check your connection and try again.');
@@ -133,15 +137,14 @@ const PickPage = () => {
     if (!data || !ids || saved === undefined || !userKey || settled.current) return;
     settled.current = true;
     const back = takeSaveAfterSignIn();
-    if (saved && (!ids.length || started || sameTeam(saved.players, ids))) { setIds(saved.players); writeDraft(null); return; }
+    if (saved && (!ids.length || saved.counting || sameTeam(saved.players, ids))) { setIds(saved.players); writeDraft(null); return; }
     if (back && complete) { if (saved) setAsk('replace'); else save(false); }
-  }, [data, ids, saved, userKey, complete, started]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, ids, saved, userKey, complete]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const drop = (p) => { change(ids.filter((id) => id !== p.id)); setNote(`${p.name} is out.`); };
   const choose = (role) => { setTab(role); setQuery(''); setShown(PAGE); listTop.current?.scrollIntoView({ block: 'start' }); };
   const tapRow = (p, on, refusal) => {
-    if (locked) setNote('The game has started, so your 11 can only change by transfers.');
-    else if (on) drop(p);
+    if (on) drop(p);
     else if (refusal) setNote(refusal);
     else { change(ids.concat(p.id)); setNote(''); }
   };
@@ -157,7 +160,7 @@ const PickPage = () => {
   }, [players, query, tab, sort]);
   const visible = rows.slice(0, shown).map((p) => {
     const on = ids?.includes(p.id);
-    return { p, on, refusal: on || locked ? '' : canAdd(p, picked, ready, RULES).message };
+    return { p, on, refusal: on ? '' : canAdd(p, picked, ready, RULES).message };
   });
 
   if (failed) {
@@ -182,9 +185,13 @@ const PickPage = () => {
   const next = guide(picked, RULES);
   const left = creditsLeft(picked, RULES);
   const counts = saved?.counts_from && new Date(`${saved.counts_from}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-  const headline = isSaved ? 'Your 11 is saved' : next.headline;
-  const hint = isSaved ? `It counts from ${counts}${locked ? '. Changes are by transfers now.' : ', and you can change it until then.'}`
-    : started && !saved && picked.length === SIZE ? 'It will count from the day after you save it.' : next.hint;
+  const spare = Math.max(0, allowed - moves);
+  const transfers = (n) => `${n || 'No'} transfer${n === 1 ? '' : 's'}`;
+  const headline = moving ? (isSaved || picked.length === SIZE ? `${transfers(spare)} left` : next.headline) : isSaved ? 'Your 11 is saved' : next.headline;
+  const name = (id) => shortName(byId.get(id)?.name || '');
+  const hint = moving ? (saved.today && isSaved ? `From tomorrow: ${saved.today.in.map(name).join(', ')} in, ${saved.today.out.map(name).join(', ')} out.`
+    : picked.length < SIZE ? next.hint : 'Drop a player and pick another. You get 3 more each month and can hold 6.')
+    : isSaved ? `It counts from ${counts}, and you can change it until then.` : started && !saved && picked.length === SIZE ? 'It will count from the day after you save it.' : next.hint;
   const app = inAppBrowser();
   const outside = openOutsideUrl(`${window.location.origin}${HERE}?team=${ids.join(',')}`);
 
@@ -202,8 +209,8 @@ const PickPage = () => {
       </Box>
 
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: '8px 10px', mt: 1.5 }}>
-        {slotsFor(picked).map((spot, i) => <Spot key={spot.player ? spot.player.id : `open${i}`} spot={spot} onDrop={drop} onChoose={choose} locked={locked} />)}
-        {!locked && (
+        {slotsFor(picked).map((spot, i) => <Spot key={spot.player ? spot.player.id : `open${i}`} spot={spot} onDrop={drop} onChoose={choose} />)}
+        {(picked.length < SIZE || !moving) && (
           <Tap onClick={picked.length === SIZE ? () => { change([]); setNote(''); } : fill} sx={{ minHeight: 48, fontSize: 14, fontWeight: 600, color: colors.accent }}>
             {picked.length === SIZE ? 'Start again' : 'Fill the rest'}
           </Tap>
@@ -250,7 +257,7 @@ const PickPage = () => {
           <Box role="status" sx={{ flex: ask ? '1 1 100%' : 1, minWidth: 0, fontSize: 15, lineHeight: 1.35, color: note || ask ? colors.textHi : colors.textLo }}>
             {ask === 'replace' ? 'You already have a saved 11. Save this one instead?'
               : ask === 'signin' ? (app ? `Google doesn’t allow signing in inside ${app}. Open this page in your phone’s browser to save.` : 'Sign in to keep your 11. Friends will never see your email.')
-                : note || `${picked.length} of 11 picked, ${left.toFixed(1)} credits left`}
+                : note || (moves > allowed ? `This needs ${transfers(moves)} and you have ${allowed}, so put someone back.` : `${picked.length} of 11 picked, ${left.toFixed(1)} credits left`)}
           </Box>
           {ask === 'replace' && (
             <>
@@ -267,10 +274,13 @@ const PickPage = () => {
             </>
           )}
           {!ask && isSaved && <Button component={RouterLink} to="/fantasy" sx={main}>Your leagues</Button>}
-          {!ask && !locked && !isSaved && (
-            <Button disabled={!complete || busy || account.status === 'loading' || (Boolean(userKey) && saved === undefined)}
+          {!ask && moving && !sameTeam(base, ids) && (
+            <Button onClick={() => { change(base); setNote(saved.today ? 'Save to undo today’s transfers.' : ''); }} sx={quiet}>Undo</Button>
+          )}
+          {!ask && !isSaved && (
+            <Button disabled={!complete || moves > allowed || busy || account.status === 'loading' || (Boolean(userKey) && saved === undefined)}
               onClick={() => { if (!userKey) { setNote(''); setAsk('signin'); } else save(Boolean(saved)); }} sx={main}>
-              {saved ? 'Save changes' : 'Save my 11'}
+              {moving ? (moves ? `Make ${transfers(moves)}` : 'Save') : saved ? 'Save changes' : 'Save my 11'}
             </Button>
           )}
         </Box>

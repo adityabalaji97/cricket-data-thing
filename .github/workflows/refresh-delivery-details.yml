@@ -157,6 +157,11 @@ jobs:
         continue-on-error: true
         run: python scripts/build_fantasy_points.py
 
+      # On the 1st of the month: roles and prices for players new to the game. Existing prices never change.
+      - name: New fantasy players
+        continue-on-error: true
+        run: python scripts/build_fantasy_prices.py --add-new --season 2027 --on-the-first
+
       # Partnership stands (migration 016) for matches loaded above: the pair at the crease, rebuilt
       # from the striker sequence because the feed's non_striker is unreliable around wickets. After
       # the alias refresh (names are canonical); a rename via the alias scripts needs --full.

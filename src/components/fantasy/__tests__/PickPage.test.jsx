@@ -104,15 +104,47 @@ test('a refusal from the server is shown and the picks stay', async () => {
   expect(JSON.parse(localStorage.getItem(DRAFT))).toEqual(ELEVEN);
 });
 
-test('after the start a saved 11 is locked', async () => {
+const counting = (over) => { server.starts = '2020-01-01'; server.team = { players: ELEVEN, counts_from: '2027-01-01', counting: true, transfers_left: 1, today: null, ...over }; };
+const swap = (out, name) => { fireEvent.click(screen.getAllByLabelText(new RegExp(`^Drop Man Number${out}(,|$)`))[0]); fireEvent.click(screen.getByLabelText(new RegExp(`^Pick Man Number${name},`))); };
+
+test('once it counts, a change is a transfer', async () => {
   signedIn();
-  server.starts = '2020-01-01';
-  server.team = { players: ELEVEN, counts_from: '2027-01-01' };
+  counting();
+  localStorage.setItem(DRAFT, JSON.stringify([2]));  // an old unsaved pick never replaces an 11 that counts
   render(<PickPage />);
-  await screen.findByText(/Changes are by transfers now/);
+  await headline('1 transfer left');
   expect(screen.queryByText('Start again')).toBeNull();
-  fireEvent.click(screen.getByLabelText('Pick Man Number2, 8.0 credits'));
-  expect(screen.getByText(/can only change by transfers/)).toBeInTheDocument();
+  swap(1, 2);
+  await headline('No transfers left');
+  fireEvent.click(screen.getByText('Make 1 transfer'));
+  await waitFor(() => expect(posts).toEqual([ELEVEN.filter((i) => i !== 1).concat(2)]));
+});
+
+test('more changes than transfers can’t be saved, and undo puts it back', async () => {
+  signedIn();
+  counting();
+  render(<PickPage />);
+  await headline('1 transfer left');
+  swap(1, 2);
+  fireEvent.click(screen.getByText('Batters'));
+  swap(3, 7);
+  expect(screen.getByText('This needs 2 transfers and you have 1, so put someone back.')).toBeInTheDocument();
+  expect(screen.getByText('Make 2 transfers')).toBeDisabled();
+  fireEvent.click(screen.getByText('Undo'));
+  await headline('1 transfer left');
+  expect(posts).toEqual([]);
+});
+
+test('today’s transfer can be taken back and doesn’t cost another', async () => {
+  signedIn();
+  counting({ players: ELEVEN.filter((i) => i !== 1).concat(2), transfers_left: 0, today: { in: [2], out: [1] } });
+  render(<PickPage />);
+  await screen.findByText('From tomorrow: M Number2 in, M Number1 out.');
+  await headline('No transfers left');
+  fireEvent.click(screen.getByText('Undo'));
+  await headline('1 transfer left');
+  fireEvent.click(screen.getByText('Save'));
+  await waitFor(() => expect(posts[0].slice().sort()).toEqual(ELEVEN.slice().sort()));
 });
 
 test('an 11 carried in the link from an in-app browser', async () => {

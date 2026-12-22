@@ -78,6 +78,25 @@ def test_nothing_personal_is_shown(db, people):  # noqa: F811
     assert "example.com" not in shown and "Real Name" not in shown and "user_id" not in shown
 
 
+def test_seeing_a_friends_eleven_only_once_the_game_is_on(db, pool, people):  # noqa: F811
+    a, b, c, _ = people
+    league = svc.create(db, a, "L", "A")
+    svc.join(db, b, _code(db, league), "B")
+    fantasy_teams.save(db, a, pool[0], BEFORE)
+    who = {r["team_name"]: r["member"] for r in svc.table(db, a, league)["table"]}
+    with pytest.raises(svc.LeagueError, match="once the game starts") as e:
+        svc.member(db, b, league, who["A"], BEFORE)
+    assert e.value.status == 403
+    assert svc.member(db, a, league, who["A"], BEFORE)["you"]
+    seen = svc.member(db, b, league, who["A"], date(2027, 1, 2))
+    assert seen["team_name"] == "A" and len(seen["players"]) == 11 and "example.com" not in str(seen)
+    assert svc.member(db, a, league, who["B"], date(2027, 1, 2))["players"] == []  # no 11 picked
+    for person, where, member in ((c, league, who["A"]), (a, league, 0), (c, svc.create(db, c, "Mine", "C"), who["A"])):
+        with pytest.raises(svc.LeagueError) as e:
+            svc.member(db, person, where, member, date(2027, 1, 2))
+        assert e.value.status == 404
+
+
 def test_names(db, people):  # noqa: F811
     a, b, c, _ = people
     league = svc.create(db, a, "  Sunday \n Sloggers ", "The  Yorkers​")
