@@ -1259,9 +1259,9 @@ const QueryResults = ({
       {/* Data Table with Sorting */}
       {isGrouped && visibleColumns.some((col) => PRIMER_METRIC_COLUMNS.has(col)) && (
         <Typography sx={{ color: qbColors.textLo, fontSize: 12, mb: 1, lineHeight: 1.5 }}>
-          <b style={{ color: qbColors.textMed }}>Impact</b> = runs added to the team&apos;s projected total (a bowler&apos;s includes his wides) ·{' '}
+          <b style={{ color: qbColors.textMed }}>Impact</b> = runs added to the team&apos;s projected total ·{' '}
           <b style={{ color: qbColors.textMed }}>RAA / WAA</b> = runs and wickets above average for the game state ·{' '}
-          <b style={{ color: qbColors.textMed }}>WPA</b> = win probability added. Men&apos;s T20 only,{' '}
+          <b style={{ color: qbColors.textMed }}>WPA</b> = win probability added. A bowler&apos;s Impact and WPA include his wides. Men&apos;s T20 only,{' '}
           {displayData[0]?.metrics_perspective === 'bowling' ? 'from the bowling side' : 'from the batting side'}; method from
           Himanish Ganjoo&apos;s <i>T20 Metrics: A Primer</i>.
         </Typography>

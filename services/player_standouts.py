@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from services.fact_curation import score_facts, top
-from services.metrics.sql_defs import BATTER, BOWLER, impact_ball
+from services.metrics.sql_defs import BATTER, BOWLER, impact_wpa_ball
 from services.player_aliases import UNAMBIGUOUS_ALIASES
 
 STANDOUT_CRITERIA = [
@@ -42,13 +42,13 @@ def _signed(x: float, digits: int = 1) -> str:
 
 def impact_by_year(db: Session, names: List[str], role: str, years: int = 3) -> List[Dict[str, Any]]:
     col, sign = ("dd.bat", 1) if role == "batting" else ("dd.bowl", -1)
-    counted = impact_ball(BATTER if role == "batting" else BOWLER, "dd")
+    counted = impact_wpa_ball(BATTER if role == "batting" else BOWLER, "dd")
     rows = db.execute(text(f"""
         SELECT LEFT(dd.match_date, 4) AS year, COUNT(DISTINCT dd.p_match) AS innings,
                COUNT(*) FILTER (WHERE COALESCE(dd.wide, 0) = 0) AS balls,
                {sign} * SUM(bm.impact::double precision) AS impact,
                {sign} * SUM(bm.raa::double precision) AS raa,
-               {sign} * SUM(bm.wpa::double precision) FILTER (WHERE COALESCE(dd.wide, 0) = 0) AS wpa
+               {sign} * SUM(bm.wpa::double precision) AS wpa
         FROM delivery_details dd
         JOIN ball_metrics bm ON bm.delivery_id = dd.id
         JOIN matches m ON m.id = dd.p_match
@@ -63,7 +63,7 @@ def impact_rank(db: Session, name_set: List[str], role: str, year: str) -> Optio
     key = (role, year)
     if key not in _RANK_CACHE:
         col, sign = ("dd.bat", 1) if role == "batting" else ("dd.bowl", -1)
-        counted = impact_ball(BATTER if role == "batting" else BOWLER, "dd")
+        counted = impact_wpa_ball(BATTER if role == "batting" else BOWLER, "dd")
         rows = db.execute(text(f"""
             SELECT COALESCE(pa.alias_name, {col}) AS player,
                    {sign} * SUM(bm.impact::double precision) AS impact

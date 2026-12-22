@@ -2806,7 +2806,7 @@
             "style": "RFM",
             "team": "Royal Challengers Bengaluru",
             "wickets": 0,
-            "wpa": -0.083
+            "wpa": -0.106
           },
           {
             "balls": 24,
@@ -3552,7 +3552,7 @@
             "style": "RFM",
             "team": "Royal Challengers Bengaluru",
             "wickets": 2,
-            "wpa": 0.055
+            "wpa": 0.047
           },
           {
             "balls": 24,
@@ -6254,7 +6254,7 @@
             "style": "RF",
             "team": "Gujarat Titans",
             "wickets": 1,
-            "wpa": -0.072
+            "wpa": -0.075
           },
           {
             "balls": 18,

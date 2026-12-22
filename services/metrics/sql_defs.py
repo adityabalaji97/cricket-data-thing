@@ -13,9 +13,9 @@ stats tables (sync_stats_from_dd.py), which are the reference:
 * **Team** -- what a side's innings scored and lost: legal balls, every run including extras,
   every dismissal (run outs included). Used when rows are not players (phase, venue, year...).
 
-**Impact** (ball_metrics, T20 Primer) follows the same split: a wide is not on the batter, but it is
-the bowler's, so his Impact includes what his wides gave away (see ``impact_ball``). RAA/WAA have no
-value on a wide, and WPA leaves wides out for both, as the Primer does.
+**Impact and WPA** (ball_metrics, T20 Primer) follow the same split: a wide is not on the batter, but it
+is the bowler's, so his Impact and WPA include what his wides gave away (see ``impact_wpa_ball``). RAA/WAA
+have no value on a wide.
 
 One deliberate difference from the stats tables: "retired not out (hurt)" / "retired hurt" and
 the stray "not out" rows carry ``out = 'true'`` in the feed but are not dismissals, so they are
@@ -70,12 +70,14 @@ class BallDefs:
         return f"SUM(CASE WHEN {self.dot} THEN 1 ELSE 0 END)"
 
 
-def impact_ball(perspective: str, alias: str) -> str:
-    """Boolean SQL: this ball's Impact counts for the perspective.
+def impact_wpa_ball(perspective: str, alias: str) -> str:
+    """Boolean SQL: this ball's Impact and WPA count for the perspective.
 
     A bowler answers for his wides (22 Dec 2026, FANTASY_PLAN.md: they cost Arshdeep Singh about 30 runs of Impact in
-    IPL 2026 and were being left out). A batter's or a team-level row's Impact is over non-wides, as in the Primer, so
-    a batter's Impact and the Impact of the bowlers he faced differ by the wides.
+    IPL 2026 and were being left out). The Primer's dataset has no wides at all (p. 3), so its tables leave them out for
+    everyone; its definitions (the change in projected score or win probability on each ball, sign flipped for the
+    bowler: pp. 17-18, 31) cover a wide as they are. Our bowling figures therefore differ from its printed tables. A
+    batter's or a team-level row's are over non-wides, so they differ from the bowlers' by the wides.
     """
     return "TRUE" if perspective == BOWLER else f"COALESCE({alias}.wide, 0) = 0"
 

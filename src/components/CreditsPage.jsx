@@ -117,7 +117,8 @@ const CreditsPage = () => (
             Impact, RAA, WAA, WPA and leverage follow{' '}
             <Link href="https://x.com/himganj153" target="_blank" rel="noopener noreferrer">Himanish Ganjoo</Link>&apos;s{' '}
             <i>T20 Metrics: A Primer</i> (August 2026), refit on Hindsight&apos;s men&apos;s T20 data (2015 onward, the
-            Hundred excluded).
+            Hundred excluded). One difference: the Primer&apos;s data has no wides, while a bowler&apos;s Impact and WPA here
+            include his.
           </Typography>
           <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '160px 1fr' }, columnGap: 2, rowGap: 1,
             '& dt': { fontWeight: 700 }, '& dd': { m: 0, color: 'text.secondary', fontSize: 14 } }}>

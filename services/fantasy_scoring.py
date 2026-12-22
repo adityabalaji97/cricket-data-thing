@@ -7,7 +7,7 @@ adds up.
     save(db, matches, scored)   into fantasy_points (migration 042); returns rows changed, 0 on a second run
 
 Impact = his batting Impact (wides left out) plus his bowling Impact (wides included), from ball_metrics: the same rule as
-query_cricket_data and the scorecard (services/metrics/sql_defs.impact_ball). NULL until every ball has its metrics.
+query_cricket_data and the scorecard (services/metrics/sql_defs.impact_wpa_ball). NULL until every ball has its metrics.
 
 Classic = fantasy_points_v2's T20 rules with a wicket worth 30 here only (stored stats keep 25), plus what the stored
 points leave out: 4 for playing, bowled/lbw, maidens and fielding. A maiden is six legal balls by one bowler with nothing charged to him.

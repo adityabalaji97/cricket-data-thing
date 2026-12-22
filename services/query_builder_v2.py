@@ -3593,11 +3593,11 @@ def _primer_metric_fields(values, innings_count, perspective: str, leverage_valu
     raa_lev, lev_sum = leverage_values if leverage_values else (None, None)
     metric_balls = int(metric_balls or 0)
     if not metric_balls:
-        # A bowling group of nothing but wides still has an Impact (they cost runs), but no balls to rate it over.
+        # A bowling group of nothing but wides still has an Impact and WPA (they cost runs), but no balls to rate them over.
         only_wides = round(float(impact), 2) if impact is not None else None
         return {"metric_balls": 0, "metrics_perspective": perspective, "impact": only_wides, "impact_per_100": None,
                 "impact_per_innings": round(float(impact) / innings_count, 2) if impact is not None and innings_count else None, "raa": None, "raa_per_100": None, "waa": None, "waa_per_100": None,
-                "wpa": None, "avg_leverage": None, "raa_lw_per_100": None}
+                "wpa": round(float(wpa), 3) if wpa is not None else None, "avg_leverage": None, "raa_lw_per_100": None}
 
     def rate(total):
         return round(float(total) * 100.0 / metric_balls, 2) if total is not None else None
@@ -3894,8 +3894,8 @@ def handle_grouped_query(
 
     # T20 Primer metrics (services/metrics, table ball_metrics). Stored from the batting side;
     # grouped by bowler (and not batter) they are shown from the bowling side, as the Primer's
-    # bowling tables are. Wides are left out, as in the Primer, except from a bowling view's Impact: a
-    # bowler answers for his wides (sql_defs.impact_ball). Rates stay per non-wide ball, as economy
+    # bowling tables are. Wides are left out, as in the Primer, except from a bowling view's Impact and WPA: a
+    # bowler answers for his wides (sql_defs.impact_wpa_ball). Rates stay per non-wide ball, as economy
     # charges wides over legal balls. metric_balls counts the balls
     # that have metrics (men's T20 only for now), so per-100 rates stay honest when a group
     # mixes covered and uncovered deliveries. Sums run in double precision: float4 totals over
@@ -3911,10 +3911,10 @@ def handle_grouped_query(
     impact_role = sql_defs.BOWLER if metric_sign == -1 else sql_defs.BATTER
     metric_selects = f"""
             SUM(CASE WHEN {metric_ball} THEN 1 ELSE 0 END) as metric_balls,
-            {metric_sign} * SUM(CASE WHEN {sql_defs.impact_ball(impact_role, 's')} THEN s.m_impact::double precision END) as impact,
+            {metric_sign} * SUM(CASE WHEN {sql_defs.impact_wpa_ball(impact_role, 's')} THEN s.m_impact::double precision END) as impact,
             {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_raa::double precision END) as raa,
             {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_waa::double precision END) as waa,
-            {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_wpa::double precision END) as wpa,
+            {metric_sign} * SUM(CASE WHEN {sql_defs.impact_wpa_ball(impact_role, 's')} THEN s.m_wpa::double precision END) as wpa,
             AVG(CASE WHEN {metric_ball} THEN s.m_leverage::double precision END) as avg_leverage,
             -- Leverage-weighted RAA: each ball's RAA weighted by its stakes (see _primer_metric_fields).
             {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_raa::double precision * s.m_leverage::double precision END) as raa_lev,
@@ -3945,10 +3945,10 @@ def handle_grouped_query(
         mb = "dd.wide = 0 AND bm.impact IS NOT NULL"
         inner_extra += [
             f"SUM(CASE WHEN {mb} THEN 1 ELSE 0 END) as t_metric_balls",
-            f"{metric_sign} * SUM(CASE WHEN {sql_defs.impact_ball(impact_role, 'dd')} THEN bm.impact::double precision END) as t_impact",
+            f"{metric_sign} * SUM(CASE WHEN {sql_defs.impact_wpa_ball(impact_role, 'dd')} THEN bm.impact::double precision END) as t_impact",
             f"{metric_sign} * SUM(CASE WHEN {mb} THEN bm.raa::double precision END) as t_raa",
             f"{metric_sign} * SUM(CASE WHEN {mb} THEN bm.waa::double precision END) as t_waa",
-            f"{metric_sign} * SUM(CASE WHEN {mb} THEN bm.wpa::double precision END) as t_wpa",
+            f"{metric_sign} * SUM(CASE WHEN {sql_defs.impact_wpa_ball(impact_role, 'dd')} THEN bm.wpa::double precision END) as t_wpa",
             f"SUM(CASE WHEN {mb} THEN bm.leverage::double precision END) as t_lev_sum",
             f"COUNT(CASE WHEN {mb} THEN bm.leverage END) as t_lev_n",
         ]

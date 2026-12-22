@@ -452,8 +452,8 @@ def _details_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str
                 {bowl.wickets_sum} AS wickets,
                 {bowl.dots_sum} AS dots,
                 {bowl.balls_sum} AS legal_balls,
-                -SUM(CASE WHEN {sql_defs.impact_ball(sql_defs.BOWLER, 'dd')} THEN bm.impact END) AS impact,
-                -SUM(CASE WHEN COALESCE(dd.wide, 0) = 0 THEN bm.wpa END) AS wpa
+                -SUM(CASE WHEN {sql_defs.impact_wpa_ball(sql_defs.BOWLER, 'dd')} THEN bm.impact END) AS impact,
+                -SUM(CASE WHEN {sql_defs.impact_wpa_ball(sql_defs.BOWLER, 'dd')} THEN bm.wpa END) AS wpa
             FROM delivery_details dd
             LEFT JOIN alias_map pa ON LOWER(dd.bowl) = pa.name_key
             LEFT JOIN ball_metrics bm ON bm.delivery_id = dd.id

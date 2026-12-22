@@ -145,7 +145,7 @@ localhost, and put the client ID and secret in Heroku config. Never commit them.
 - `services/fantasy_scoring.py` returns Impact and Classic per player per match, each with a breakdown that adds up.
 - Impact = batting `impact` (wides left out) minus the `impact` of every ball bowled, **wides included**: a bowler answers for
   his wides. From `ball_metrics`; it must match `query_cricket_data`, which follows the same rule since 22 Dec 2026
-  (`services/metrics/sql_defs.impact_ball`).
+  (`services/metrics/sql_defs.impact_wpa_ball`).
 - **Classic wicket = 30 here only.** Leave `WICKET_POINT = 25` in `fantasy_points_v2.py`: stored stats use it. Pass a value in.
 - Runs after `compute_primer_metrics.py` in the nightly workflow (01:47 IST). Running it twice must change nothing.
 - The feed corrects matches later, so recompute the last 7 days nightly, then freeze.
@@ -222,7 +222,7 @@ the picker, captains and scoring can't be cut.
   team rows, RAA, WAA and WPA are unchanged. IPL 2026 on local data: Arshdeep Singh +56.3 to +25.3 (14th to 23rd), Nandre
   Burger -20.2 to -52.2. The 2026 figures quoted in this plan (Bumrah 11th, prices) were worked out before this, so F4
   must recompute them. Cached results reset by `LOGIC_VERSION`. Tests: `tests/test_bowler_wides_impact.py`; golden
-  `scorecard_modern` re-captured (three bowlers). Six query-builder goldens were already out of date on `main` and were left.
+  `scorecard_modern` re-captured (bowlers only). Six query-builder goldens were already out of date on `main` and were left.
 - 22 Dec 2026: **F1 done.** Limits in `src/utils/fantasyRules.json`, read by `services/fantasy_rules.py` and
   `src/utils/fantasyRules.js`; 285 shared cases (`scripts/fantasy_rule_cases.py` writes them). `reserve()` in `Pick.dc.html`
   covers roles and credits only, so the check now also covers the team, country and overseas caps, exactly (tested against
@@ -239,7 +239,11 @@ the picker, captains and scoring can't be cut.
   - `fantasy_points` has no foreign key to `player_identity`, which is emptied and rebuilt every night.
   - To go live: apply 042 to production, run `backfill_match_players.py`, then `build_fantasy_points.py`.
 - Found for later chunks: **F3** `api/proxy.js` drops `Cookie` and rewrites an unknown `Origin` to hindsightcricket.com, so
-  sessions and the Origin check both need it changed; previews call the production Heroku app. **F4** `main_side` is a
+  sessions and the Origin check both need it changed; the proxy always calls the production Heroku app, and Vercel
+  previews are off (`scripts/vercel-ignore-build.sh`), so "works on a preview" needs a decision. **F4** `main_side` is a
   franchise for many uncapped players, so countries need their own source. **F7** the fixture scraper's league filter lacks
   CPL, MLC, BPL, LPL, T20 Blast and Super Smash; ESPN itself lists games weeks ahead. ODI Classic rules already exist
   (`fantasy_points_odi.py`).
+- 22 Dec 2026: **WPA counts wides against bowlers too** (owner's call, after checking the Primer). The Primer says only
+  "Wides have been removed from the dataset" (p. 3); its WPA is the shift on each ball, sign flipped for the bowler (p. 31),
+  which a wide has. So this extends the Primer rather than follows its tables, and the docs and connector say so.
