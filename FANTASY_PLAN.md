@@ -253,3 +253,12 @@ the picker, captains and scoring can't be cut.
   lacks; same match and player ids). On 51 matches with both, every catch and stumping agreed; run-out credit differed for 8
   of 1,146 players. All 580 matches are complete. ESPN also marks keepers (`rosters[].position`), a source for F4. Cricsheet's register gives Pakistan's and Bahrain's
   Asif Ali one entry; `fielding_rows` now takes the id that batted or bowled in the match.
+- 22 Dec 2026: **F3 built, not live.** `services/accounts.py`, `routers/accounts.py`, migration `043_accounts.sql` (local
+  only), `/account` and `/privacy` (not linked). Tested on localhost with a stand-in for Google, in Chrome and by
+  `tests/test_accounts.py`. `main.py` marks everything under `/account` and `/fantasy` `private, no-store`, and any route
+  using `current_user`; use `signed_in_writer` for anything that changes something. Tables holding a person's things must
+  `REFERENCES users ON DELETE CASCADE`.
+  - To go live: the owner's Google client, with redirect URIs `https://hindsightcricket.com/api/account/google/callback` and
+    `http://localhost:8000/account/google/callback`; migration 043; deploy; `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
+    Heroku config. Without them the page says signing in isn't open.
+  - Still to check on the real site: that `Set-Cookie` survives Vercel to Heroku.
