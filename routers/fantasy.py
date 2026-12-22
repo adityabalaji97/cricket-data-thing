@@ -9,7 +9,7 @@ Everything under /fantasy/ is about one person: signed in only, and never cached
 """
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -21,8 +21,11 @@ router = APIRouter(tags=["fantasy"])
 
 
 @router.get("/fantasy-players")
-def players(db: Session = Depends(get_session)):
-    return {"game": svc.GAME, "season": svc.SEASON, "starts": svc.STARTS.isoformat(), "players": svc.players(db)}
+def players(response: Response, db: Session = Depends(get_session)):
+    found = svc.players(db)
+    if not found:  # prices not built yet: the edge must not go on saying so for an hour after they are
+        response.headers["Cache-Control"] = "no-store"
+    return {"game": svc.GAME, "season": svc.SEASON, "starts": svc.STARTS.isoformat(), "players": found}
 
 
 @router.get("/fantasy/team")

@@ -110,17 +110,21 @@ def main() -> int:
         FACTS.parent.mkdir(parents=True, exist_ok=True)
         FACTS.write_text(json.dumps({str(k): facts[k] for k in sorted(facts)}, separators=(",", ":")) + "\n")
         season = args.season or str(args.on.year)
+        # One statement for each table, from arrays: a row at a time took ten minutes to Heroku (a round trip each).
         db.execute(text("""INSERT INTO player_roles AS t (pid, name, role, country, basis)
-            VALUES (:pid, :name, :role, :country, CAST(:basis AS jsonb))
+            SELECT pid, name, role, country, CAST(basis AS jsonb) FROM unnest(CAST(:pid AS bigint[]), CAST(:name AS text[]),
+                CAST(:role AS text[]), CAST(:country AS text[]), CAST(:basis AS text[])) x(pid, name, role, country, basis)
             ON CONFLICT (pid) DO UPDATE SET name = EXCLUDED.name, basis = EXCLUDED.basis, updated_at = now(),
                 role = CASE WHEN t.reviewed THEN t.role ELSE EXCLUDED.role END,
                 country = CASE WHEN t.reviewed THEN t.country ELSE EXCLUDED.country END"""),
-                   [{**r, "basis": json.dumps({k: r[k] for k in ("label", "matches", "faced", "bowled", "kept")})} for r in out])
+                   {**{c: [r[c] for r in out] for c in ("pid", "name", "role", "country")},
+                    "basis": [json.dumps({k: r[k] for k in ("label", "matches", "faced", "bowled", "kept")}) for r in out]})
         db.execute(text("DELETE FROM fantasy_prices WHERE game = :g AND season = :s"), {"g": args.game, "s": season})
         db.execute(text("""INSERT INTO fantasy_prices (game, season, pid, price, basis)
-            VALUES (:g, :s, :pid, :price, CAST(:basis AS jsonb))"""),
-                   [{"g": args.game, "s": season, "pid": r["pid"], "price": r["price"],
-                     "basis": json.dumps({k: r[k] for k in ("expected_matches", "expected_impact")})} for r in out])
+            SELECT :g, :s, pid, price, CAST(basis AS jsonb)
+            FROM unnest(CAST(:pid AS bigint[]), CAST(:price AS numeric[]), CAST(:basis AS text[])) x(pid, price, basis)"""),
+                   {"g": args.game, "s": season, "pid": [r["pid"] for r in out], "price": [r["price"] for r in out],
+                    "basis": [json.dumps({k: r[k] for k in ("expected_matches", "expected_impact")}) for r in out]})
         db.commit()
         print(f"written: {args.game} {season}")
     db.close()

@@ -70,6 +70,11 @@ def test_over_the_api(browser, google, pool, db, monkeypatch):  # noqa: F811
     client = browser()
     r = client.get("/fantasy-players")  # no sign-in, and the edge may keep it
     assert len(r.json()["players"]) == 25 and "s-maxage" in r.headers["cache-control"] and r.json()["starts"] == "2027-01-01"
+    db.execute(text("ALTER TABLE fantasy_prices RENAME TO fantasy_prices_kept"))
+    db.execute(text("CREATE TABLE fantasy_prices (LIKE fantasy_prices_kept)"))
+    assert client.get("/fantasy-players").headers["cache-control"] == "no-store"  # an empty list is never kept
+    db.execute(text("DROP TABLE fantasy_prices"))
+    db.execute(text("ALTER TABLE fantasy_prices_kept RENAME TO fantasy_prices"))
     assert client.get("/fantasy/team").status_code == 401
     assert client.post("/fantasy/team", json={"players": first}, headers=OURS).status_code == 401
     sign_in(client, google)
