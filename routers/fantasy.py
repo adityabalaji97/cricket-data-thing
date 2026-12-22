@@ -6,6 +6,8 @@ services/fantasy_captains.py).
     GET  /fantasy/team      your 11: {"team": {...} | null}
     POST /fantasy/team      {"players": [11 ids]}: save it
 
+    GET  /fantasy/scores          your score taken apart: days, players, captains
+
     GET  /fantasy/captain         the days ahead, who plays, when each locks, and your captain order
     POST /fantasy/captain         {"day", "player"}
     POST /fantasy/captain-order   {"players": [your 11, highest first]}
@@ -13,6 +15,7 @@ services/fantasy_captains.py).
     GET  /fantasy/leagues                 the leagues you're in
     POST /fantasy/leagues                 {"name", "team_name"}: start one
     GET  /fantasy/leagues/{id}            its table and invite code, for members
+    GET  /fantasy/leagues/{id}/members/{member}   a member's score taken apart, once the game has started
     POST /fantasy/leagues/{id}/name       {"team_name"}
     POST /fantasy/leagues/{id}/leave
     POST /fantasy/leagues/{id}/remove     {"member"}; for whoever runs it
@@ -71,6 +74,11 @@ class TeamBody(BaseModel):
 @router.post("/fantasy/team")
 def save_team(body: TeamBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
     return {"team": _do(db, teams.save, user["id"], body.players)}
+
+
+@router.get("/fantasy/scores")
+def my_scores(user: Person = Depends(current_user), db: Session = Depends(get_session)):
+    return _do(db, captains.scores, user["id"])
 
 
 # ---- captains ------------------------------------------------------------------------------------------------------------
@@ -143,6 +151,11 @@ def join_league(body: JoinBody, user: Person = Depends(signed_in_writer), db: Se
 @router.get("/fantasy/leagues/{league}")
 def league_table(league: int, user: Person = Depends(current_user), db: Session = Depends(get_session)):
     return _do(db, leagues.table, user["id"], league)
+
+
+@router.get("/fantasy/leagues/{league}/members/{member}")
+def member_scores(league: int, member: int, user: Person = Depends(current_user), db: Session = Depends(get_session)):
+    return _do(db, leagues.member, user["id"], league, member)
 
 
 @router.post("/fantasy/leagues/{league}/name")

@@ -5,11 +5,12 @@ export const todayIST = (now = new Date()) => now.toLocaleDateString('en-CA', { 
 const noon = (day) => new Date(`${day}T12:00:00Z`);
 const plus = (day, n) => new Date(noon(day).getTime() + n * 86400000).toISOString().slice(0, 10);
 
-/** "today", "tomorrow", "on Saturday 9 January". */
+/** "today", "tomorrow", "yesterday", "on Saturday 9 January". */
 export const dayWords = (day, now = new Date()) => {
   const today = todayIST(now);
   if (day === today) return 'today';
   if (day === plus(today, 1)) return 'tomorrow';
+  if (day === plus(today, -1)) return 'yesterday';
   return `on ${noon(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}`;
 };
 

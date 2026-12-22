@@ -296,3 +296,13 @@ the picker, captains and scoring can't be cut.
     first match any of the 11 is likely in (his latest side in that competition, so a new signing isn't expected until he
     has played). A new captain order waits until tomorrow once any counted match has started that day.
   - Until somebody arranges their order, it is dearest first.
+- 22 Dec 2026: **F8 built** (on top of F7). No migration.
+  - **Transfers** (`services/fantasy_teams.py`): 3 a month from the month a team starts counting, unused carry over, 6 at most.
+    They count from the next day and can be changed or undone until midnight IST; only the difference from the 11 that
+    counts today is charged. Somebody who joined late can still change freely until their team starts counting.
+  - **Scores page** (`/fantasy/scores`, and `/fantasy/league/:id/team/:member` for a friend once the game has started): the
+    last day as a sentence, each player's share, every day. A friend's transfer isn't shown until it counts.
+  - **Nightly:** start times, then points. On the 1st, `build_fantasy_prices.py --add-new` prices players new to the game and
+    never changes an existing price (owner: prices stay fixed).
+  - **Replay** (`scripts/replay_fantasy.py`): January 2026 four times with 20 people and February once with 40, captains, orders
+    and transfers included. The same table every time, and every total equal to a separate plain calculation.

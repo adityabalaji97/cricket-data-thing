@@ -73,6 +73,7 @@ def test_an_evening_in_the_caribbean_is_the_next_day_in_india():
 def person(db, pool):  # noqa: F811
     if db.execute(text("SELECT to_regclass('fantasy_fixtures')")).scalar() is None:
         pytest.skip("needs migration 047")
+    db.execute(text("DELETE FROM fantasy_fixtures"))  # real ones may be loaded; these tests bring their own
     user = db.execute(text("INSERT INTO users (email) VALUES ('t@example.com') RETURNING id")).scalar()
     fantasy_teams.save(db, user, pool[0], BEFORE)
     for pid, team in ((1, "Sixers"), (2, "Heat"), (3, "India")):  # last season's sides
@@ -179,6 +180,23 @@ def test_a_moved_match_moves_and_a_cancelled_one_goes(db, person):  # noqa: F811
         VALUES ('m3', 1, '2027-06-05', 'BBL', 'A', 0, TRUE, '{}')"""))
     assert save(db, [{**row, "starts_at": utc(6, 8, month=6), "match_day": date(2027, 6, 6)}], date(2027, 6, 1), date(2027, 6, 9)) == (1, 1)
     assert {r[0]: r[1] for r in db.execute(text("SELECT match_id, match_day FROM fantasy_fixtures"))} == {"m1": date(2027, 6, 6), "m3": date(2027, 6, 5)}
+
+
+def test_breakdown_adds_up_and_keeps_transfers_quiet(db, person, pool):  # noqa: F811
+    team, mine = _team(db, person), pool[0]
+    _match(db, "a", utc(5, 8), points=[(1, 10.25, 30), (2, -4.5, 5)])
+    _match(db, "b", utc(6, 8), points=[(1, 3, 1), (3, 20, 50)])
+    svc.choose(db, person, date(2027, 1, 5), 2, now=utc(5, 5))
+    fantasy_teams.save(db, person, [21] + mine[1:], date(2027, 1, 6))  # 1 out, 21 in, from the 7th
+    b = svc.breakdown(db, team, date(2027, 1, 6))
+    assert [d["day"] for d in b["days"]] == ["2027-01-06", "2027-01-05"]
+    assert b["impact"] == round(sum(p["impact"] for p in b["players"]), 2) == round(sum(d["impact"] for d in b["days"]), 2)
+    assert b["classic"] == sum(p["classic"] for p in b["players"]) == sum(d["classic"] for d in b["days"])
+    by = {p["pid"]: p for p in b["players"]}
+    assert (by[2]["impact"], by[2]["captained"], by[2]["matches"]) == (-9.0, 1, 1)
+    assert 21 not in by and not by[1]["out"]
+    later = {p["pid"]: p for p in svc.breakdown(db, team, date(2027, 1, 7))["players"]}
+    assert 21 in later and later[1]["out"] and later[1]["impact"] == by[1]["impact"]
 
 
 def test_over_the_api(browser, google, db, person, pool):  # noqa: F811

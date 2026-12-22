@@ -43,14 +43,66 @@ def test_save_and_change_before_the_start(db, pool, person):  # noqa: F811
     assert db.execute(text("SELECT COUNT(*) FROM fantasy_team_players")).scalar() == 11  # nothing left behind
 
 
-def test_joining_late_counts_from_the_next_day_and_then_only_transfers(db, pool, person):  # noqa: F811
+def test_joining_late_counts_from_the_next_day(db, pool, person):  # noqa: F811
     first, second = pool
-    assert svc.save(db, person, first, AFTER)["counts_from"] == "2027-03-11"
-    assert svc.save(db, person, first, AFTER)["players"] == first  # the same team again is no change
-    with pytest.raises(svc.TeamError) as e:
-        svc.save(db, person, second, AFTER)
-    assert e.value.status == 409 and "transfers" in str(e.value)
-    assert svc.team(db, person)["players"] == first
+    saved = svc.save(db, person, first, AFTER)
+    assert saved["counts_from"] == "2027-03-11" and not saved["counting"] and saved["transfers_left"] is None
+    assert svc.save(db, person, second, AFTER)["players"] == second  # nothing has counted yet, so still free
+    assert svc.team(db, person, date(2027, 3, 11))["transfers_left"] == 3
+    with pytest.raises(svc.TeamError, match="3 transfers left and this needs 11"):
+        svc.save(db, person, first, date(2027, 3, 11))
+    assert svc.team(db, person, date(2027, 3, 11))["players"] == second
+
+
+@pytest.mark.parametrize("first,made,on,left", [
+    (date(2027, 1, 1), {}, date(2027, 1, 31), 3),
+    (date(2027, 1, 1), {(2027, 1): 1}, date(2027, 2, 1), 5),
+    (date(2027, 1, 1), {}, date(2027, 6, 1), 6),                              # never more than six held
+    (date(2027, 1, 1), {(2027, 3): 6}, date(2027, 4, 2), 3),
+    (date(2027, 1, 1), {(2027, 1): 3, (2027, 2): 3}, date(2027, 2, 28), 0),
+    (date(2027, 11, 20), {}, date(2027, 12, 1), 6),
+    (date(2027, 12, 5), {(2027, 12): 2}, date(2028, 1, 1), 4),                # over a year's end
+    (date(2027, 2, 1), {}, date(2027, 1, 31), 3),                             # before it counts
+])
+def test_transfers_left(first, made, on, left):
+    assert svc.transfers_left(first, made, on) == left
+
+
+def _swap(db, person, on, *pairs):  # noqa: F811
+    now = svc.team(db, person, on)["players"]
+    return svc.save(db, person, [dict(pairs).get(p, p) for p in now], on)
+
+
+def test_transfers_count_from_tomorrow_and_the_past_stays(db, pool, person):  # noqa: F811
+    first, second = pool
+    svc.save(db, person, first, BEFORE)
+    day = date(2027, 1, 20)
+    t = _swap(db, person, day, (1, 21), (2, 22))
+    assert t["transfers_left"] == 1 and t["today"] == {"in": [21, 22], "out": [1, 2]}
+    t = _swap(db, person, day, (22, 2), (3, 23))  # changing your mind the same day: 2 is back, 3 goes instead
+    assert t["transfers_left"] == 1 and t["today"] == {"in": [21, 23], "out": [1, 3]}
+    assert svc.save(db, person, first, day)["today"] is None and svc.team(db, person, day)["transfers_left"] == 3  # undone
+    _swap(db, person, day, (1, 21))
+    after = svc.team(db, person, date(2027, 1, 21))
+    assert after["today"] is None and after["transfers_left"] == 2 and 21 in after["players"] and 1 not in after["players"]
+    spells = {r[0]: (r[1], r[2]) for r in db.execute(text("SELECT pid, from_day, to_day FROM fantasy_team_players WHERE pid IN (1, 21)"))}
+    assert spells == {1: (date(2027, 1, 1), day), 21: (date(2027, 1, 21), None)}
+    _swap(db, person, date(2027, 1, 25), (21, 1))  # and he can come back later, as another transfer
+    assert svc.team(db, person, date(2027, 1, 26))["transfers_left"] == 1
+    assert db.execute(text("SELECT COUNT(*) FROM fantasy_team_players WHERE pid = 1")).scalar() == 2
+
+
+def test_running_out_and_breaking_the_rules(db, pool, person):  # noqa: F811
+    svc.save(db, person, pool[0], BEFORE)
+    day = date(2027, 1, 20)
+    with pytest.raises(svc.TeamError, match="3 transfers left and this needs 4, so put someone back"):
+        _swap(db, person, day, (1, 21), (2, 22), (3, 23), (4, 24))
+    _swap(db, person, day, (1, 21), (2, 22), (3, 23))
+    with pytest.raises(svc.TeamError, match="no transfers left and this needs 1"):
+        _swap(db, person, date(2027, 1, 21), (4, 24))
+    assert _swap(db, person, date(2027, 2, 1), (4, 24))["transfers_left"] == 2
+    with pytest.raises(svc.TeamError, match="keepers"):  # a transfer must still leave a legal 11
+        _swap(db, person, date(2027, 2, 2), (21, 25))
 
 
 @pytest.mark.parametrize("change,says", [

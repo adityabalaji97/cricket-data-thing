@@ -2,8 +2,8 @@
 Leagues: friends, an invite link and a table (FANTASY_PLAN.md F6; routes in routers/fantasy.py, tables in migration 046).
 
 A person has one 11 for the year game, and it plays in every league they are in. The table ranks by Impact and shows Classic
-beside it. Members see each other's team names and scores: never a name or email, and not each other's players (F8 shows
-those once the game is on). Whoever joined first runs the league: they can remove people and change the link.
+beside it. Members see each other's team names and scores, never a name or email; once the game
+is on they also see each other's players and days (member), but never a transfer that is still to come. Whoever joined first runs the league: they can remove people and change the link.
 
 Scores come from services/fantasy_captains.team_days, captains doubled.
 """
@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import re
 import secrets
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
-from services.fantasy_captains import team_days
+from services.fantasy_captains import breakdown, team_days
 from services.fantasy_teams import GAME, SEASON, STARTS
 from services.fantasy_teams import TeamError as LeagueError
+from services.fantasy_teams import today
 
 MOST_MEMBERS, MOST_LEAGUES = 100, 20
 ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o or 1/l/i: a code can be read out
@@ -153,6 +155,21 @@ def table(db, user_id: int, league: int) -> Dict[str, Any]:
             "table": [{"member": r["id"], "team_name": r["team_name"], "you": r["user_id"] == user_id, "runs": r["runs"],
                        "picked": r["picked"], "rank": r.get("rank"), "impact": round(r["impact"], 1), "classic": r["classic"],
                        "played": r["played"]} for r in _scores(db, [league])]}
+
+
+def member(db, user_id: int, league: int, who: int, on: Optional[date] = None) -> Dict[str, Any]:
+    """Another member's score taken apart. Their 11 stays hidden until the game starts, so nobody can copy it."""
+    _member(db, league, user_id)
+    row = db.execute(text("""SELECT m.team_name, m.user_id, t.id AS team FROM fantasy_members m
+        LEFT JOIN fantasy_teams t ON t.user_id = m.user_id AND t.game = :g AND t.season = :s WHERE m.id = :m AND m.league_id = :l"""),
+                     {"m": who, "l": league, "g": GAME, "s": SEASON}).mappings().first()
+    if not row:
+        raise LeagueError("They aren't in this league any more.", 404)
+    on = on or today()
+    if on < STARTS and row["user_id"] != user_id:
+        raise LeagueError("You can see each other's 11s once the game starts on 1 January.", 403)
+    return {"team_name": row["team_name"], "you": row["user_id"] == user_id, **(breakdown(db, row["team"], on) if row["team"] else
+                                                                                {"impact": 0, "classic": 0, "players": [], "days": []})}
 
 
 def rename(db, user_id: int, league: int, team_name: str) -> None:

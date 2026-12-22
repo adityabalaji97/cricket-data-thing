@@ -82,7 +82,8 @@ const LeaguePage = () => {
           <Box key={r.member} sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 60, py: 0.75, borderTop: `1px solid ${colors.border}` }}>
             <Box sx={{ fontSize: 15, color: colors.textLo }}>{r.rank || ''}</Box>
             <Box sx={{ minWidth: 0 }}>
-              <Box sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere', color: r.you ? colors.accent : colors.textHi }}>{r.team_name}</Box>
+              <Box component={r.picked && (started || r.you) ? Link : 'div'} to={`/fantasy/league/${id}/team/${r.member}`}
+                sx={{ display: 'block', py: r.picked && (started || r.you) ? '11px' : 0, my: r.picked && (started || r.you) ? '-11px' : 0, fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere', textDecoration: 'none', color: r.you ? colors.accent : colors.textHi }}>{r.team_name}</Box>
               <Box sx={{ fontSize: 13, color: colors.textLo }}>{[r.runs ? (r.you ? 'You run the league' : 'Runs the league') : r.you && 'You', !r.picked && 'No 11 yet'].filter(Boolean).join('. ')}</Box>
             </Box>
             <Box sx={{ textAlign: 'right', fontFamily: fonts.display, fontWeight: 700, fontSize: by === 'impact' ? 20 : 16, color: r.picked ? (r.impact < 0 ? '#ef6a6e' : colors.textHi) : colors.textFaint }}>{signed1(r.impact)}</Box>
@@ -90,7 +91,7 @@ const LeaguePage = () => {
           </Box>
         ))}
       </Box>
-      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact decides the winner: runs your players added or saved for their side. Scores update every morning.</Text>
+      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact decides the winner: runs your players added or saved for their side. Scores update every morning.{started ? ' Tap a team to see its players.' : ''}</Text>
 
       <Invite league={league} onNewLink={league.runs ? () => act('link') : null} />
 

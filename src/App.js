@@ -59,6 +59,7 @@ const AccountPage = lazyWithRetry(() => import('./components/account/AccountPage
 const PickPage = lazyWithRetry(() => import('./components/fantasy/PickPage'));
 const FantasyHome = lazyWithRetry(() => import('./components/fantasy/FantasyHome'));
 const CaptainPage = lazyWithRetry(() => import('./components/fantasy/CaptainPage'));
+const ScoresPage = lazyWithRetry(() => import('./components/fantasy/ScoresPage'));
 const LeaguePage = lazyWithRetry(() => import('./components/fantasy/LeaguePage'));
 const JoinPage = lazyWithRetry(() => import('./components/fantasy/JoinPage'));
 const PrivacyPage = lazyWithRetry(() => import('./components/account/PrivacyPage'));
@@ -785,6 +786,8 @@ const AppContent = () => {
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/fantasy" element={<FantasyHome />} />
         <Route path="/fantasy/pick" element={<PickPage />} />
+        <Route path="/fantasy/scores" element={<ScoresPage />} />
+        <Route path="/fantasy/league/:id/team/:member" element={<ScoresPage />} />
         <Route path="/fantasy/captain" element={<CaptainPage />} />
         <Route path="/fantasy/league/:id" element={<LeaguePage />} />
         <Route path="/fantasy/join/:code" element={<JoinPage />} />
