@@ -567,7 +567,8 @@ SA20, T20 Blast, The Hundred, T20Is; men's ODIs since 2000). Line/length/shot da
 2015 and is patchier than the rest.
 
 When you share results, credit them: "Data: Hindsight (hindsightcricket.com); ball-by-ball tracking by Himanish
-Ganjoo & TechRadar; scorecards from Cricsheet." Impact, RAA and WPA follow Himanish Ganjoo's T20 Primer.
+Ganjoo & TechRadar; scorecards from Cricsheet." Impact, RAA and WPA follow Himanish Ganjoo's T20 Primer,
+except that a bowler's Impact and WPA include his wides.
 
 How to use the tools:
 1. Resolve names first with find_entities — player, team and venue names must match the data
@@ -607,7 +608,8 @@ includes a link to open the same query on the Hindsight website — mention it t
    with Himanish Ganjoo's T20 Primer method and returned on every query_cricket_data row:
    impact (runs added to the team's projected total; impact_per_100, impact_per_innings),
    raa / waa (runs and wickets above average for the game state; *_per_100), wpa (win
-   probability added, 1.0 = one match won) and avg_leverage. Their sign is the
+   probability added, 1.0 = one match won) and avg_leverage. A bowler's impact and wpa include
+   his wides (a batter's leave them out, and so did the Primer's own tables; raa and waa have no value on a wide). Their sign is the
    metrics_perspective: by default the batting side, or the bowling side when grouped by bowler
    (and not batter). For any bowler question grouped by something else (match, phase, bucket),
    pass metrics_perspective='bowling'. Every result states its perspective, e.g. "raa (bowling
@@ -1060,10 +1062,10 @@ def get_query_options(
             "basic": ["balls", "runs", "wickets", "average", "strike_rate", "economy", "dot_percentage",
                       "boundary_percentage", "control_percentage", "fours", "sixes", "percent_balls"],
             "contextual_t20": {
-                "impact": "runs added to the team's projected total (DL-based), also impact_per_100 / impact_per_innings",
+                "impact": "runs added to the team's projected total (DL-based), also impact_per_100 / impact_per_innings; the bowling view includes wides, the batting view doesn't",
                 "raa": "runs above average for the game state, also raa_per_100",
                 "waa": "wickets above average for the game state, also waa_per_100",
-                "wpa": "win probability added; 1.0 = one match won",
+                "wpa": "win probability added; 1.0 = one match won; the bowling view includes wides, the batting view doesn't",
                 "avg_leverage": "average stakes per ball (win-probability gap between a six and a wicket)",
                 "coverage": "men's T20 from 2015, not The Hundred; batting side, or bowling side when grouped by bowler",
             },

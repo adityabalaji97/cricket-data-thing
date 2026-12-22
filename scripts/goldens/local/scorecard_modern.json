@@ -2795,7 +2795,7 @@
             "economy": 9.5,
             "figures": "4.0-0-38",
             "id": "jacob-duffy",
-            "impact": -10.7,
+            "impact": -13.7,
             "legal_balls": 24,
             "links": {
               "batting_card_id": null
@@ -2806,7 +2806,7 @@
             "style": "RFM",
             "team": "Royal Challengers Bengaluru",
             "wickets": 0,
-            "wpa": -0.083
+            "wpa": -0.106
           },
           {
             "balls": 24,
@@ -3541,7 +3541,7 @@
             "economy": 9.2,
             "figures": "4.0-0-37",
             "id": "josh-hazlewood",
-            "impact": 6.8,
+            "impact": 5.8,
             "legal_balls": 24,
             "links": {
               "batting_card_id": null
@@ -3552,7 +3552,7 @@
             "style": "RFM",
             "team": "Royal Challengers Bengaluru",
             "wickets": 2,
-            "wpa": 0.055
+            "wpa": 0.047
           },
           {
             "balls": 24,
@@ -6243,7 +6243,7 @@
             "economy": 9.0,
             "figures": "4.0-0-36",
             "id": "mohammed-siraj",
-            "impact": -2.4,
+            "impact": -3.4,
             "legal_balls": 24,
             "links": {
               "batting_card_id": null
@@ -6254,7 +6254,7 @@
             "style": "RF",
             "team": "Gujarat Titans",
             "wickets": 1,
-            "wpa": -0.072
+            "wpa": -0.075
           },
           {
             "balls": 18,

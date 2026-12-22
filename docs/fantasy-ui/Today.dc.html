@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Year game, match day</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#0a0c11}
+a{color:#b6f24a;text-decoration:none}a:hover{color:#c8f56f}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0a0c11; color: #f3f4f6; font-family: Barlow, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px 10px; border-bottom: 1px solid #1b1e23">
+    <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 20px">My year</div>
+    <a href="Pick.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500">3 transfers left</a>
+  </header>
+  <main style="flex: 1; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 27px; line-height: 1.15">{{ headline }}</h1>
+      <p style="margin: 0; font-size: 14px; line-height: 1.4; color: #9aa1ac">{{ subline }}</p>
+    </div>
+    <div role="radiogroup" aria-label="Captain for today" style="display: flex; flex-direction: column">
+      <sc-for list="{{ players }}" as="p" hint-placeholder-count="5">
+        <button type="button" role="radio" aria-checked="{{ p.on }}" onClick="{{ p.tap }}" style="display: grid; grid-template-columns: minmax(0, 1fr) 82px; align-items: center; min-height: 64px; width: 100%; padding: 0; border: 0; border-top: 1px solid #1b1e23; background: none; text-align: left; color: #f3f4f6">
+          <span><span style="display: block; font-size: 17px; font-weight: 600; color: {{ p.nameInk }}">{{ p.name }}</span><span style="display: block; font-size: 13px; color: #9aa1ac; margin-top: 2px">{{ p.sub }}</span></span>
+          <span style="text-align: right"><span style="display: block; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: {{ p.size }}; font-variant-numeric: tabular-nums; color: {{ p.ink }}">{{ p.right }}</span><span style="display: block; font-size: 12px; color: #9aa1ac">{{ p.under }}</span></span>
+        </button>
+      </sc-for>
+    </div>
+    <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #c3c8d0">{{ note }}</p>
+    <div style="margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #1b1e23; padding-top: 14px">
+      <div>
+        <div style="font-size: 13px; color: #9aa1ac">Impact this year</div>
+        <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; color: #b6f24a">{{ total }}</div>
+      </div>
+      <div style="text-align: right">
+        <div style="font-size: 13px; color: #9aa1ac">Classic</div>
+        <div style="font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 3px">{{ classic }}</div>
+      </div>
+    </div>
+    <button type="button" onClick="{{ flip }}" style="min-height: 52px; border: 0; border-radius: 10px; background: #b6f24a; color: #0a0c11; font-size: 16px; font-weight: 600">{{ button }}</button>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { cap: 'Ishan Kishan', done: false }; }
+  renderVals() {
+    const { cap, done } = this.state;
+    const d = [
+      ['Ishan Kishan', 'India v New Zealand', '103 (43)', 49.5, 213], ['Jasprit Bumrah', 'India v New Zealand', '0 for 58 in 4 overs', -37.8, 2],
+      ['Dewald Brevis', 'South Africa v West Indies', '17 (10)', 0, 37], ['George Linde', 'South Africa v West Indies', '17 (9), 0 for 9 in 2 overs', 11.2, 43], ['Tristan Stubbs', 'South Africa v West Indies', '10 (5)', 0.7, 20]
+    ];
+    const f = (n) => (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n).toFixed(1);
+    const day = d.reduce((a, r) => a + r[3] * (r[0] === cap ? 2 : 1), 0), cls = d.reduce((a, r) => a + r[4] * (r[0] === cap ? 2 : 1), 0);
+    const last = cap.split(' ').slice(-1)[0], capPts = d.find((r) => r[0] === cap)[3];
+    return {
+      headline: done ? `${f(day)} today with ${last} as captain` : '5 of your 11 play today',
+      subline: done ? '31 January 2026. Captain counts double.' : 'Pick a captain before the first ball. He counts double, up or down.',
+      players: d.map((r) => { const on = r[0] === cap, v = r[3] * (on ? 2 : 1);
+        return { name: r[0], sub: done ? r[2] : r[1], on, tap: () => { if (!done) this.setState({ cap: r[0] }); }, nameInk: on ? '#b6f24a' : '#f3f4f6', size: done ? '20px' : '15px',
+          right: done ? f(v) : on ? 'Captain' : 'Make captain', under: done ? (on ? 'Captain' : `Classic ${r[4]}`) : '', ink: done ? (v < 0 ? '#ef6a6e' : '#f3f4f6') : on ? '#b6f24a' : '#9aa1ac' }; }),
+      note: done ? (capPts > 20 ? `Doubling ${last} was worth ${f(capPts)}. With Bumrah as captain, your day would have been ${f(d.reduce((a, r) => a + r[3], 0) - 37.8)}.` : `Doubling ${last} was worth ${f(capPts)}. Kishan would have been the best pick, at +49.5.`)
+        : 'Forget to choose, and the highest player in your captain order who plays today gets it.',
+      total: f(159.6 + (done ? day : 0)), classic: (2752 + (done ? cls : 0)).toLocaleString('en-IN'), button: done ? 'Try another captain' : 'See how the day went', flip: () => this.setState({ done: !done })
+    };
+  }
+}
+</script>
+</body>
+</html>

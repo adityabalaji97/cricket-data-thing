@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Backfill match_players (migration 020) from Cricsheet's full archives: the playing XI of every men's T20 and ODI in
-`matches`, whatever source loaded the match. Idempotent (upsert). The nightly Cricsheet step keeps it current after.
+Backfill match_players (migration 020) and match_fielding (042) from Cricsheet's full archives: the playing XI of every
+men's T20 and ODI in `matches`, and what each fielder did, whatever source loaded the match. Idempotent. The nightly Cricsheet step keeps it current after.
 
     python scripts/backfill_match_players.py                       # the archives below, against DATABASE_URL
     python scripts/backfill_match_players.py --zip path/or/url.zip --dry-run
@@ -53,7 +53,7 @@ def main() -> int:
     from sqlalchemy import text
 
     from database import get_database_connection
-    from load_cricsheet import NameResolver, _fetch, read_people_register, write_playing_xis
+    from load_cricsheet import NameResolver, _fetch, read_people_register, write_fielding, write_playing_xis
 
     register = read_people_register()
     _, SessionLocal = get_database_connection()
@@ -77,6 +77,7 @@ def main() -> int:
                     continue
                 name_of = NameResolver.build(session, batch, register)
                 total += write_playing_xis(session, batch, name_of)
+                write_fielding(session, batch, name_of, register)
                 session.commit()
             finally:
                 session.close()

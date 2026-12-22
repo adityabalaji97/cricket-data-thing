@@ -1,0 +1,15 @@
+{
+  "size": 11,
+  "roles": {
+    "WK": { "min": 1, "max": 4, "one": "a keeper", "many": "keepers" },
+    "BAT": { "min": 3, "max": 6, "one": "a batter", "many": "batters" },
+    "AR": { "min": 1, "max": 4, "one": "an all-rounder", "many": "all-rounders" },
+    "BOWL": { "min": 3, "max": 6, "one": "a bowler", "many": "bowlers" }
+  },
+  "games": {
+    "year": { "credits": 100, "side": "country", "side_max": 5, "overseas_max": null },
+    "tournament": { "credits": 100, "side": "team", "side_max": 7, "overseas_max": null },
+    "match": { "credits": 100, "side": "team", "side_max": 7, "overseas_max": null },
+    "draft": { "credits": null, "side": "team", "side_max": 7, "overseas_max": null }
+  }
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My team</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#0a0c11}
+a{color:#b6f24a;text-decoration:none}a:hover{color:#c8f56f}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0a0c11; color: #f3f4f6; font-family: Barlow, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px 10px; border-bottom: 1px solid #1b1e23">
+    <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 20px">My team</div>
+    <a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500">Table</a>
+  </header>
+  <sc-if value="{{ viewing }}" hint-placeholder-val="{{ true }}">
+  <main style="flex: 1; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 25px; line-height: 1.15">5 of your 7 helped their side in week 4</h1>
+      </div>
+      <div style="text-align: right; flex: none">
+        <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1; color: #b6f24a">+67.0</div>
+        <div style="font-size: 13px; color: #c3c8d0; margin-top: 5px">Classic 759</div>
+      </div>
+    </div>
+    <div style="border-top: 1px solid #1b1e23">
+      <sc-for list="{{ starters }}" as="p" hint-placeholder-count="7">
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 92px 50px 40px; column-gap: 8px; align-items: center; min-height: 54px; border-bottom: 1px solid {{ p.rule }}">
+          <div style="min-width: 0">
+            <div style="font-size: 15px; font-weight: 600">{{ p.name }}</div>
+            <div style="font-size: 12px; color: #9aa1ac; margin-top: 1px">{{ p.note }}</div>
+          </div>
+          <div aria-hidden="true" style="position: relative; height: 8px">
+            <span style="position: absolute; left: 30px; top: -5px; width: 1px; height: 18px; background: #3a4150"></span>
+            <span style="position: absolute; top: 0; height: 8px; border-radius: 2px; left: {{ p.left }}; width: {{ p.width }}; background: {{ p.color }}"></span>
+          </div>
+          <div style="text-align: right; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; color: {{ p.ink }}">{{ p.imp }}</div>
+          <div style="text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: #c3c8d0">{{ p.cls }}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9aa1ac; margin-top: -6px"><span>Bars show Impact</span><span>Impact, then Classic</span></div>
+    <section style="display: flex; flex-direction: column; gap: 6px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600">Bench</h2>
+      <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #c3c8d0">Dan Lawrence +8.9, not used. Lion-Cachet and Milne came in for Mujeeb and du Plessis, who didn't play.</p>
+    </section>
+    <button type="button" onClick="{{ openEdit }}" style="margin-top: auto; min-height: 52px; border: 0; border-radius: 10px; background: #b6f24a; color: #0a0c11; font-size: 16px; font-weight: 600">Set next week's 7</button>
+  </main>
+  </sc-if>
+  <sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+  <main style="flex: 1; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 25px; line-height: 1.15">Pick 7 for week 5</h1>
+      <p style="margin: 0; font-size: 14px; color: #9aa1ac">6 of your 10 have a match left. Locks 23 Jan at the first ball.</p>
+    </div>
+    <div style="display: flex; flex-direction: column">
+      <sc-for list="{{ squad }}" as="q" hint-placeholder-count="10">
+        <button type="button" aria-pressed="{{ q.on }}" onClick="{{ q.tap }}" style="display: grid; grid-template-columns: minmax(0, 1fr) 70px; align-items: center; width: 100%; min-height: 55px; padding: 0; border: 0; border-top: 1px solid #1b1e23; background: none; text-align: left; color: #f3f4f6">
+          <span><span style="display: block; font-size: 15px; font-weight: 600; color: {{ q.ink }}">{{ q.name }}</span><span style="display: block; font-size: 12px; color: #9aa1ac; margin-top: 1px">{{ q.note }}</span></span>
+          <span style="text-align: right; font-size: 14px; font-weight: 600; color: {{ q.act }}">{{ q.label }}</span>
+        </button>
+      </sc-for>
+    </div>
+    <button type="button" onClick="{{ closeEdit }}" style="margin-top: auto; min-height: 52px; border: 0; border-radius: 10px; background: #b6f24a; color: #0a0c11; font-size: 16px; font-weight: 600">{{ save }}</button>
+  </main>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { edit: false, on: ['Dewald Brevis', 'Tristan Stubbs', 'Adam Milne', 'Mujeeb Ur Rahman', 'Dan Lawrence', 'Keagan Lion-Cachet', 'Kagiso Rabada'] }; }
+  renderVals() {
+    const on = this.state.on;
+    const sq = [['Dewald Brevis', 'Final, 25 Jan'], ['Tristan Stubbs', 'v Paarl Royals, 23 Jan'], ['Adam Milne', 'v Paarl Royals, 23 Jan'], ['Mujeeb Ur Rahman', 'v Sunrisers Eastern Cape, 23 Jan'], ['Dan Lawrence', 'v Sunrisers Eastern Cape, 23 Jan'], ['Keagan Lion-Cachet', 'v Sunrisers Eastern Cape, 23 Jan'], ['Kagiso Rabada', 'MI Cape Town are out'], ['Reeza Hendricks', 'MI Cape Town are out'], ['Imran Tahir', 'Joburg Super Kings are out'], ['Faf du Plessis', 'Joburg Super Kings are out']];
+    const squad = sq.map((r) => { const y = on.includes(r[0]); return { name: r[0], note: r[1], on: y, label: y ? 'Starting' : 'Bench', act: y ? '#b6f24a' : '#9aa1ac', ink: y ? '#f3f4f6' : '#c3c8d0',
+      tap: () => this.setState({ on: y ? on.filter((n) => n !== r[0]) : on.length < 7 ? on.concat(r[0]) : on }) }; });
+    const d = [
+      ['Dewald Brevis', '53 (47) and 75 (38)', 40.2, 254], ['Kagiso Rabada', '2 wickets in 2 matches', 20.3, 88],
+      ['Imran Tahir', '2 wickets', 19.3, 83], ['Reeza Hendricks', '41 (43) and 70 (44)', 6.1, 186],
+      ['Keagan Lion-Cachet', 'In for Mujeeb', 1.9, 24], ['Adam Milne', 'In for du Plessis', -8.5, 59],
+      ['Tristan Stubbs', '4 (6), 1 (1) and 26 (22)', -12.3, 65]
+    ];
+    const k = 60 / 40.2;
+    return { squad, editing: this.state.edit, viewing: !this.state.edit, openEdit: () => this.setState({ edit: true }), closeEdit: () => { if (on.length === 7) this.setState({ edit: false }); },
+      save: on.length === 7 ? 'Save lineup' : 'Pick ' + (7 - on.length) + ' more', starters: d.map((r, i) => ({ name: r[0], note: r[1], cls: r[3], imp: (r[2] > 0 ? '+' : '\u2212') + Math.abs(r[2]).toFixed(1),
+      left: (r[2] >= 0 ? 31 : 30 + r[2] * k) + 'px', width: Math.max(2, Math.abs(r[2]) * k) + 'px',
+      color: r[2] >= 0 ? '#b6f24a' : '#ef6a6e', ink: r[2] >= 0 ? '#f3f4f6' : '#ef6a6e', rule: i === d.length - 1 ? 'transparent' : '#1b1e23' })) };
+  }
+}
+</script>
+</body>
+</html>

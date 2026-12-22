@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily Picks result</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#0a0c11}
+a{color:#b6f24a;text-decoration:none}a:hover{color:#c8f56f}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0a0c11; color: #f3f4f6; font-family: Barlow, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px 10px; border-bottom: 1px solid #1b1e23">
+    <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 20px">Daily Picks</div>
+    <a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500">Table</a>
+  </header>
+  <main style="flex: 1; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <h1 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.08">4 of my 6 had a positive Impact</h1>
+      <p style="margin: 0; font-size: 14px; line-height: 1.4; color: #9aa1ac">Pretoria Capitals v Sunrisers Eastern Cape, SA20 final, 25 Jan 2026</p>
+      <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px">
+        <span style="height: 12px; border-radius: 3px; background: #b6f24a"></span><span style="height: 12px; border-radius: 3px; background: #b6f24a"></span><span style="height: 12px; border-radius: 3px; background: #b6f24a"></span><span style="height: 12px; border-radius: 3px; background: #b6f24a"></span><span style="height: 12px; border-radius: 3px; background: #ef6a6e"></span><span style="height: 12px; border-radius: 3px; background: #ef6a6e"></span>
+      </div>
+      <div style="display: flex; align-items: baseline; justify-content: space-between">
+        <span style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 30px; color: #b6f24a">+112.2 Impact</span>
+        <span style="font-size: 15px; color: #c3c8d0">708 Classic</span>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column">
+      <a href="Player.dc.html" style="display: grid; grid-template-columns: minmax(0, 1fr) 64px 48px; align-items: center; min-height: 58px; border-bottom: 1px solid #1b1e23; color: #f3f4f6">
+        <span><span style="display: block; font-size: 16px; font-weight: 600">Dewald Brevis <span style="color: #b6f24a; font-size: 13px">Captain, double</span></span><span style="display: block; font-size: 13px; color: #9aa1ac; margin-top: 1px">101 (56). See why</span></span>
+        <span style="text-align: right; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 19px">+81.0</span>
+        <span style="text-align: right; font-size: 14px; color: #c3c8d0">402</span>
+      </a>
+      <sc-for list="{{ picks }}" as="p" hint-placeholder-count="5">
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px 48px; align-items: center; min-height: 56px; border-bottom: 1px solid #1b1e23">
+          <span><span style="display: block; font-size: 16px; font-weight: 600">{{ p.name }}</span><span style="display: block; font-size: 13px; color: #9aa1ac; margin-top: 1px">{{ p.note }}</span></span>
+          <span style="text-align: right; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 19px; color: {{ p.ink }}">{{ p.imp }}</span>
+          <span style="text-align: right; font-size: 14px; color: #c3c8d0">{{ p.cls }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <button type="button" style="margin-top: auto; min-height: 52px; border: 0; border-radius: 10px; background: #b6f24a; color: #0a0c11; font-family: inherit; font-size: 16px; font-weight: 600">Share result</button>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { picks: [['Marco Jansen', '3 for 10', '+29.0', 119], ['Tristan Stubbs', '63 (41)', '+23.0', 111], ['Lungi Ngidi', '1 for 30', '+9.7', 42],
+      ['Quinton de Kock', '18 (15)', '\u22122.3', 32], ['James Coles', '1 (5), 0 for 31', '\u221228.2', 2]]
+      .map((r) => ({ name: r[0], note: r[1], imp: r[2], cls: r[3], ink: r[2][0] === '+' ? '#f3f4f6' : '#ef6a6e' })) };
+  }
+}
+</script>
+</body>
+</html>

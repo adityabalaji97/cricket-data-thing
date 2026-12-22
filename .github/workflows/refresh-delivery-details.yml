@@ -139,6 +139,13 @@ jobs:
         continue-on-error: true
         run: python scripts/apply_namesake_names.py
 
+      # Fantasy points (services/fantasy_scoring.py, migration 042): Impact and Classic per player for counted matches of
+      # the last 7 days, and any still short of Impact or fielding. After the Primer metrics, Cricsheet's fielding and
+      # the player ids it reads. A second run changes nothing.
+      - name: Fantasy points
+        continue-on-error: true
+        run: python scripts/build_fantasy_points.py
+
       # Partnership stands (migration 016) for matches loaded above: the pair at the crease, rebuilt
       # from the striker sequence because the feed's non_striker is unreliable around wickets. After
       # the alias refresh (names are canonical); a rename via the alias scripts needs --full.

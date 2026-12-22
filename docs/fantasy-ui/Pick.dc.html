@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pick your 11</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#0a0c11}
+a{color:#b6f24a;text-decoration:none}a:hover{color:#c8f56f}
+button,input{font-family:inherit}button{cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #0a0c11; color: #f3f4f6; font-family: Barlow, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <header style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 14px">
+      <div>
+        <h1 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 25px; line-height: 1.15">{{ headline }}</h1>
+        <p aria-live="polite" style="margin: 4px 0 0; font-size: 14px; line-height: 1.35; min-height: 38px; color: {{ hintInk }}">{{ hint }}</p>
+      </div>
+      <div style="text-align: right; flex: none">
+        <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; color: {{ leftInk }}">{{ left }}</div>
+        <div style="font-size: 12px; color: #9aa1ac; margin-top: 4px">credits left</div>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px">
+      <sc-for list="{{ slots }}" as="s" hint-placeholder-count="11">
+        <button type="button" aria-label="{{ s.aria }}" onClick="{{ s.tap }}" style="min-height: 44px; padding: 5px 0 0; border: 0; border-top: 2px solid {{ s.line }}; background: none; text-align: left; color: {{ s.ink }}">
+          <span style="display: block; font-size: 13px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ s.name }}</span>
+          <span style="display: block; font-size: 12px; color: #9aa1ac; margin-top: 2px">{{ s.sub }}</span>
+        </button>
+      </sc-for>
+      <button type="button" onClick="{{ fill }}" style="min-height: 44px; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; font-weight: 600; color: #b6f24a">{{ fillLabel }}</button>
+    </div>
+    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #1b1e23">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+        <button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.tap }}" style="min-height: 46px; padding: 0; border: 0; border-bottom: 2px solid {{ t.line }}; background: none; text-align: left; color: {{ t.ink }}">
+          <span style="display: block; font-size: 14px; font-weight: 600">{{ t.label }}</span>
+          <span style="display: block; font-size: 12px; color: {{ t.countInk }}">{{ t.count }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </header>
+  <main style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px">
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="7">
+      <button type="button" aria-pressed="{{ r.on }}" aria-label="{{ r.aria }}" onClick="{{ r.tap }}" style="width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 54px 44px 28px; column-gap: 8px; align-items: center; min-height: 58px; padding: 0; border: 0; border-bottom: 1px solid #1b1e23; background: none; text-align: left; color: {{ r.ink }}">
+        <span style="min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600">{{ r.name }}</span><span style="display: block; font-size: 12px; color: #9aa1ac; margin-top: 1px">{{ r.sub }}</span></span>
+        <span style="text-align: right"><span style="display: block; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: {{ r.impInk }}">{{ r.imp }}</span><span style="display: block; font-size: 11px; color: #9aa1ac">Impact</span></span>
+        <span style="text-align: right; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums">{{ r.price }}</span>
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" style="justify-self: end"><circle cx="11" cy="11" r="10" fill="{{ r.dot }}" stroke="{{ r.ring }}" stroke-width="1.5"></circle><path d="{{ r.icon }}" fill="none" stroke="{{ r.mark }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
+    </sc-for>
+    <p style="margin: 0; padding: 14px 0 18px; font-size: 12px; line-height: 1.45; color: #9aa1ac">Impact and matches are from 2026, nine leagues and top-12 T20Is. Prices are a first draft.</p>
+  </main>
+  <footer style="padding: 12px 20px 18px; border-top: 1px solid #1b1e23">
+    <button type="button" disabled="{{ notReady }}" onClick="{{ save }}" style="width: 100%; min-height: 52px; border: 0; border-radius: 10px; font-size: 16px; font-weight: 600; background: {{ saveBg }}; color: {{ saveInk }}">{{ saveLabel }}</button>
+  </footer>
+  <sc-if value="{{ signIn }}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Sign in to save" style="position: absolute; left: 0; right: 0; bottom: 0; background: #101319; border-top: 1px solid #2a2d33; padding: 24px 20px 22px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 24px">Your 11 is ready. Sign in to keep it.</h2>
+      <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #c3c8d0">Hindsight uses your name and email to hold your team. Your friends see your team name only.</p>
+      <a href="Today.dc.html" style="min-height: 52px; border-radius: 10px; background: #f3f4f6; color: #0a0c11; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Continue with Google</a>
+      <button type="button" onClick="{{ closeSign }}" style="min-height: 44px; border: 0; background: none; color: #c3c8d0; font-size: 15px; font-weight: 500">Keep editing</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { mine: ['Vaibhav Sooryavanshi', 'Dewald Brevis', 'Tristan Stubbs', 'Marcus Stoinis', 'George Linde', 'Jasprit Bumrah', 'Mohammed Siraj'], tab: 'WK', note: '', sign: false };
+  }
+  pool() {
+    return [
+      ['Ishan Kishan', 'WK', 'India', 48, 283, 12.5], ['Quinton de Kock', 'WK', 'South Africa', 40, 95, 11.5], ['Kusal Mendis', 'WK', 'Sri Lanka', 30, 105, 11], ['Sanju Samson', 'WK', 'India', 40, 51, 10.5], ['Tim Seifert', 'WK', 'New Zealand', 52, 9, 10.5], ['Lhuan-dre Pretorius', 'WK', 'South Africa', 26, 39, 9.5],
+      ['Finn Allen', 'BAT', 'New Zealand', 54, 316, 12.5], ['Abhishek Sharma', 'BAT', 'India', 50, 300, 12.5], ['Vaibhav Sooryavanshi', 'BAT', 'India', 25, 308, 12], ['Mitchell Marsh', 'BAT', 'Australia', 34, 224, 12], ['Harry Brook', 'BAT', 'England', 19, 198, 11.5], ['Dewald Brevis', 'BAT', 'South Africa', 28, 112, 11], ['Tilak Varma', 'BAT', 'India', 42, 48, 10.5], ['Pathum Nissanka', 'BAT', 'Sri Lanka', 27, 12, 8.5], ['Tristan Stubbs', 'BAT', 'South Africa', 26, 3, 8], ['Tim David', 'BAT', 'Australia', 27, -12, 7.5], ['Jacob Bethell', 'BAT', 'England', 18, -1, 6.5], ['Babar Azam', 'BAT', 'Pakistan', 32, -46, 6.5],
+      ['Shadab Khan', 'AR', 'Pakistan', 39, 292, 12.5], ['Jason Holder', 'AR', 'West Indies', 55, 79, 12], ['Marcus Stoinis', 'AR', 'Australia', 38, 109, 11], ['Azmatullah Omarzai', 'AR', 'Afghanistan', 30, 122, 10.5], ['Sam Curran', 'AR', 'England', 22, 125, 9.5], ['George Linde', 'AR', 'South Africa', 21, 63, 8], ['Mitchell Santner', 'AR', 'New Zealand', 21, 48, 7.5], ['Ravindra Jadeja', 'AR', 'India', 13, 72, 6.5], ['Nitish Kumar Reddy', 'AR', 'India', 24, -33, 5],
+      ['Sunil Narine', 'BOWL', 'West Indies', 52, 595, 12.5], ['Rashid Khan', 'BOWL', 'Afghanistan', 44, 155, 12.5], ['Jasprit Bumrah', 'BOWL', 'India', 28, 187, 12], ['Jofra Archer', 'BOWL', 'England', 29, 169, 12], ['Bhuvneshwar Kumar', 'BOWL', 'India', 20, 213, 11.5], ['Kagiso Rabada', 'BOWL', 'South Africa', 31, 100, 10.5], ['Noor Ahmad', 'BOWL', 'Afghanistan', 37, 71, 10.5], ['Mohammed Siraj', 'BOWL', 'India', 17, 31, 7.5], ['Yuzvendra Chahal', 'BOWL', 'India', 12, 42, 7], ['Trent Boult', 'BOWL', 'New Zealand', 24, -46, 5.5]
+    ].map((r) => ({ name: r[0], role: r[1], team: r[2], m: r[3], imp: r[4], price: r[5] }));
+  }
+  check(names, pool) {
+    const R = { WK: [1, 4], BAT: [3, 6], AR: [1, 4], BOWL: [3, 6] };
+    const sq = pool.filter((p) => names.includes(p.name));
+    const n = { WK: 0, BAT: 0, AR: 0, BOWL: 0 };
+    sq.forEach((p) => { n[p.role] += 1; });
+    const need = Object.keys(R).reduce((a, k) => a + Math.max(0, R[k][0] - n[k]), 0);
+    const spent = sq.reduce((a, p) => a + p.price, 0);
+    return { R, sq, n, need, spent, left: 100 - spent, open: 11 - sq.length };
+  }
+  reserve(names, pool) {
+    // The least the open spots can cost: cheapest for each role still needed, then cheapest of anyone allowed.
+    const c = this.check(names, pool), n = { ...c.n };
+    const rest = pool.filter((p) => !names.includes(p.name)).sort((a, b) => a.price - b.price);
+    let sum = 0, open = c.open; const used = new Set();
+    Object.keys(c.R).forEach((k) => { rest.filter((p) => p.role === k).slice(0, Math.max(0, c.R[k][0] - n[k])).forEach((p) => { used.add(p.name); sum += p.price; open -= 1; n[k] += 1; }); });
+    rest.forEach((p) => { if (open > 0 && !used.has(p.name) && n[p.role] < c.R[p.role][1]) { sum += p.price; open -= 1; n[p.role] += 1; } });
+    return sum;
+  }
+  why(p, names, pool) {
+    const c = this.check(names, pool);
+    const word = { WK: 'keepers', BAT: 'batters', AR: 'all-rounders', BOWL: 'bowlers' };
+    const one = { WK: 'a keeper', BAT: 'a batter', AR: 'an all-rounder', BOWL: 'a bowler' };
+    if (c.open === 0) return 'Your 11 is full. Tap a player above to drop him first.';
+    if (c.n[p.role] >= c.R[p.role][1]) return `You can have ${c.R[p.role][1]} ${word[p.role]} at most.`;
+    if (c.n[p.role] >= c.R[p.role][0] && c.need >= c.open) {
+      const k = Object.keys(c.R).find((x) => c.n[x] < c.R[x][0]);
+      return `Your last ${c.open === 1 ? 'spot has' : 'spots have'} to include ${one[k]}.`;
+    }
+    if (p.price > c.left) return `${p.name} costs ${(p.price - c.left).toFixed(1)} more than you have.`;
+    const then = names.concat(p.name), left = c.left - p.price, spots = c.open - 1;
+    if (spots > 0 && left < this.reserve(then, pool)) return `${p.name} would leave ${left.toFixed(1)} credits, not enough to finish your 11.`;
+    return '';
+  }
+  renderVals() {
+    const pool = this.pool(), s = this.state, c = this.check(s.mine, pool);
+    const last = (n) => (n === 'Lhuan-dre Pretorius' ? 'Pretorius' : n === 'Quinton de Kock' ? 'de Kock' : n === 'Nitish Kumar Reddy' ? 'Nitish' : n === 'Sunil Narine' ? 'Narine' : n.split(' ').slice(-1)[0]);
+    const order = ['WK', 'BAT', 'AR', 'BOWL'], short = { WK: 'Keeper', BAT: 'Batter', AR: 'All-rounder', BOWL: 'Bowler' };
+    const drop = (n) => this.setState({ mine: s.mine.filter((x) => x !== n), note: '' });
+    const slots = [];
+    order.forEach((k) => {
+      const have = c.sq.filter((p) => p.role === k);
+      have.forEach((p) => slots.push({ name: last(p.name), sub: p.price.toFixed(1), line: '#b6f24a', ink: '#f3f4f6', aria: `Drop ${p.name}`, tap: () => drop(p.name) }));
+      for (let i = have.length; i < c.R[k][0]; i += 1) slots.push({ name: short[k], sub: 'Needed', line: '#3a4150', ink: '#c3c8d0', aria: `Choose ${short[k]}`, tap: () => this.setState({ tab: k, note: '' }) });
+    });
+    while (slots.length < 11) slots.push({ name: 'Any role', sub: 'Open', line: '#2a2d33', ink: '#9aa1ac', aria: 'Open spot, any role', tap: () => this.setState({ note: '' }) });
+    const avg = c.open ? c.left / c.open : 0;
+    const missing = order.filter((k) => c.n[k] < c.R[k][0]).map((k) => ({ WK: 'a keeper', BAT: `${c.R.BAT[0] - c.n.BAT} more batter${c.R.BAT[0] - c.n.BAT > 1 ? 's' : ''}`, AR: 'an all-rounder', BOWL: `${c.R.BOWL[0] - c.n.BOWL} more bowler${c.R.BOWL[0] - c.n.BOWL > 1 ? 's' : ''}` }[k]));
+    const hint = s.note || (c.open === 0 ? 'Every role is covered. You can still swap anyone.' : `${missing.length ? 'You need ' + missing.join(' and ') + '. ' : ''}About ${avg.toFixed(1)} credits a player.`);
+    const fill = () => {
+      const go = (names, i, cand) => {
+        const k = this.check(names, pool);
+        if (k.open === 0) return k.need === 0 ? names : null;
+        if (k.need > k.open || k.left < this.reserve(names, pool)) return null;
+        for (let j = i; j < cand.length; j += 1) {
+          if (!this.why(cand[j], names, pool)) { const r = go(names.concat(cand[j].name), j + 1, cand); if (r) return r; }
+        }
+        return null;
+      };
+      const cand = pool.filter((p) => !s.mine.includes(p.name)).sort((a, b) => b.imp / b.price - a.imp / a.price);
+      const r = go(s.mine, 0, cand);
+      this.setState(r ? { mine: r, note: 'Filled on 2026 Impact for the credits you had left.' } : { note: 'No legal 11 fits these picks. Drop an expensive player and try again.' });
+    };
+    const ready = c.open === 0 && c.need === 0 && c.left >= 0;
+    return {
+      headline: c.open === 0 ? 'Your 11 is ready' : c.open === 11 ? 'Pick your 11 for 2027' : `Pick ${c.open} more`,
+      hint, hintInk: s.note ? '#f3f4f6' : '#9aa1ac', left: c.left.toFixed(1), leftInk: '#b6f24a', slots,
+      fill: c.open === 0 ? () => this.setState({ mine: [], note: '' }) : fill, fillLabel: c.open === 0 ? 'Start again' : 'Fill the rest',
+      tabs: order.map((k) => ({ label: { WK: 'Keepers', BAT: 'Batters', AR: 'All-rounders', BOWL: 'Bowlers' }[k], count: `${c.n[k]} of ${c.R[k][0]}-${c.R[k][1]}`, on: s.tab === k, tap: () => this.setState({ tab: k, note: '' }), line: s.tab === k ? '#b6f24a' : 'transparent', ink: s.tab === k ? '#f3f4f6' : '#9aa1ac', countInk: c.n[k] < c.R[k][0] ? '#f3f4f6' : '#9aa1ac' })),
+      rows: pool.filter((p) => p.role === s.tab).map((p) => {
+        const on = s.mine.includes(p.name), no = on ? '' : this.why(p, s.mine, pool);
+        return { name: p.name, sub: `${p.team}, ${p.m} matches`, imp: (p.imp >= 0 ? '+' : '\u2212') + Math.abs(p.imp), impInk: p.imp >= 0 ? (no ? '#9aa1ac' : '#f3f4f6') : '#ef6a6e', price: p.price.toFixed(1), on, ink: no ? '#9aa1ac' : '#f3f4f6',
+          aria: on ? `${p.name}, picked. Drop him` : `Pick ${p.name}, ${p.price} credits`, tap: () => (on ? drop(p.name) : no ? this.setState({ note: no }) : this.setState({ mine: s.mine.concat(p.name), note: '' })),
+          dot: on ? '#b6f24a' : 'transparent', ring: on ? '#b6f24a' : no ? '#2a2d33' : '#6b7280', mark: on ? '#0a0c11' : no ? '#3a4150' : '#c3c8d0', icon: on ? 'M6.5 11.3l3 3 6-6.4' : 'M11 6.8v8.4M6.8 11h8.4' };
+      }),
+      notReady: !ready, saveLabel: ready ? 'Save my 11' : `${11 - c.open} of 11 picked`, saveBg: ready ? '#b6f24a' : '#1b1e23', saveInk: ready ? '#0a0c11' : '#9aa1ac',
+      save: () => this.setState({ sign: true }), signIn: s.sign, closeSign: () => this.setState({ sign: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

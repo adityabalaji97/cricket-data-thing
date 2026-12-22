@@ -78,18 +78,18 @@ def _world_cup(event: Optional[str]) -> bool:
 
 def top_wpa(db: Session, match_ids: List[str]) -> Dict[str, Dict[str, Any]]:
     """Each match's biggest win probability added by one player, batting or bowling, counted as the query builder
-    counts it (wides off the batter, the bowler's sign flipped)."""
+    counts it (wides count against the bowler and not for the batter; the bowler's sign flipped)."""
     if not match_ids:
         return {}
     rows = db.execute(text("""
         WITH balls AS (
-            SELECT dd.p_match, dd.bat, dd.bowl, dd.team_bat, dd.team_bowl, bm.wpa
+            SELECT dd.p_match, dd.bat, dd.bowl, dd.team_bat, dd.team_bowl, bm.wpa, COALESCE(dd.wide, 0) AS wide
             FROM delivery_details dd JOIN ball_metrics bm ON bm.delivery_id = dd.id
-            WHERE dd.p_match = ANY(:ids) AND COALESCE(dd.wide, 0) = 0 AND bm.impact IS NOT NULL
+            WHERE dd.p_match = ANY(:ids) AND bm.impact IS NOT NULL
         ),
         people AS (
             SELECT p_match, bat AS name, MIN(team_bat) AS team, 'bat' AS role, SUM(wpa) AS wpa
-            FROM balls WHERE bat IS NOT NULL GROUP BY p_match, bat
+            FROM balls WHERE bat IS NOT NULL AND wide = 0 GROUP BY p_match, bat
             UNION ALL
             SELECT p_match, bowl AS name, MIN(team_bowl) AS team, 'bowl' AS role, -SUM(wpa) AS wpa
             FROM balls WHERE bowl IS NOT NULL GROUP BY p_match, bowl
@@ -206,6 +206,7 @@ def rank_card(db: Session, c: Dict[str, Any], sample: str, upto: date) -> Option
     (the post's day, so it ranks against everything since, not just what came before):
     the best RANK_ROWS, with this one highlighted (added at the bottom when it isn't among them)."""
     from services import query_cache
+    from services.metrics.sql_defs import BATTER, BOWLER, impact_wpa_ball
 
     top = c["top"]
     if not top:
@@ -224,14 +225,14 @@ def rank_card(db: Session, c: Dict[str, Any], sample: str, upto: date) -> Option
                 FROM delivery_details dd JOIN ids ON ids.id = dd.p_match
                 JOIN ball_metrics bm ON bm.delivery_id = dd.id
                 LEFT JOIN player_alias_map pa ON LOWER(dd.{role_col}) = pa.name_key
-                WHERE COALESCE(dd.wide, 0) = 0 AND dd.{role_col} IS NOT NULL
+                WHERE {impact_wpa_ball(BATTER if top['role'] == 'bat' else BOWLER, 'dd')} AND dd.{role_col} IS NOT NULL
                 GROUP BY 1, 2)
             SELECT per.*, ids.date, ids.team1, ids.team2 FROM per JOIN ids ON ids.id = per.p_match
             WHERE per.impact IS NOT NULL ORDER BY per.impact DESC
         """), {**params, "first": date(FIRST_YEAR, 1, 1), "upto": upto}).mappings().all()
         return [{**dict(r), "impact": float(r["impact"]), "date": str(r["date"])} for r in rows]
 
-    rows = query_cache.cached_run(db, {"kind": "otd-rank", "v": 1, "key": c["key"], "role": top["role"],
+    rows = query_cache.cached_run(db, {"kind": "otd-rank", "v": 2, "key": c["key"], "role": top["role"],
                                        "upto": str(upto)}, lambda: {"rows": run()})["rows"]
     if len(rows) < 50:
         return None

@@ -1,10 +1,11 @@
-from typing import List, Dict, Tuple, Optional
+from typing import Any, List, Dict, Tuple, Optional
 from models import BattingStats, BowlingStats, Delivery
 from sqlalchemy.orm import Session
 import logging
 
 class FantasyPointsCalculator:
-    def __init__(self):
+    def __init__(self, wicket_point: int = 25):
+        # wicket_point: stored stats use 25; the fantasy game passes 30 (services/fantasy_scoring.py).
         # Constants for fantasy points
         # Batting points
         self.RUN_POINT = 1
@@ -18,7 +19,7 @@ class FantasyPointsCalculator:
 
         # Bowling points
         self.DOT_BALL_POINT = 1
-        self.WICKET_POINT = 25
+        self.WICKET_POINT = wicket_point
         self.LBW_BOWLED_BONUS = 8
         self.WICKETS_3_BONUS = 4
         self.WICKETS_4_BONUS = 8
@@ -65,6 +66,10 @@ class FantasyPointsCalculator:
         self.logger = logging.getLogger(__name__)
 
     def calculate_batting_points(self, stats: BattingStats) -> float:
+        """A batter's batting points only: the parts of batting_breakdown added up."""
+        return self.batting_breakdown(stats)[0]
+
+    def batting_breakdown(self, stats: BattingStats) -> Tuple[float, Dict[str, Any]]:
         """
         Calculate fantasy points for a batter's batting performance only
         
@@ -72,7 +77,7 @@ class FantasyPointsCalculator:
             stats (BattingStats): Batting statistics object
         
         Returns:
-            float: Batting fantasy points
+            (points, breakdown): the breakdown's *_points add up to points
         """
         points = 0
         point_breakdown = {}
@@ -136,9 +141,13 @@ class FantasyPointsCalculator:
         point_breakdown['sr_points'] = sr_points
         
         self.logger.debug(f"Batting points for {stats.striker}: {points}, breakdown: {point_breakdown}")
-        return points
+        return points, point_breakdown
     
     def calculate_bowling_points(self, stats: BowlingStats) -> float:
+        """A bowler's bowling points only: the parts of bowling_breakdown added up."""
+        return self.bowling_breakdown(stats)[0]
+
+    def bowling_breakdown(self, stats: BowlingStats) -> Tuple[float, Dict[str, Any]]:
         """
         Calculate fantasy points for a bowler's bowling performance only
         
@@ -146,7 +155,7 @@ class FantasyPointsCalculator:
             stats (BowlingStats): Bowling statistics object
         
         Returns:
-            float: Bowling fantasy points
+            (points, breakdown): the breakdown's *_points add up to points
         """
         points = 0
         point_breakdown = {}
@@ -199,7 +208,7 @@ class FantasyPointsCalculator:
         point_breakdown['economy_points'] = economy_points
         
         self.logger.debug(f"Bowling points for {stats.bowler}: {points}, breakdown: {point_breakdown}")
-        return points
+        return points, point_breakdown
     
     def calculate_fielding_points(self, player_name: str, innings_deliveries: List[Delivery]) -> Dict:
         """
