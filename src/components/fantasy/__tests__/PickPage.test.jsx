@@ -4,6 +4,7 @@ import PickPage from '../PickPage';
 
 let mockQuery = '';
 jest.mock('react-router-dom', () => ({
+  Link: ({ to, children }) => <a href={to}>{children}</a>,
   useSearchParams: () => [new URLSearchParams(mockQuery), () => { mockQuery = ''; }],
 }), { virtual: true });
 

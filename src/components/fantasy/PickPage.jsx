@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, InputBase, Link, Typography } from '@mui/material';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import config from '../../config';
 import { colors, fonts } from '../../theme/hindsightDark';
 import { MOBILE_NAV_HEIGHT } from '../nav/navMetrics';
@@ -266,6 +266,7 @@ const PickPage = () => {
               <Link href="/privacy" sx={{ flexBasis: '100%', fontSize: 14, color: colors.textLo }}>What we keep</Link>
             </>
           )}
+          {!ask && isSaved && <Button component={RouterLink} to="/fantasy" sx={main}>Your leagues</Button>}
           {!ask && !locked && !isSaved && (
             <Button disabled={!complete || busy || account.status === 'loading' || (Boolean(userKey) && saved === undefined)}
               onClick={() => { if (!userKey) { setNote(''); setAsk('signin'); } else save(Boolean(saved)); }} sx={main}>

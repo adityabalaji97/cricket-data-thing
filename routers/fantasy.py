@@ -1,36 +1,60 @@
 """
-Fantasy game endpoints (services/fantasy_teams.py).
+Fantasy game endpoints (services/fantasy_teams.py, services/fantasy_leagues.py).
 
     GET  /fantasy-players   the year game's players and prices; public, cached
     GET  /fantasy/team      your 11: {"team": {...} | null}
     POST /fantasy/team      {"players": [11 ids]}: save it
 
-Everything under /fantasy/ is about one person: signed in only, and never cached (main.private_middleware).
+    GET  /fantasy/leagues                 the leagues you're in
+    POST /fantasy/leagues                 {"name", "team_name"}: start one
+    GET  /fantasy/leagues/{id}            its table and invite code, for members
+    POST /fantasy/leagues/{id}/name       {"team_name"}
+    POST /fantasy/leagues/{id}/leave
+    POST /fantasy/leagues/{id}/remove     {"member"}; for whoever runs it
+    POST /fantasy/leagues/{id}/link       a new invite link; for whoever runs it
+    GET  /fantasy/invite/{code}           what an invite link is for; the only one under /fantasy/ that needs no sign-in
+    POST /fantasy/join                    {"code", "team_name"}
+
+Everything under /fantasy/ is about one person and is never cached (main.private_middleware).
 """
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from database import get_session
-from routers.accounts import current_user, signed_in_writer
-from services import fantasy_teams as svc
+from routers.accounts import current_user, session_token, signed_in_writer
+from services import accounts
+from services import fantasy_leagues as leagues
+from services import fantasy_teams as teams
 
 router = APIRouter(tags=["fantasy"])
+Person = Dict[str, Any]
+
+
+def _do(db: Session, action, *args):
+    """Run it and commit, or turn a refusal into its sentence."""
+    try:
+        done = action(db, *args)
+        db.commit()
+        return done
+    except teams.TeamError as e:
+        db.rollback()
+        raise HTTPException(status_code=e.status, detail=str(e))
 
 
 @router.get("/fantasy-players")
 def players(response: Response, db: Session = Depends(get_session)):
-    found = svc.players(db)
+    found = teams.players(db)
     if not found:  # prices not built yet: the edge must not go on saying so for an hour after they are
         response.headers["Cache-Control"] = "no-store"
-    return {"game": svc.GAME, "season": svc.SEASON, "starts": svc.STARTS.isoformat(), "players": found}
+    return {"game": teams.GAME, "season": teams.SEASON, "starts": teams.STARTS.isoformat(), "players": found}
 
 
 @router.get("/fantasy/team")
-def my_team(user: Dict[str, Any] = Depends(current_user), db: Session = Depends(get_session)):
-    return {"team": svc.team(db, user["id"])}
+def my_team(user: Person = Depends(current_user), db: Session = Depends(get_session)):
+    return {"team": teams.team(db, user["id"])}
 
 
 class TeamBody(BaseModel):
@@ -38,11 +62,78 @@ class TeamBody(BaseModel):
 
 
 @router.post("/fantasy/team")
-def save_team(body: TeamBody, user: Dict[str, Any] = Depends(signed_in_writer), db: Session = Depends(get_session)):
-    try:
-        saved = svc.save(db, user["id"], body.players)
-    except svc.TeamError as e:
-        db.rollback()
-        raise HTTPException(status_code=e.status, detail=str(e))
-    db.commit()
-    return {"team": saved}
+def save_team(body: TeamBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    return {"team": _do(db, teams.save, user["id"], body.players)}
+
+
+# ---- leagues -------------------------------------------------------------------------------------------------------------
+
+class LeagueBody(BaseModel):
+    name: str = Field(max_length=200)
+    team_name: str = Field(max_length=200)
+
+
+class JoinBody(BaseModel):
+    code: str = Field(max_length=40)
+    team_name: str = Field(default="", max_length=200)
+
+
+class NameBody(BaseModel):
+    team_name: str = Field(max_length=200)
+
+
+class MemberBody(BaseModel):
+    member: int
+
+
+@router.get("/fantasy/leagues")
+def my_leagues(user: Person = Depends(current_user), db: Session = Depends(get_session)):
+    return {"leagues": leagues.mine(db, user["id"])}
+
+
+@router.post("/fantasy/leagues")
+def start_league(body: LeagueBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    return {"id": _do(db, leagues.create, user["id"], body.name, body.team_name)}
+
+
+@router.get("/fantasy/invite/{code}")
+def see_invite(code: str, request: Request, db: Session = Depends(get_session)):
+    user = accounts.user_for_session(db, session_token(request))
+    found = leagues.invite(db, code, user["id"] if user else None)
+    if not found:
+        raise HTTPException(status_code=404, detail="That invite link doesn't work any more. Ask your friend for a new one.")
+    return found
+
+
+@router.post("/fantasy/join")
+def join_league(body: JoinBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    return {"id": _do(db, leagues.join, user["id"], body.code, body.team_name)}
+
+
+@router.get("/fantasy/leagues/{league}")
+def league_table(league: int, user: Person = Depends(current_user), db: Session = Depends(get_session)):
+    return _do(db, leagues.table, user["id"], league)
+
+
+@router.post("/fantasy/leagues/{league}/name")
+def rename_team(league: int, body: NameBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    _do(db, leagues.rename, user["id"], league, body.team_name)
+    return {"ok": True}
+
+
+@router.post("/fantasy/leagues/{league}/leave")
+def leave_league(league: int, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    _do(db, leagues.leave, user["id"], league)
+    return {"ok": True}
+
+
+@router.post("/fantasy/leagues/{league}/remove")
+def remove_member(league: int, body: MemberBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    _do(db, leagues.remove, user["id"], league, body.member)
+    return {"ok": True}
+
+
+@router.post("/fantasy/leagues/{league}/link")
+def change_link(league: int, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    _do(db, leagues.new_link, user["id"], league)
+    return {"ok": True}

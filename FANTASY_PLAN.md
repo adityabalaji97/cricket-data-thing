@@ -277,3 +277,12 @@ the picker, captains and scoring can't be cut.
   with a stand-in for Google. A first team saved after 1 January counts from the next day; later changes wait for transfers
   (F8). "Fill the rest" varies, so a league doesn't fill up with one team. To go live: 045, then
   `build_fantasy_prices.py --on 2027-01-01` on production. Until prices exist the page says picking isn't open.
+- 22 Dec 2026: **F5 live** (#361, #362; v692), prices built for 1,161 players on production. `/fantasy/pick` isn't linked.
+- 22 Dec 2026: **F6 built.** `services/fantasy_leagues.py`, migration `046_fantasy_leagues.sql` (local only), pages `/fantasy`,
+  `/fantasy/join/:code` and `/fantasy/league/:id`, none linked from the site. One 11 plays in every league a person is in.
+  Whoever joined first runs the league, so it is never left without anyone. Members see team names and scores only, not each
+  other's players: that waits for F8. WhatsApp shows a preview card without the league's name. Checked in Chrome at 390px with
+  two people and a stand-in for Google. Scores use the match's date at the ground until F7 stores start times.
+- 22 Dec 2026: **daily prices would work, if wanted.** On 2026 data a recalculation takes 0.02 s once matches are scored; 36%
+  of players priced 7.0 or more who played that day would have moved, nearly all by 0.5, and half moved 1.0 or less over six
+  months. It needs rules first: whether a rise makes a team richer, and what a player is sold for.
