@@ -27,6 +27,7 @@ SIDE_MEMORY = 400  # days: long enough to remember his side from a league's last
 
 # The day a match counts on. Until its start time is known, the date at the ground.
 DAY = "COALESCE(fx.match_day, p.match_date)"
+LINE = "p.breakdown->'line' AS line"
 
 
 def captain_on(plays: Dict[int, Optional[datetime]], chosen: Optional[Tuple[int, datetime]], order: Iterable[int]) -> Optional[int]:
@@ -54,16 +55,17 @@ def order_on(orders: List[Tuple[date, List[int]]], day: date, prices: Dict[int, 
     return mine + sorted((p for p in prices if p not in mine), key=lambda p: (-prices[p], p))
 
 
-def team_days(db, team_ids: Iterable[int], until: Optional[date] = None) -> Dict[int, List[Dict[str, Any]]]:
+def team_days(db, team_ids: Iterable[int], until: Optional[date] = None, lines: bool = False) -> Dict[int, List[Dict[str, Any]]]:
     """Each day any of a team's players played while in it, oldest first: {day, captain, chosen, impact, classic, pending,
     players: [{pid, impact, classic, complete, matches: [...]}]}. Totals include the captain's double; `players` don't.
-    `pending`: some Impact hasn't landed, so the day will change."""
+    `pending`: some Impact hasn't landed, so the day will change. `lines`: also what each player did ("line"), which a
+    league's table doesn't need and is most of the work."""
     ids = list(team_ids)
     if not ids:
         return {}
     rows = db.execute(text(f"""
         SELECT tp.team_id, {DAY} AS day, tp.pid, p.match_id, fx.starts_at, CAST(p.impact AS float) AS impact,
-               CAST(p.classic AS float) AS classic, p.classic_complete, p.competition, p.breakdown
+               CAST(p.classic AS float) AS classic, p.classic_complete, p.competition{', ' + LINE if lines else ''}
         FROM fantasy_team_players tp JOIN fantasy_points p ON p.pid = tp.pid
         LEFT JOIN fantasy_fixtures fx ON fx.match_id = p.match_id
         WHERE tp.team_id = ANY(:t) AND p.match_date >= tp.from_day - 1 AND {DAY} >= tp.from_day
@@ -88,7 +90,7 @@ def team_days(db, team_ids: Iterable[int], until: Optional[date] = None) -> Dict
         captain = captain_on(plays, pick, order_on(orders[team], day, prices))
         people = [{"pid": pid, "impact": round(sum(m["impact"] or 0 for m in ms), 2), "classic": sum(m["classic"] for m in ms),
                    "complete": all(m["classic_complete"] for m in ms),
-                   "matches": [{"competition": m["competition"], "impact": m["impact"], "classic": m["classic"], "line": m["breakdown"].get("line") or {}}
+                   "matches": [{"competition": m["competition"], "impact": m["impact"], "classic": m["classic"], "line": m.get("line") or {}}
                                for m in ms]} for pid, ms in played.items()]
         double = next(p for p in people if p["pid"] == captain)
         out[team].append({
@@ -102,7 +104,7 @@ def team_days(db, team_ids: Iterable[int], until: Optional[date] = None) -> Dict
 def breakdown(db, team: int, today: date) -> Dict[str, Any]:
     """A team's score taken apart: its days, newest first, and each player's share, the captain's extra included, which adds
     up to the total. Players who only count from tomorrow aren't in it, so a friend's transfer isn't given away early."""
-    days = team_days(db, [team], today)[team]
+    days = team_days(db, [team], today, lines=True)[team]
     spells = [dict(r) for r in db.execute(text("""
         SELECT tp.pid, r.name, r.role, tp.from_day, tp.to_day FROM fantasy_team_players tp JOIN player_roles r USING (pid)
         WHERE tp.team_id = :t AND tp.from_day <= :d ORDER BY tp.from_day"""), {"t": team, "d": today}).mappings()]

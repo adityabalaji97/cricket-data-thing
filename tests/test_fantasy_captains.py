@@ -195,6 +195,7 @@ def test_breakdown_adds_up_and_keeps_transfers_quiet(db, person, pool):  # noqa:
     by = {p["pid"]: p for p in b["players"]}
     assert (by[2]["impact"], by[2]["captained"], by[2]["matches"]) == (-9.0, 1, 1)
     assert 21 not in by and not by[1]["out"]
+    assert b["days"][0]["players"][0]["matches"][0]["line"] == {"runs": 9}
     later = {p["pid"]: p for p in svc.breakdown(db, team, date(2027, 1, 7))["players"]}
     assert 21 in later and later[1]["out"] and later[1]["impact"] == by[1]["impact"]
 

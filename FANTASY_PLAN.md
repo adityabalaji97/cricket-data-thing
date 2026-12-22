@@ -306,3 +306,6 @@ the picker, captains and scoring can't be cut.
     never changes an existing price (owner: prices stay fixed).
   - **Replay** (`scripts/replay_fantasy.py`): January 2026 four times with 20 people and February once with 40, captains, orders
     and transfers included. The same table every time, and every total equal to a separate plain calculation.
+- 22 Dec 2026: **F9 launch check run:** `docs/fantasy_launch_check.md`. One item fails: the nightly job finishes after 06:00 IST
+  most nights, because GitHub starts it hours late; nothing in the game depends on it. League tables load twice as fast, and
+  invite codes are kept out of page-view counts. The menu link is a separate pull request: merging it opens the game.
