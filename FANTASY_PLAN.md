@@ -269,3 +269,11 @@ the picker, captains and scoring can't be cut.
   screen's formula was tested and changed: `docs/fantasy_prices.md`. Migration `044_roles_prices.sql` is local only;
   `scripts/build_fantasy_prices.py --on 2027-01-01` fills both tables and never changes a reviewed role. Prices must be
   built again just before opening.
+- 22 Dec 2026: **F4 finished without a hand check** (owner's call). Roles are ESPN's label settled by what each player does,
+  then by the IPL auction lists and the IPL fantasy site: two or more outside sources that agree win. Migration 044 is on
+  production, its tables empty until the prices are built.
+- 22 Dec 2026: **F5 built.** `/fantasy/pick` (not linked), `services/fantasy_teams.py`, `routers/fantasy.py`, migration
+  `045_fantasy_teams.sql` (local only). Pick signed out, sign in to save, same 11 on another device; checked in Chrome at 390px
+  with a stand-in for Google. A first team saved after 1 January counts from the next day; later changes wait for transfers
+  (F8). "Fill the rest" varies, so a league doesn't fill up with one team. To go live: 045, then
+  `build_fantasy_prices.py --on 2027-01-01` on production. Until prices exist the page says picking isn't open.

@@ -51,6 +51,9 @@ export const MORE_EXTRA_LINKS = [];  // Credits sit in the site footer
 
 /** Pages reachable but absent from the nav, so they still get a heading. */
 const UNLISTED_TITLES = [
+  { match: (path) => path.startsWith('/fantasy/'), title: 'Fantasy' },
+  { match: (path) => path === '/account', title: 'Account' },
+  { match: (path) => path === '/privacy', title: 'Privacy' },
   { match: (path) => path === '/graphics', title: 'Make a Graphic' },
   { match: (path) => path === '/ipl-predictions', title: 'IPL Predictions' },
   { match: (path) => path === '/fantasy-planner', title: 'Fantasy Planner' },
