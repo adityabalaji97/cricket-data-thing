@@ -21,9 +21,10 @@ const Choice = ({ player, on, standIn, locked, onPick }) => (
       {(player.matches || []).map((m) => (
         <Box component="span" key={m.starts_at} sx={{ display: 'block', fontSize: 14, color: colors.textLo }}>{m.team} v {m.against}, {clock(m.starts_at)}</Box>
       ))}
+      {standIn && !on && <Box component="span" sx={{ display: 'block', fontSize: 14, color: colors.textMed }}>Captain if you choose nobody</Box>}
     </span>
-    <Box component="span" sx={{ fontSize: 15, fontWeight: 600, color: on ? colors.accent : colors.textLo }}>
-      {on ? 'Captain' : locked ? '' : standIn ? 'Next in line' : 'Make captain'}
+    <Box component="span" sx={{ fontSize: 15, fontWeight: 600, color: on ? colors.accent : colors.textHi }}>
+      {on ? 'Captain' : locked ? '' : 'Make captain'}
     </Box>
   </Box>
 );
@@ -47,7 +48,7 @@ const CaptainPage = () => {
   useEffect(() => { if (signedIn) load(); }, [signedIn, load]);
 
   if (status === 'ready' && !signedIn) return <FantasyPage title="Sign in to set your captain">{open && <SignIn next="/fantasy/captain" />}</FantasyPage>;
-  if (failed?.status === 404) return <FantasyPage title="Pick your 11 first"><Text>Then choose who counts double on each match day.</Text><Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button></FantasyPage>;
+  if (failed?.status === 404) return <FantasyPage nav="captain" title="Pick your 11 first"><Text>Then choose who counts double on each match day.</Text><Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button></FantasyPage>;
   if (status === 'error' || failed) return <FantasyPage title="Your captain didn’t load"><Text>Check your connection and reload the page.</Text></FantasyPage>;
   if (!data) return <FantasyPage title="Your captain"><Text>Loading</Text></FantasyPage>;
 
@@ -90,7 +91,7 @@ const CaptainPage = () => {
   const count = shown?.players.length;
 
   return (
-    <FantasyPage title={shown ? `${count === 1 ? 'One' : count} of your 11 ${count === 1 ? 'plays' : 'play'} ${dayWords(shown.day, now)}` : 'None of your 11 play in the next week'}>
+    <FantasyPage nav="captain" title={shown ? `${count === 1 ? 'One' : count} of your 11 ${count === 1 ? 'plays' : 'play'} ${dayWords(shown.day, now)}` : 'None of your 11 play in the next week'}>
       {shown ? (
         <>
           <Text sx={{ mt: 0.5, fontSize: 15, color: colors.textLo }}>
@@ -110,7 +111,7 @@ const CaptainPage = () => {
               <Choice key={p.pid} player={p} on={p.pid === captain} locked={locked} onPick={() => pick(p.pid)} />
             ))}
           </Box>
-          {!locked && !others && <Button onClick={() => setOthers(true)} sx={{ ...quietButton, borderTop: line, width: '100%', borderRadius: 0 }}>Someone else is playing</Button>}
+          {!locked && !others && <Button onClick={() => setOthers(true)} sx={{ ...quietButton, borderTop: line, width: '100%', borderRadius: 0 }}>My player’s match isn’t listed</Button>}
         </>
       ) : <Text>Come back nearer their next match. Until then, your captain order below covers you.</Text>}
       <Box role="status" sx={{ mt: 1.5, fontSize: 16, minHeight: 24 }}>{said}</Box>

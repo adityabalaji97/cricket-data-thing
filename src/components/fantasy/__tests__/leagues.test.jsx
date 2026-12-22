@@ -7,7 +7,7 @@ import LeaguePage from '../LeaguePage';
 let mockParams = {};
 const mockNavigate = jest.fn();
 jest.mock('react-router-dom', () => ({
-  Link: ({ to, children }) => <a href={to}>{children}</a>,
+  Link: ({ to, children, onClick }) => <a href={to} onClick={(e) => { e.preventDefault(); if (onClick) onClick(e); }}>{children}</a>,
   useNavigate: () => mockNavigate,
   useParams: () => mockParams,
 }), { virtual: true });
@@ -18,8 +18,9 @@ let server; let posts;
 beforeEach(() => {
   mockNavigate.mockReset();
   sessionStorage.clear();
+  localStorage.clear();
   posts = [];
-  server = { user: null, team: null, leagues: [], invite: { name: 'Sunday Sloggers', members: 3, id: null }, table: null, refuse: {} };
+  server = { user: null, team: null, leagues: [], invite: { name: 'Sunday Sloggers', members: 3, id: null, run_by: 'Asha XI' }, table: null, ahead: { days: [], order: [] }, refuse: {} };
   global.fetch = jest.fn(async (url, options) => {
     const path = url.replace(/^.*?\/(fantasy|account)/, '/$1');
     const no = server.refuse[path];
@@ -27,27 +28,22 @@ beforeEach(() => {
     if (options?.method === 'POST') posts.push([path, JSON.parse(options.body)]);
     const body = path === '/account/me' ? { open: true, user: server.user } : path === '/fantasy/team' ? { team: server.team }
       : path.startsWith('/fantasy/invite/') ? server.invite : path === '/fantasy/leagues' ? { leagues: server.leagues, id: 7 }
-        : path === '/fantasy/join' ? { id: 7 } : server.table || { ok: true };
+        : path === '/fantasy/captain' ? server.ahead : path === '/fantasy/join' ? { id: 7 } : server.table || { ok: true };
     return { ok: true, json: async () => body };
   });
 });
 const signedIn = () => { server.user = { name: 'T', email: 't@example.com' }; };
 
-test('a friend opens the link signed out: name the team, sign in, and land on picking', async () => {
+test('a friend opens the link signed out: who asked them, and picking comes before signing in', async () => {
   mockParams = { code: CODE };
-  const { unmount } = render(<JoinPage />);
-  await screen.findByText('Join Sunday Sloggers');
-  expect(screen.getByText('Continue with Google').closest('a')).toHaveAttribute('aria-disabled', 'true');
-  fireEvent.change(screen.getByLabelText('Name your team'), { target: { value: 'Bilal XI' } });
-  const go = screen.getByText('Continue with Google').closest('a');
-  expect(go).toHaveAttribute('href', expect.stringContaining(encodeURIComponent(`/fantasy/join/${CODE}`)));
-  go.addEventListener('click', (e) => e.preventDefault());
-  fireEvent.click(go);
-  unmount();
-  signedIn();
   render(<JoinPage />);
-  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/fantasy/pick', { replace: true }));
-  expect(posts).toEqual([['/fantasy/join', { code: CODE, team_name: 'Bilal XI' }]]);
+  await screen.findByText('Join Sunday Sloggers');
+  expect(screen.getByText(/Asha XI invited you, and 2 others are in/)).toBeInTheDocument();
+  const pick = screen.getByText('Pick your 11');
+  expect(pick.closest('a')).toHaveAttribute('href', '/fantasy/pick');
+  fireEvent.click(pick);
+  expect(JSON.parse(localStorage.getItem('hindsight.fantasy.invite'))).toEqual({ code: CODE, name: '', go: false });
+  expect(posts).toEqual([]);
 });
 
 test('someone with an 11 goes to the table; a taken name says so and can be changed', async () => {
@@ -74,6 +70,7 @@ test('a member who opens the link goes to the table, and a dead link says so', a
   server.refuse[`/fantasy/invite/${CODE}`] = [404, 'That invite link doesn’t work any more.'];
   render(<JoinPage />);
   await screen.findByText('This invite doesn’t work');
+  expect(screen.getByText('Pick your 11').closest('a')).toHaveAttribute('href', '/fantasy/pick');
 });
 
 test('the table: Impact first, Classic a tap away, and nothing destructive on one tap', async () => {
@@ -126,4 +123,22 @@ test('home: signed out', async () => {
   render(<FantasyHome />);
   await screen.findByText('Pick 11 players for all of 2027');
   expect(screen.getByText('Pick your 11').closest('a')).toHaveAttribute('href', '/fantasy/pick');
+});
+
+test('home on a match day: choose a captain, then who it is', async () => {
+  signedIn();
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const today = { day, locks_at: new Date(Date.now() + 5 * 3600000).toISOString(), locked: false, captain: null, stand_in: 1, players: [{ pid: 1 }, { pid: 2 }] };
+  server.team = { players: [], counting: true, counts_from: '2020-01-01' };
+  server.ahead = { days: [today], order: [{ pid: 1, name: 'Ishan Kishan' }] };
+  server.leagues = [{ id: 7, name: 'L', members: 4, team_name: 'A', rank: 1, impact: 5, gap: { team_name: 'B', impact: 2.5, ahead: false } }];
+  const { unmount } = render(<FantasyHome />);
+  await screen.findByText('2 of your 11 play today');
+  expect(screen.getByText('Set your captain').closest('a')).toHaveAttribute('href', '/fantasy/captain');
+  expect(screen.getByText('2.5 ahead of B')).toBeInTheDocument();
+  unmount();
+  today.captain = 1;
+  render(<FantasyHome />);
+  await screen.findByText('Ishan Kishan is your captain today');
+  expect(screen.queryByText('Set your captain')).toBeNull();
 });

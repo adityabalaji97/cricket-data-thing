@@ -111,7 +111,7 @@ def breakdown(db, team: int, today: date) -> Dict[str, Any]:
     people: Dict[int, Dict[str, Any]] = {}
     for s in spells:
         p = people.setdefault(s["pid"], {"pid": s["pid"], "name": s["name"], "role": s["role"], "impact": 0.0, "classic": 0.0, "matches": 0, "captained": 0})
-        p["out"] = s["to_day"] is not None and s["to_day"] < today
+        p["out"] = s["to_day"].isoformat() if s["to_day"] is not None and s["to_day"] < today else None  # the last day he counted
     for d in days:
         for p in d["players"]:
             mine, times = people[p["pid"]], 2 if p["pid"] == d["captain"] else 1

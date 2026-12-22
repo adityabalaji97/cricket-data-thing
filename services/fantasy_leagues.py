@@ -65,10 +65,12 @@ def create(db, user_id: int, name: str, team_name: str) -> int:
 
 
 def invite(db, code: str, user_id: Optional[int]) -> Optional[Dict[str, Any]]:
-    """What the link shows before joining: the league's name and size; `id` only for someone already in it."""
+    """What the link shows before joining: the league's name and size, and the team name of whoever runs it; `id` only for
+    someone already in it."""
     if not CODE.match(code or ""):
         return None
-    row = db.execute(text("""SELECT l.name, COUNT(m.id) AS members, MAX(l.id) FILTER (WHERE m.user_id = :u) AS id
+    row = db.execute(text("""SELECT l.name, COUNT(m.id) AS members, MAX(l.id) FILTER (WHERE m.user_id = :u) AS id,
+               (ARRAY_AGG(m.team_name ORDER BY m.joined_at, m.id))[1] AS run_by
         FROM fantasy_leagues l JOIN fantasy_members m ON m.league_id = l.id WHERE l.code = :c GROUP BY l.id"""),
                      {"c": code, "u": user_id}).mappings().first()
     return dict(row) if row else None
@@ -109,21 +111,26 @@ def _member(db, league: int, user_id: int) -> Dict[str, Any]:
     return dict(row)
 
 
-def _scores(db, leagues: List[int]) -> List[Dict[str, Any]]:
+def _scores(db, leagues: List[int], on: Optional[date] = None) -> List[Dict[str, Any]]:
     """Every member of these leagues with their totals, best first; people with no 11 come last, unranked. Nobody has a
-    place until somebody's player has played."""
+    place until somebody's player has played. Counts days up to `on` (today), as the scores page does, so the two totals can't
+    differ. `recent`: what each made on the league's latest match day."""
     rows = [dict(r) for r in db.execute(text("""
         SELECT m.league_id, m.id, m.user_id, m.team_name, t.id AS team, t.id IS NOT NULL AS picked,
                ROW_NUMBER() OVER (PARTITION BY m.league_id ORDER BY m.joined_at, m.id) AS joined
         FROM fantasy_members m LEFT JOIN fantasy_teams t ON t.user_id = m.user_id AND t.game = :g AND t.season = :s
         WHERE m.league_id = ANY(:l)"""), {"l": leagues, "g": GAME, "s": SEASON}).mappings()]
-    days = team_days(db, {r["team"] for r in rows if r["team"]})
+    days = team_days(db, {r["team"] for r in rows if r["team"]}, on or today())
     for r in rows:
         played = days.get(r["team"], [])
         r.update(runs=r["joined"] == 1, impact=round(sum(d["impact"] for d in played), 2), classic=sum(d["classic"] for d in played),
                  played=sum(len(d["players"]) for d in played))
     rows.sort(key=lambda r: (not r["picked"], -r["impact"], -r["classic"], r["joined"]))
     for league in leagues:
+        latest = max((days[r["team"]][-1]["day"] for r in rows if r["league_id"] == league and days.get(r["team"])), default=None)
+        for r in rows:
+            if r["league_id"] == league and latest:
+                r["recent"] = {"day": latest.isoformat(), "impact": round(sum(d["impact"] for d in days.get(r["team"], []) if d["day"] == latest), 1)}
         ranked = [r for r in rows if r["league_id"] == league and r["picked"]]
         if not any(r["played"] for r in ranked):
             continue
@@ -134,27 +141,36 @@ def _scores(db, leagues: List[int]) -> List[Dict[str, Any]]:
     return rows
 
 
-def mine(db, user_id: int) -> List[Dict[str, Any]]:
-    """The leagues a person is in, with where they stand."""
+def _gap(ranked: List[Dict[str, Any]], me: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The nearest rival: the next team above, or for the leader the next below. None when level or alone."""
+    above = [r for r in ranked if r["impact"] > me["impact"]]
+    below = [r for r in ranked if r["impact"] < me["impact"]]
+    rival = above[-1] if above else below[0] if below and me["rank"] == 1 and sum(r["rank"] == 1 for r in ranked) == 1 else None
+    return rival and {"team_name": rival["team_name"], "impact": round(abs(rival["impact"] - me["impact"]), 1), "ahead": bool(above)}
+
+
+def mine(db, user_id: int, on: Optional[date] = None) -> List[Dict[str, Any]]:
+    """The leagues a person is in, with where they stand; `gap` is how far off the next place up is, or how far they lead."""
     found = db.execute(text("""SELECT l.id, l.name FROM fantasy_leagues l JOIN fantasy_members m ON m.league_id = l.id
         WHERE m.user_id = :u AND l.game = :g AND l.season = :s ORDER BY m.joined_at"""), {"u": user_id, "g": GAME, "s": SEASON}).all()
-    rows = _scores(db, [r[0] for r in found]) if found else []
+    rows = _scores(db, [r[0] for r in found], on) if found else []
     out = []
     for league, name in found:
         members = [r for r in rows if r["league_id"] == league]
         me = next(r for r in members if r["user_id"] == user_id)
         out.append({"id": league, "name": name, "members": len(members), "team_name": me["team_name"], "rank": me.get("rank"),
-                    "impact": round(me["impact"], 1), "classic": me["classic"]})
+                    "impact": round(me["impact"], 1), "classic": me["classic"],
+                    "gap": _gap([r for r in members if r.get("rank")], me) if me.get("rank") else None})
     return out
 
 
-def table(db, user_id: int, league: int) -> Dict[str, Any]:
+def table(db, user_id: int, league: int, on: Optional[date] = None) -> Dict[str, Any]:
     me = _member(db, league, user_id)
     name, code = db.execute(text("SELECT name, code FROM fantasy_leagues WHERE id = :l"), {"l": league}).first()
     return {"id": league, "name": name, "code": code, "runs": me["runs"], "starts": STARTS.isoformat(),
             "table": [{"member": r["id"], "team_name": r["team_name"], "you": r["user_id"] == user_id, "runs": r["runs"],
                        "picked": r["picked"], "rank": r.get("rank"), "impact": round(r["impact"], 1), "classic": r["classic"],
-                       "played": r["played"]} for r in _scores(db, [league])]}
+                       "played": r["played"], "recent": r.get("recent")} for r in _scores(db, [league], on)]}
 
 
 def member(db, user_id: int, league: int, who: int, on: Optional[date] = None) -> Dict[str, Any]:

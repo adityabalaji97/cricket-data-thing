@@ -33,7 +33,7 @@ const radio = (name) => screen.getByRole('radio', { name: new RegExp(name) });
 test('one tap makes a captain', async () => {
   render(<CaptainPage />);
   await screen.findByText('2 of your 11 play today');
-  expect(radio('Ishan Kishan')).toHaveTextContent('Next in line');
+  expect(radio('Ishan Kishan')).toHaveTextContent('Captain if you choose nobodyMake captain');
   fireEvent.click(radio('Jasprit Bumrah'));
   expect(radio('Jasprit Bumrah')).toBeChecked();
   await screen.findByText('Jasprit Bumrah counts double today.');
@@ -63,7 +63,7 @@ test('somebody we didn’t expect to play can still be captain', async () => {
   render(<CaptainPage />);
   await screen.findByText('2 of your 11 play today');
   expect(screen.queryByRole('radio', { name: /Dewald Brevis/ })).toBeNull();
-  fireEvent.click(screen.getByText('Someone else is playing'));
+  fireEvent.click(screen.getByText('My player’s match isn’t listed'));
   fireEvent.click(radio('Dewald Brevis'));
   await waitFor(() => expect(posts).toEqual([['/captain', { day: todayIST(), player: 3 }]]));
 });

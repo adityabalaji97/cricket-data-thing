@@ -15,7 +15,7 @@ players.push({ id: 90, name: 'Dear Star', role: 'BAT', country: 'India', price: 
 const ELEVEN = [1, 3, 4, 5, 6, 8, 9, 11, 12, 13, 14];
 const DRAFT = 'hindsight.fantasy.year2027';
 
-let server; let posts;
+let server; let posts; let joins;
 beforeEach(() => {
   mockQuery = '';
   localStorage.clear();
@@ -23,10 +23,16 @@ beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = jest.fn();
   server = { user: null, team: null, refuse: null, starts: '2099-01-01' };
   posts = [];
+  joins = [];
   global.fetch = jest.fn(async (url, options) => {
     const ok = (body) => ({ ok: true, json: async () => body });
     if (url.endsWith('/fantasy-players')) return ok({ starts: server.starts, players });
     if (url.endsWith('/account/me')) return ok({ open: true, user: server.user });
+    if (url.includes('/fantasy/invite/')) return server.invite ? ok(server.invite) : { ok: false, status: 404, json: async () => ({ detail: 'gone' }) };
+    if (url.endsWith('/fantasy/join')) {
+      joins.push(JSON.parse(options.body));
+      return server.taken ? { ok: false, status: 422, json: async () => ({ detail: server.taken }) } : ok({ id: 7 });
+    }
     if (options?.method === 'POST') {
       posts.push(JSON.parse(options.body).players);
       if (server.refuse) return { ok: false, status: server.refuse.status, json: async () => ({ detail: server.refuse.detail }) };
@@ -116,6 +122,8 @@ test('once it counts, a change is a transfer', async () => {
   expect(screen.queryByText('Start again')).toBeNull();
   swap(1, 2);
   await headline('No transfers left');
+  expect(screen.getByText('M Number2 in, M Number1 out, from tomorrow.')).toBeInTheDocument();
+  expect(screen.queryByText('Fill the rest')).toBeNull();
   fireEvent.click(screen.getByText('Make 1 transfer'));
   await waitFor(() => expect(posts).toEqual([ELEVEN.filter((i) => i !== 1).concat(2)]));
 });
@@ -152,4 +160,81 @@ test('an 11 carried in the link from an in-app browser', async () => {
   render(<PickPage />);
   await headline('Your 11 is ready');
   expect(JSON.parse(localStorage.getItem(DRAFT))).toEqual(ELEVEN);
+});
+
+const INVITE = 'hindsight.fantasy.invite';
+const invited = () => { localStorage.setItem(INVITE, JSON.stringify({ code: 'abcdefghjk' })); localStorage.setItem(DRAFT, JSON.stringify(ELEVEN)); server.invite = { name: 'Sunday Sloggers', members: 1, id: null }; };
+
+test('from an invite: name the team and sign in once, and the 11 is saved and the league joined', async () => {
+  invited();
+  const { unmount } = render(<PickPage />);
+  await screen.findByText('You’ll join Sunday Sloggers when you save.');
+  fireEvent.click(screen.getByText('Save my 11'));
+  expect(screen.getByText('Continue with Google').closest('a')).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.change(screen.getByLabelText('Name your team'), { target: { value: 'Bilal XI' } });
+  const go = screen.getByText('Continue with Google');
+  go.addEventListener('click', (e) => e.preventDefault());
+  fireEvent.click(go);
+  unmount();
+  signedIn();
+  render(<PickPage />);
+  await headline('You’re in Sunday Sloggers');
+  expect(screen.getByText(/You’re Bilal XI\./)).toBeInTheDocument();
+  expect(screen.getByText('See the league').closest('a')).toHaveAttribute('href', '/fantasy/league/7');
+  expect(posts).toEqual([ELEVEN]);
+  expect(joins).toEqual([{ code: 'abcdefghjk', team_name: 'Bilal XI' }]);
+  expect(localStorage.getItem(INVITE)).toBeNull();
+});
+
+test('a taken team name keeps the saved 11 and asks for another', async () => {
+  invited();
+  signedIn();
+  server.taken = 'Somebody in this league is already called A, so pick another name.';
+  render(<PickPage />);
+  await screen.findByText('You’ll join Sunday Sloggers when you save.');
+  await waitFor(() => expect(screen.getByText('Save my 11')).not.toBeDisabled());
+  fireEvent.click(screen.getByText('Save my 11'));
+  fireEvent.change(screen.getByLabelText('Name your team'), { target: { value: 'A' } });
+  fireEvent.click(screen.getByText('Save and join'));
+  await screen.findByText(server.taken);
+  expect(joins).toHaveLength(1);
+  server.taken = null;
+  fireEvent.change(screen.getByLabelText('Name your team'), { target: { value: 'B' } });
+  fireEvent.click(screen.getByText('Join the league'));
+  await headline('You’re in Sunday Sloggers');
+  expect(posts).toEqual([ELEVEN]);
+});
+
+test('an invite can be turned down, and a dead one says so', async () => {
+  invited();
+  signedIn();
+  const { unmount } = render(<PickPage />);
+  await screen.findByText('You’ll join Sunday Sloggers when you save.');
+  await waitFor(() => expect(screen.getByText('Save my 11')).not.toBeDisabled());
+  fireEvent.click(screen.getByText('Save my 11'));
+  fireEvent.click(screen.getByText('Save without joining'));
+  await headline('Your 11 is saved');
+  expect(joins).toEqual([]);
+  unmount();
+  invited();
+  server.invite = null;
+  render(<PickPage />);
+  await screen.findByText(/The invite you opened has stopped working/);
+  expect(localStorage.getItem(INVITE)).toBeNull();
+});
+
+test('a dropped player is one tap from coming back, and a refusal goes when you look elsewhere', async () => {
+  localStorage.setItem(DRAFT, JSON.stringify(ELEVEN));
+  render(<PickPage />);
+  await headline('Your 11 is ready');
+  fireEvent.click(screen.getAllByLabelText(/^Drop Man Number1(,|$)/)[0]);
+  await headline('Pick 1 more');
+  fireEvent.click(screen.getByText('Undo'));
+  await headline('Your 11 is ready');
+  fireEvent.click(screen.getAllByLabelText(/^Drop Man Number3(,|$)/)[0]);
+  fireEvent.click(screen.getByText('Batters'));
+  fireEvent.click(screen.getByLabelText('Pick Dear Star, 60.0 credits'));
+  expect(screen.getByRole('status')).toHaveTextContent('Dear Star');
+  fireEvent.click(screen.getByText('Bowlers'));
+  expect(screen.getByRole('status')).not.toHaveTextContent('Dear Star');
 });

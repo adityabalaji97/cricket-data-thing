@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { Box, Button, InputBase, Typography } from '@mui/material';
+import { Link } from 'react-router-dom';
 import config from '../../config';
 import { colors, fonts } from '../../theme/hindsightDark';
 import { inAppBrowser, openOutsideUrl, signInUrl } from '../../utils/account';
@@ -23,8 +24,22 @@ export const mainButton = {
 };
 export const quietButton = { minHeight: 44, textTransform: 'none', fontSize: 16, fontWeight: 600, color: colors.textMed, px: 0, justifyContent: 'flex-start' };
 
-export const FantasyPage = ({ title, children }) => (
-  <Box component="main" sx={{ maxWidth: 560, mx: 'auto', px: { xs: 1, sm: 0 }, pt: 1, pb: 4, color: colors.textHi, minHeight: '60vh' }}>
+const PLACES = [['leagues', '/fantasy', 'Leagues'], ['captain', '/fantasy/captain', 'Captain'], ['scores', '/fantasy/scores', 'Scores'], ['pick', '/fantasy/pick', 'Your 11']];
+
+/** The game's four places, for anyone signed in. */
+export const FantasyNav = ({ here }) => (
+  <Box component="nav" aria-label="Fantasy" sx={{ display: 'flex', gap: 3, mb: 1.5, borderBottom: `1px solid ${colors.border}` }}>
+    {PLACES.map(([key, to, label]) => (
+      <Box component={Link} key={key} to={to} aria-current={key === here ? 'page' : undefined}
+        sx={{ display: 'flex', alignItems: 'center', minHeight: 48, mb: '-1px', fontSize: 15, fontWeight: 600, textDecoration: 'none', color: key === here ? colors.textHi : colors.textLo, borderBottom: `2px solid ${key === here ? colors.accent : 'transparent'}` }}>{label}</Box>
+    ))}
+  </Box>
+);
+
+/** `nav`: which of the game's places this is, when the person is signed in. */
+export const FantasyPage = ({ title, nav, children }) => (
+  <Box component="main" sx={{ maxWidth: 560, mx: 'auto', px: { xs: 1, sm: 0 }, pt: nav ? 0 : 1, pb: 4, color: colors.textHi, minHeight: '60vh' }}>
+    {nav && <FantasyNav here={nav} />}
     <Typography component="h1" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 27, lineHeight: 1.15, textWrap: 'balance', overflowWrap: 'anywhere' }}>{title}</Typography>
     {children}
   </Box>
@@ -46,9 +61,9 @@ export const Field = ({ label, value, onChange, ...props }) => {
 };
 
 /** "Continue with Google", or how to get out of an app Google won't sign people in inside. `before` runs on the way out. */
-export const SignIn = ({ next, before, disabled }) => {
+export const SignIn = ({ next, before, disabled, sx = { ...mainButton, mt: 2.5 }, children = 'Continue with Google' }) => {
   const app = inAppBrowser();
-  if (!app) return <Button href={signInUrl(next)} onClick={before} disabled={disabled} sx={{ ...mainButton, mt: 2.5 }}>Continue with Google</Button>;
+  if (!app) return <Button href={signInUrl(next)} onClick={before} disabled={disabled} sx={sx}>{children}</Button>;
   const outside = openOutsideUrl(`${window.location.origin}${next}`);
   return (
     <>

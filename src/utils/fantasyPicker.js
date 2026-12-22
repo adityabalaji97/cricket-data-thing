@@ -9,6 +9,17 @@ export const ROLE_NAMES = { WK: ['Keeper', 'Keepers'], BAT: ['Batter', 'Batters'
 export const toPlayer = (row) => ({ ...row, side: row.country, overseas: false });
 
 export const shortName = (name) => condenseName(name.replace(/\s*\([^)]*\)$/, ''));
+const bare = (name) => name.replace(/\s*\([^)]*\)$/, '');
+const surnames = (name) => shortName(name).split(' ').slice(1);
+
+/** Short names for a group, except where two share a surname: "Mahedi Hasan" and "Nurul Hasan", never "M Hasan" and "N Hasan".
+ * `short` says how to shorten the rest. */
+export const distinctNames = (players, short = shortName) => new Map(players.map((p) => {
+  const mine = surnames(p.name);
+  const shared = players.some((o) => o !== p && surnames(o.name).some((w) => mine.includes(w)));
+  return [p.id ?? p.pid, shared ? bare(p.name) : short(p.name)];
+}));
+
 export const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n))}`;
 export const creditsLeft = (picked, rules) => (rules.credits * 10 - picked.reduce((a, p) => a + Math.round(p.price * 10), 0)) / 10;
 
@@ -53,10 +64,27 @@ export const fillRest = (picked, players, ready, rules, random = Math.random) =>
   return mine;
 };
 
+const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+/** Last year in a few words, by what he is picked for: "1,378 runs at 140", "25 wickets, 7.9 an over". */
+export const lastYear = (p) => {
+  const bat = p.balls ? `${count(p.runs, 'run')} at ${Math.round((100 * p.runs) / p.balls)}` : '';
+  const bowl = p.balls_bowled ? `${count(p.wickets, 'wicket')}, ${((6 * p.conceded) / p.balls_bowled).toFixed(1)} an over` : '';
+  if (p.role === 'BOWL') return bowl || bat;
+  if (p.role === 'AR' && bat && bowl) return `${count(p.runs, 'run')}, ${count(p.wickets, 'wicket')}`;
+  return bat || bowl;
+};
+
+/** Until the season has scores, players are judged on last year; after that on this one, with last year a sort away. */
 export const SORTS = {
   price: ['Price', (a, b) => b.price - a.price || b.impact - a.impact],
   impact: ['Impact', (a, b) => b.impact - a.impact],
   matches: ['Matches', (a, b) => b.matches - a.matches || b.price - a.price],
+};
+export const SEASON_SORTS = {
+  price: SORTS.price,
+  impact: ['Impact', (a, b) => b.season_impact - a.season_impact || b.price - a.price],
+  matches: ['Matches', (a, b) => b.season_matches - a.season_matches || b.price - a.price],
+  last: ['2026 Impact', (a, b) => b.impact - a.impact],
 };
 
 // The unsaved 11 stays in this browser through signing in. Storage can be blocked: then it lasts as long as the page.
@@ -67,4 +95,8 @@ export const readDraft = () => quietly(() => JSON.parse(localStorage.getItem(DRA
 export const writeDraft = (ids) => quietly(() => (ids ? localStorage.setItem(DRAFT, JSON.stringify(ids)) : localStorage.removeItem(DRAFT)));
 export const saveAfterSignIn = () => quietly(() => sessionStorage.setItem(SAVE_AFTER, '1'));
 export const takeSaveAfterSignIn = () => quietly(() => { const v = sessionStorage.getItem(SAVE_AFTER); sessionStorage.removeItem(SAVE_AFTER); return v === '1'; });
+// The invite somebody is picking for: {code, name: their team's name, go: join as soon as the 11 is saved}. Kept with the 11.
+const INVITE = 'hindsight.fantasy.invite';
+export const readInvite = () => quietly(() => { const v = JSON.parse(localStorage.getItem(INVITE)); return v?.code ? { code: v.code, name: v.name || '', go: Boolean(v.go) } : null; });
+export const writeInvite = (v) => quietly(() => (v ? localStorage.setItem(INVITE, JSON.stringify({ code: v.code, name: v.name || '', go: Boolean(v.go) })) : localStorage.removeItem(INVITE)));
 export const sameTeam = (a, b) => a.length === b.length && a.every((id) => b.includes(id));

@@ -197,7 +197,7 @@ def test_breakdown_adds_up_and_keeps_transfers_quiet(db, person, pool):  # noqa:
     assert 21 not in by and not by[1]["out"]
     assert b["days"][0]["players"][0]["matches"][0]["line"] == {"runs": 9}
     later = {p["pid"]: p for p in svc.breakdown(db, team, date(2027, 1, 7))["players"]}
-    assert 21 in later and later[1]["out"] and later[1]["impact"] == by[1]["impact"]
+    assert 21 in later and later[1]["out"] == "2027-01-06" and later[1]["impact"] == by[1]["impact"]
 
 
 def test_over_the_api(browser, google, db, person, pool):  # noqa: F811

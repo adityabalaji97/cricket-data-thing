@@ -121,6 +121,14 @@ def test_over_the_api(browser, google, pool, db, monkeypatch):  # noqa: F811
     first, second = pool
     client = browser()
     r = client.get("/fantasy-players")  # no sign-in, and the edge may keep it
+    db.execute(text("""INSERT INTO fantasy_points (match_id, pid, match_date, competition, team, impact, classic, classic_complete, breakdown) VALUES
+        ('a', 1, '2026-03-01', 'IPL', 'x', 12, 1, TRUE, '{"line": {"runs": 40, "balls": 20, "out": true, "wickets": 1, "conceded": 9, "balls_bowled": 6}}'),
+        ('b', 1, '2026-03-02', 'IPL', 'x', -2, 1, TRUE, '{"line": {"runs": 10, "balls": 10, "out": true}}'),
+        ('c', 1, '2027-01-02', 'BBL', 'x', 5, 1, TRUE, '{"line": {"runs": 99, "balls": 9, "out": true}}')"""))
+    r = client.get("/fantasy-players")
+    one = next(p for p in r.json()["players"] if p["id"] == 1)
+    assert {k: one[k] for k in ("matches", "impact", "runs", "balls", "wickets", "conceded", "balls_bowled", "season_matches", "season_impact")} == {
+        "matches": 2, "impact": 10, "runs": 50, "balls": 30, "wickets": 1, "conceded": 9, "balls_bowled": 6, "season_matches": 1, "season_impact": 5}
     assert len(r.json()["players"]) == 25 and "s-maxage" in r.headers["cache-control"] and r.json()["starts"] == "2027-01-01"
     db.execute(text("ALTER TABLE fantasy_prices RENAME TO fantasy_prices_kept"))
     db.execute(text("CREATE TABLE fantasy_prices (LIKE fantasy_prices_kept)"))

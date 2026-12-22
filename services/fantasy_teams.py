@@ -38,13 +38,21 @@ def today() -> date:
 
 
 def players(db) -> List[Dict[str, Any]]:
-    """Dearest first. `impact` and `matches` are the calendar year before the season."""
+    """Dearest first. `impact`, `matches` and the batting and bowling figures are the calendar year before the season, in the
+    matches the game counts; `season_*` are this season so far."""
     last = STARTS.year - 1
-    return [{**dict(r), "price": float(r["price"]), "impact": float(r["impact"])} for r in db.execute(text("""
-        SELECT p.pid AS id, r.name, r.role, r.country, p.price, COALESCE(s.matches, 0) AS matches, COALESCE(s.impact, 0) AS impact
+    line = {c: f"COALESCE(SUM(CAST(breakdown->'line'->>'{c}' AS int)) FILTER (WHERE match_date <= :b), 0) AS {c}"
+            for c in ("runs", "balls", "wickets", "conceded", "balls_bowled")}
+    return [{**dict(r), "price": float(r["price"]), "impact": float(r["impact"]), "season_impact": float(r["season_impact"])}
+            for r in db.execute(text(f"""
+        SELECT p.pid AS id, r.name, r.role, r.country, p.price, COALESCE(s.matches, 0) AS matches, COALESCE(s.impact, 0) AS impact,
+               {', '.join(f'COALESCE(s.{c}, 0) AS {c}' for c in line)},
+               COALESCE(s.season_matches, 0) AS season_matches, COALESCE(s.season_impact, 0) AS season_impact
         FROM fantasy_prices p JOIN player_roles r USING (pid)
-        LEFT JOIN (SELECT pid, COUNT(*) AS matches, ROUND(SUM(impact), 0) AS impact FROM fantasy_points
-                   WHERE match_date BETWEEN :a AND :b GROUP BY 1) s USING (pid)
+        LEFT JOIN (SELECT pid, COUNT(*) FILTER (WHERE match_date <= :b) AS matches, ROUND(SUM(impact) FILTER (WHERE match_date <= :b), 0) AS impact,
+                          COUNT(*) FILTER (WHERE match_date > :b) AS season_matches, ROUND(SUM(impact) FILTER (WHERE match_date > :b), 0) AS season_impact,
+                          {', '.join(line.values())}
+                   FROM fantasy_points WHERE match_date >= :a GROUP BY 1) s USING (pid)
         WHERE p.game = :g AND p.season = :s ORDER BY p.price DESC, s.impact DESC NULLS LAST, r.name
     """), {"g": GAME, "s": SEASON, "a": date(last, 1, 1), "b": date(last, 12, 31)}).mappings()]
 

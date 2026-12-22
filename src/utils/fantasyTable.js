@@ -12,6 +12,13 @@ export const signed1 = (n) => {
   return `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(1)}`;
 };
 
+/** "4th in Sunday Sloggers, 93.4 behind Reverse Sweepers". */
+export const standing = (league) => {
+  if (!league.rank) return '';
+  const { gap } = league;
+  return `${placeOf(league.rank)} in ${league.name}${gap ? `, ${gap.impact.toFixed(1)} ${gap.ahead ? 'behind' : 'ahead of'} ${gap.team_name}` : ''}`;
+};
+
 /** The rows by Impact as the server ranked them, or by Classic with their own places. People with no 11 stay last. */
 export const ordered = (rows, by) => {
   if (by === 'impact') return rows;
