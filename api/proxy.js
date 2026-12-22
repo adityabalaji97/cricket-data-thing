@@ -34,6 +34,9 @@ const getProxyOrigin = (host, requestOrigin) => {
   return 'https://hindsightcricket.com';
 };
 
+const accountCookies = (header) => (header || '').split(';').map((c) => c.trim())
+  .filter((c) => /^(__Host-)?hs_/.test(c)).join('; ');
+
 const applyCorsHeaders = (req, res) => {
   const allowedOrigin = getAllowedOrigin(req.headers.origin);
 
@@ -74,6 +77,10 @@ module.exports = (req, res) => {
       'Origin': proxyOrigin,
       // Country from Vercel's edge (ISO code only), for usage stats; no IP is passed on.
       'X-Client-Country': req.headers['x-vercel-ip-country'] || '',
+      // Accounts (routers/accounts.py). Origin above is always one of ours, so the browser's own goes here: always set,
+      // so a page can't choose it. Only our own cookies (hs_...) are passed on.
+      'X-Browser-Origin': requestOrigin || '',
+      ...(accountCookies(req.headers.cookie) ? { Cookie: accountCookies(req.headers.cookie) } : {}),
       // The admin queue (/admin) authenticates with this header; nothing else is forwarded.
       ...(req.headers['x-admin-token'] ? { 'X-Admin-Token': req.headers['x-admin-token'] } : {}),
     }
