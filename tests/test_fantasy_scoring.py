@@ -101,11 +101,19 @@ def _cricsheet():
 
 
 def test_fielding_from_cricsheet():
-    rows = {r["player"]: r for r in fielding_rows(_cricsheet(), lambda n: n, {"keepk": [500, 501], "bowlx": [7]}, {501})}
+    rows = {r["player"]: r for r in fielding_rows(_cricsheet(), lambda n: n, {"keepk": [500, 501], "bowlx": [7]}, balls={501: 90})}
     assert set(rows) == {"Bat A", "Bat B", "Bowl X", "Bowl Y", "Keep K"}  # everyone in the XIs, not the substitute
     got = {n: (r["catches"], r["stumpings"], r["run_outs_direct"], r["run_outs_shared"]) for n, r in rows.items()}
     assert got == {"Bat A": (0, 0, 0, 0), "Bat B": (0, 0, 0, 0), "Bowl X": (1, 0, 0, 0), "Bowl Y": (0, 0, 1, 1), "Keep K": (1, 1, 0, 1)}
     assert rows["Keep K"]["pid"] == 501 and rows["Bowl X"]["pid"] == 7 and rows["Bat A"]["pid"] is None
+
+
+def test_two_ids_in_the_register():
+    """One Cricsheet entry, two players (Asif Ali of Pakistan and of Bahrain): whoever is in the balls, else the better known."""
+    pid = lambda **kw: next(r["pid"] for r in fielding_rows(_cricsheet(), lambda n: n, {"keepk": [500, 501]}, **kw)  # noqa: E731
+                            if r["player"] == "Keep K")
+    assert pid(balls={500: 40, 501: 3000}) == 501
+    assert pid(in_match={500}, balls={500: 40, 501: 3000}) == 500
 
 
 # ---- against the local database ---------------------------------------------------------------------------------------
