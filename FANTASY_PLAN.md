@@ -249,5 +249,7 @@ the picker, captains and scoring can't be cut.
   which a wide has. So this extends the Primer rather than follows its tables, and the docs and connector say so.
 - 22 Dec 2026: **F2 live** (#356, Heroku v687, migration 042 on production). Fielding for 8,917 men's T20s since 2015; points
   for 580 counted 2026 matches (13,049 rows). Cricsheet publishes no Afghanistan matches, so their T20Is (11 of 106 in 2026)
-  keep Impact but never get fielding: `classic_complete` stays false. Cricsheet's register gives Pakistan's and Bahrain's
+  take fielding from ESPN's scorecards instead (`scripts/load_espn_fielding.py`, nightly, for any counted match Cricsheet
+  lacks; same match and player ids). On 51 matches with both, every catch and stumping agreed; run-out credit differed for 8
+  of 1,146 players. All 580 matches are complete. ESPN also marks keepers (`rosters[].position`), a source for F4. Cricsheet's register gives Pakistan's and Bahrain's
   Asif Ali one entry; `fielding_rows` now takes the id that batted or bowled in the match.

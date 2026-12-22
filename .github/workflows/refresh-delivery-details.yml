@@ -139,6 +139,12 @@ jobs:
         continue-on-error: true
         run: python scripts/apply_namesake_names.py
 
+      # Fielding from ESPN's scorecards for counted matches Cricsheet lacks: it never has Afghanistan's, and lags for
+      # others. Cricsheet's own rows replace these when it publishes the match.
+      - name: Fielding Cricsheet lacks
+        continue-on-error: true
+        run: python scripts/load_espn_fielding.py
+
       # Fantasy points (services/fantasy_scoring.py, migration 042): Impact and Classic per player for counted matches of
       # the last 7 days, and any still short of Impact or fielding. After the Primer metrics, Cricsheet's fielding and
       # the player ids it reads. A second run changes nothing.
