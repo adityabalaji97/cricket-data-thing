@@ -20,9 +20,9 @@ Also checked:
 
 ## The nightly job is late
 
-It is set for 01:47 IST, but GitHub starts it 3 to 6 hours after that. The last eight finished between 05:23 and 22:08 IST,
-most between 06:15 and 08:15. Nothing in the game depends on 06:00: start times are loaded two weeks ahead, so captain
-locks don't wait for it. Scores simply arrive later, and the site says "every morning". To make it punctual, something other
+It is set for 01:47 IST, but GitHub starts it late: by 3 to 6 hours on six of the last eight nights, and by 13 and 19 hours on
+15 and 16 December. It finished between 05:23 and 08:15 IST on those six, and at 22:08 and 15:16 on the other two. Nothing in
+the game depends on 06:00: start times are loaded two weeks ahead, so captain locks don't wait for it. Scores simply arrive later, and the site says "every morning". To make it punctual, something other
 than GitHub's scheduler has to start it, such as Heroku Scheduler calling the workflow. That needs a GitHub token stored on
 Heroku, so it is the owner's decision.
 
