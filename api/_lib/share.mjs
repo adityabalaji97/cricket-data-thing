@@ -538,6 +538,15 @@ export async function summarize(pathname, search) {
       card: { kicker: 'Connector', headline: 'Ask Hindsight from Claude or ChatGPT', sub: 'Paste one URL, then ask about any player, phase or matchup' },
     };
   }
+  if (/^\/fantasy(\/join\/[^/]+)?\/?$/.test(pathname)) {
+    const invited = pathname.includes('/join/');
+    return {
+      kind: 'text',
+      title: invited ? `You're invited to a fantasy league | ${SITE_NAME}` : `Fantasy 2027: pick 11 for the whole year | ${SITE_NAME}`,
+      description: 'Pick 11 players once. They score for you all year in the big T20 leagues and internationals, on the runs they add or save.',
+      card: { kicker: 'Fantasy 2027', headline: invited ? "You're invited to a fantasy league" : 'Pick 11 players for all of 2027', sub: 'One 11, every big T20 league, all year' },
+    };
+  }
   if (/^\/scorecards\/?$/.test(pathname)) {
     return {
       kind: 'text',
