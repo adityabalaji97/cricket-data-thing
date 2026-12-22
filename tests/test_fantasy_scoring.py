@@ -108,6 +108,35 @@ def test_fielding_from_cricsheet():
     assert rows["Keep K"]["pid"] == 501 and rows["Bowl X"]["pid"] == 7 and rows["Bat A"]["pid"] is None
 
 
+def _espn(*outs, starters=11):
+    def person(i, out=None, period=1):
+        return {"starter": True, "athlete": {"id": str(i), "displayName": f"P{i}"},
+                "linescores": [{"period": period, "statistics": {"batting": {"outDetails": out}}}] if out else []}
+    bat = [person(100 + i, outs[i] if i < len(outs) else None) for i in range(11)]
+    bat.append({**person(150), "starter": False})  # named, didn't play
+    return {"rosters": [{"team": {"displayName": "Bat"}, "roster": bat},
+                        {"team": {"displayName": "Bowl"}, "roster": [person(200 + i) for i in range(starters)]}]}
+
+
+def _out(card, *fielders, sub=(), bowler=200):
+    return {"dismissalCard": card, "bowler": {"id": str(bowler)},
+            "fielders": [{"athlete": {"id": str(f)}, "isSubstitute": int(f in sub)} for f in fielders]}
+
+
+def test_fielding_from_espn():
+    from load_espn_fielding import CREDITS, parse, problem
+
+    card = _espn(_out("c", 201), _out("c & b"), _out("st", 202), _out("run out", 203), _out("run out", 203, 202),
+                 _out("c", 999, sub=(999,)), _out("bowled"), _out("not out"))
+    rows, wickets = parse(card)
+    assert len(rows) == 22 and wickets == {"caught": 3, "stumped": 1, "run out": 2}
+    got = {r["pid"]: tuple(r[c] for c in CREDITS) for r in rows if any(r[c] for c in CREDITS)}
+    assert got == {200: (1, 0, 0, 0), 201: (1, 0, 0, 0), 202: (0, 1, 0, 1), 203: (0, 0, 1, 1)}
+    assert problem(rows, wickets, wickets) == ""
+    assert "our balls" in problem(rows, wickets, wickets + type(wickets)(caught=1))
+    assert "XIs incomplete" in problem(*parse(_espn(starters=4)), {})
+
+
 def test_two_ids_in_the_register():
     """One Cricsheet entry, two players (Asif Ali of Pakistan and of Bahrain): whoever is in the balls, else the better known."""
     pid = lambda **kw: next(r["pid"] for r in fielding_rows(_cricsheet(), lambda n: n, {"keepk": [500, 501]}, **kw)  # noqa: E731
