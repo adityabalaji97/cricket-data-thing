@@ -59,6 +59,7 @@ from routers.snapshots import router as snapshots_router
 from routers.storylines import router as storylines_router
 from routers.content import digest_router, router as content_router
 from routers.notes import public as notes_router, admin as notes_admin_router, author as notes_author_router
+from routers.accounts import router as accounts_router
 from services.delivery_data_service import (
     get_venue_match_stats,
     get_match_scores,
@@ -231,6 +232,7 @@ app.include_router(digest_router)
 app.include_router(notes_router)
 app.include_router(notes_admin_router)
 app.include_router(notes_author_router)
+app.include_router(accounts_router)
 #app.include_router(query_builder_router)
 app.include_router(query_builder_router_v2)
 app.include_router(players_router)
@@ -334,6 +336,21 @@ async def edge_cache_middleware(request, call_next):
         policy = cache_policy(request.url.path)
         if policy:
             response.headers["Cache-Control"] = policy
+    return response
+
+
+#: Answers about one person: accounts and the fantasy game. (/fantasy-planner is public and isn't one.)
+_PRIVATE = re.compile(r"^/(account|fantasy)(/|$)")
+
+
+@app.middleware("http")
+async def private_middleware(request, call_next):
+    """No cache may keep a signed-in answer: one stored "my team" would be shown to somebody else. By path, errors and
+    redirects included, and for any other route that asked who the user is (routers/accounts.current_user). Added after
+    the edge-cache middleware, so it runs outside it and has the last word."""
+    response = await call_next(request)
+    if _PRIVATE.match(request.url.path) or getattr(request.state, "private", False):
+        response.headers["Cache-Control"] = "private, no-store"
     return response
 
 

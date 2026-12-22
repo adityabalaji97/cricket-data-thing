@@ -55,6 +55,8 @@ const HigherLowerGame = lazyWithRetry(() => import('./components/games/HigherLow
 const SeasonDraftGame = lazyWithRetry(() => import('./components/games/SeasonDraftGame'));
 const AuctionPage = lazyWithRetry(() => import('./components/pages/AuctionPage'));
 const CreditsPage = lazyWithRetry(() => import('./components/CreditsPage'));
+const AccountPage = lazyWithRetry(() => import('./components/account/AccountPage'));
+const PrivacyPage = lazyWithRetry(() => import('./components/account/PrivacyPage'));
 const FantasyPlanner = lazyWithRetry(() => import('./components/FantasyPlanner'));
 const MatchScorecardPage = lazyWithRetry(() => import('./components/scorecard/MatchScorecardPage'));
 const VenueNotes = lazyWithRetry(() => import('./components/VenueNotes'));
@@ -774,6 +776,8 @@ const AppContent = () => {
         <Route path="/wrapped/2025" element={<WrappedPage />} />
         <Route path="/search" element={<GoogleSearchLanding />} />
         <Route path="/credits" element={<CreditsPage />} />
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/fantasy-planner" element={<MensT20Scope><FantasyPlanner isMobile={isMobile} /></MensT20Scope>} />
         <Route path="/scorecard/:matchId" element={<MatchScorecardPage />} />
         <Route path="/scorecards" element={<ScorecardsBrowse />} />
