@@ -1,0 +1,281 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Button, InputBase, Link, Typography } from '@mui/material';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useSearchParams } from 'react-router-dom';
+import config from '../../config';
+import { colors, fonts } from '../../theme/hindsightDark';
+import { MOBILE_NAV_HEIGHT } from '../nav/navMetrics';
+import { inAppBrowser, openOutsideUrl, signInUrl, useAccount } from '../../utils/account';
+import { ROLES, SIZE, canAdd, preparePool, rulesFor, validate } from '../../utils/fantasyRules';
+import { ROLE_NAMES, ROLE_ORDER, SORTS, creditsLeft, fillRest, guide, readDraft, sameTeam, saveAfterSignIn, shortName, signed, slotsFor,
+  takeSaveAfterSignIn, toPlayer, writeDraft } from '../../utils/fantasyPicker';
+
+// Pick 11 for the year game (FANTASY_PLAN.md F5; layout from docs/fantasy-ui/Pick.dc.html). The rules answer each tap in the
+// browser; the server checks again on save. Anyone can pick; signing in is only for saving.
+
+const RULES = rulesFor('year');
+const PAGE = 50;
+const HERE = '/fantasy/pick';
+const reset = { border: 0, background: 'none', p: 0, m: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer',
+  '&:focus-visible': { outline: `2px solid ${colors.accent}`, outlineOffset: '2px' }, '&:disabled': { cursor: 'default' } };
+const Tap = React.forwardRef(({ sx, ...props }, ref) => <Box ref={ref} component="button" type="button" sx={{ ...reset, ...sx }} {...props} />);
+const main = { minHeight: 48, borderRadius: '10px', textTransform: 'none', fontSize: 16, fontWeight: 600, px: 2.5, whiteSpace: 'nowrap',
+  bgcolor: colors.accent, color: colors.bg, '&:hover': { bgcolor: colors.accentHover }, '&.Mui-disabled': { bgcolor: colors.surface3, color: colors.textLo } };
+const quiet = { minHeight: 48, textTransform: 'none', fontSize: 16, fontWeight: 600, color: colors.textMed };
+
+const api = async (path, options = {}) => {
+  const res = await fetch(`${config.API_URL}${path}`, { credentials: 'include', ...options });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(typeof body.detail === 'string' ? body.detail : ''), { status: res.status });
+  return body;
+};
+
+const Spot = ({ spot, onDrop, onChoose, locked }) => {
+  const { player, role } = spot;
+  const line = player ? colors.accent : role ? colors.textFaint : colors.borderStrong;
+  return (
+    <Tap disabled={locked || (!player && !role)} onClick={() => (player ? onDrop(player) : onChoose(role))}
+      aria-label={player ? `Drop ${player.name}` : role ? `Choose ${ROLES[role].one}` : 'Open spot, any role'}
+      sx={{ minHeight: 48, minWidth: 0, pt: '5px', borderTop: `2px solid ${line}` }}>
+      <Box component="span" sx={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: player ? colors.textHi : colors.textMed }}>
+        {player ? shortName(player.name) : role ? ROLE_NAMES[role][0] : 'Any role'}
+      </Box>
+      <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{player ? player.price.toFixed(1) : role ? 'Needed' : 'Open'}</Box>
+    </Tap>
+  );
+};
+
+const Row = React.memo(({ player: p, on, refusal, showRole, onTap }) => {
+  const dim = !on && Boolean(refusal);
+  return (
+    <Tap aria-pressed={on} aria-label={`${on ? 'Drop' : 'Pick'} ${p.name}, ${p.price.toFixed(1)} credits`} onClick={() => onTap(p, on, refusal)}
+      sx={{ width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 56px 44px 24px', columnGap: '10px', alignItems: 'center', minHeight: 60, py: '6px', borderBottom: `1px solid ${colors.border}`, color: dim ? colors.textLo : colors.textHi }}>
+      <span style={{ minWidth: 0 }}>
+        <Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{p.name}</Box>
+        <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{showRole ? `${ROLE_NAMES[p.role][0]}, ` : ''}{p.country}, {p.matches} matches</Box>
+      </span>
+      <Box component="span" sx={{ textAlign: 'right', fontSize: 15, fontWeight: 600, color: p.impact < 0 ? '#ef6a6e' : 'inherit' }}>{signed(p.impact)}</Box>
+      <Box component="span" sx={{ textAlign: 'right', fontFamily: fonts.display, fontWeight: 700, fontSize: 19 }}>{p.price.toFixed(1)}</Box>
+      <svg width="24" height="24" viewBox="0 0 22 22" aria-hidden="true">
+        <circle cx="11" cy="11" r="10" fill={on ? colors.accent : 'transparent'} stroke={on ? colors.accent : dim ? colors.borderStrong : colors.textFaint} strokeWidth="1.5" />
+        <path d={on ? 'M6.5 11.3l3 3 6-6.4' : 'M11 6.8v8.4M6.8 11h8.4'} fill="none" stroke={on ? colors.bg : dim ? colors.textGhost : colors.textMed} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </Tap>
+  );
+});
+
+const PickPage = () => {
+  const account = useAccount();
+  const phone = useMediaQuery('(max-width:899.95px)');
+  const [params, setParams] = useSearchParams();
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [ids, setIds] = useState(null);
+  const [saved, setSaved] = useState(undefined); // undefined: not known yet; null: none; else {players, counts_from}
+  const [tab, setTab] = useState('WK');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('price');
+  const [shown, setShown] = useState(PAGE);
+  const [note, setNote] = useState('');
+  const [ask, setAsk] = useState(''); // '' | 'signin' | 'replace'
+  const [busy, setBusy] = useState(false);
+  const listTop = useRef(null);
+  const settled = useRef(false);
+  useEffect(() => { document.title = 'Pick your 11 · Hindsight'; }, []);
+
+  const load = () => { setFailed(false); api('/fantasy-players').then(setData).catch(() => setFailed(true)); };
+  useEffect(load, []);
+  const { players, byId, ready } = useMemo(() => {
+    const all = (data?.players || []).map(toPlayer);
+    return { players: all, byId: new Map(all.map((p) => [p.id, p])), ready: preparePool(all, RULES) };
+  }, [data]);
+
+  // The 11 to start from: one carried in the link (from an in-app browser), else the unsaved one in this browser.
+  useEffect(() => {
+    if (!data || ids) return;
+    const carried = (params.get('team') || '').split(',').map(Number).filter(Boolean);
+    const start = (carried.length ? carried : readDraft() || []).filter((id, i, a) => byId.has(id) && a.indexOf(id) === i).slice(0, SIZE);
+    setIds(start);
+    if (carried.length) { writeDraft(start); setParams({}, { replace: true }); }
+  }, [data, ids, byId, params, setParams]);
+
+  const picked = useMemo(() => (ids || []).map((id) => byId.get(id)).filter(Boolean), [ids, byId]);
+  const started = Boolean(data) && Date.now() >= new Date(`${data.starts}T00:00:00+05:30`).getTime();
+  const locked = Boolean(saved) && started;
+  const complete = picked.length === SIZE && !validate(picked, RULES).length;
+  const isSaved = Boolean(saved) && sameTeam(saved.players, ids || []);
+
+  const change = (next) => { setIds(next); writeDraft(next.length ? next : null); setAsk(''); };
+  const save = async (replacing) => {
+    setBusy(true);
+    setNote('');
+    try {
+      const { team } = await api('/fantasy/team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ players: ids }) });
+      setSaved(team);
+      writeDraft(null);
+      setAsk('');
+      setNote(replacing ? 'Your saved 11 is updated.' : 'Your 11 is saved.');
+    } catch (e) {
+      if (e.status === 401) setAsk('signin');
+      else setNote(e.message || 'Your 11 didn’t save. It’s still here: check your connection and try again.');
+    }
+    setBusy(false);
+  };
+
+  // Signed in: fetch the saved 11 once, then settle it against the one in this browser.
+  const userKey = account.user?.email;
+  useEffect(() => {
+    if (account.status !== 'ready') return;
+    if (!userKey) { setSaved(null); return; }
+    api('/fantasy/team', { cache: 'no-store' }).then(({ team }) => setSaved(team)).catch(() => setNote('Your saved 11 didn’t load. Reload the page to see it.'));
+  }, [account.status, userKey]);
+  useEffect(() => {
+    if (!data || !ids || saved === undefined || !userKey || settled.current) return;
+    settled.current = true;
+    const back = takeSaveAfterSignIn();
+    if (saved && (!ids.length || started || sameTeam(saved.players, ids))) { setIds(saved.players); writeDraft(null); return; }
+    if (back && complete) { if (saved) setAsk('replace'); else save(false); }
+  }, [data, ids, saved, userKey, complete, started]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const drop = (p) => { change(ids.filter((id) => id !== p.id)); setNote(`${p.name} is out.`); };
+  const choose = (role) => { setTab(role); setQuery(''); setShown(PAGE); listTop.current?.scrollIntoView({ block: 'start' }); };
+  const tapRow = (p, on, refusal) => {
+    if (locked) setNote('The game has started, so your 11 can only change by transfers.');
+    else if (on) drop(p);
+    else if (refusal) setNote(refusal);
+    else { change(ids.concat(p.id)); setNote(''); }
+  };
+  const fill = () => {
+    const next = fillRest(picked, players, ready, RULES);
+    if (next) { change(next.map((p) => p.id)); setNote('Filled on 2026 Impact for the credits you had left. Drop anyone you don’t want.'); }
+    else setNote('No legal 11 fits these picks, so drop an expensive player and try again.');
+  };
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return players.filter((p) => (q ? `${p.name} ${p.country}`.toLowerCase().includes(q) : p.role === tab)).sort(SORTS[sort][1]);
+  }, [players, query, tab, sort]);
+  const visible = rows.slice(0, shown).map((p) => {
+    const on = ids?.includes(p.id);
+    return { p, on, refusal: on || locked ? '' : canAdd(p, picked, ready, RULES).message };
+  });
+
+  if (failed) {
+    return (
+      <Box component="main" sx={{ maxWidth: 640, mx: 'auto', px: 1.5, py: 4, color: colors.textHi }}>
+        <Typography component="h1" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 26, mb: 1 }}>The players didn’t load</Typography>
+        <Typography sx={{ color: colors.textMed, mb: 2 }}>Check your connection and try again. Your picks are safe in this browser.</Typography>
+        <Button onClick={load} sx={main}>Try again</Button>
+      </Box>
+    );
+  }
+  if (!data || !ids) return <Box component="main" sx={{ maxWidth: 640, mx: 'auto', px: 1.5, py: 4, minHeight: '70vh', color: colors.textMed }}>Loading the players</Box>;
+  if (!players.length) {
+    return (
+      <Box component="main" sx={{ maxWidth: 640, mx: 'auto', px: 1.5, py: 4, color: colors.textHi }}>
+        <Typography component="h1" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 26, mb: 1 }}>Picking isn’t open yet</Typography>
+        <Typography sx={{ color: colors.textMed }}>Prices for 2027 are on their way.</Typography>
+      </Box>
+    );
+  }
+
+  const next = guide(picked, RULES);
+  const left = creditsLeft(picked, RULES);
+  const counts = saved?.counts_from && new Date(`${saved.counts_from}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  const headline = isSaved ? 'Your 11 is saved' : next.headline;
+  const hint = isSaved ? `It counts from ${counts}${locked ? '. Changes are by transfers now.' : ', and you can change it until then.'}`
+    : started && !saved && picked.length === SIZE ? 'It will count from the day after you save it.' : next.hint;
+  const app = inAppBrowser();
+  const outside = openOutsideUrl(`${window.location.origin}${HERE}?team=${ids.join(',')}`);
+
+  return (
+    <Box component="main" sx={{ maxWidth: 640, mx: 'auto', px: { xs: 1, sm: 0 }, pb: '150px', color: colors.textHi }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, pt: 1 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography component="h1" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 26, lineHeight: 1.15 }}>{headline}</Typography>
+          <Typography sx={{ mt: 0.5, fontSize: 15, lineHeight: 1.35, color: colors.textLo, minHeight: 41 }}>{hint}</Typography>
+        </Box>
+        <Box sx={{ textAlign: 'right', flex: 'none' }}>
+          <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 31, lineHeight: 1, color: colors.accent }}>{left.toFixed(1)}</Box>
+          <Box sx={{ fontSize: 13, color: colors.textLo, mt: 0.5 }}>credits left</Box>
+        </Box>
+      </Box>
+
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: '8px 10px', mt: 1.5 }}>
+        {slotsFor(picked).map((spot, i) => <Spot key={spot.player ? spot.player.id : `open${i}`} spot={spot} onDrop={drop} onChoose={choose} locked={locked} />)}
+        {!locked && (
+          <Tap onClick={picked.length === SIZE ? () => { change([]); setNote(''); } : fill} sx={{ minHeight: 48, fontSize: 14, fontWeight: 600, color: colors.accent }}>
+            {picked.length === SIZE ? 'Start again' : 'Fill the rest'}
+          </Tap>
+        )}
+      </Box>
+
+      <Box ref={listTop} sx={{ position: 'sticky', top: phone ? 52 : 0, zIndex: 2, bgcolor: colors.bg, mt: 2, pt: 0.5, scrollMarginTop: phone ? '52px' : 0 }}>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          <InputBase value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} placeholder="Find a player or country" type="search"
+            inputProps={{ 'aria-label': 'Find a player or country' }} sx={{ flex: 1, minWidth: 0, minHeight: 44, px: 1.5, borderRadius: '10px', bgcolor: colors.surface3, color: colors.textHi, fontSize: 16 }} />
+          <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 14, color: colors.textLo }}>
+            Sort
+            <Box component="select" value={sort} onChange={(e) => { setSort(e.target.value); setShown(PAGE); }}
+              sx={{ minHeight: 44, border: 0, borderRadius: '10px', bgcolor: colors.surface3, color: colors.textHi, font: 'inherit', fontSize: 16, px: 1 }}>
+              {Object.entries(SORTS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
+            </Box>
+          </Box>
+        </Box>
+        <Box role="group" aria-label="Role" sx={{ display: 'flex', justifyContent: 'space-between', borderBottom: `1px solid ${colors.border}` }}>
+          {ROLE_ORDER.map((r) => {
+            const on = tab === r && !query; const n = picked.filter((p) => p.role === r).length;
+            return (
+              <Tap key={r} aria-pressed={on} onClick={() => { setTab(r); setQuery(''); setShown(PAGE); }} sx={{ minHeight: 50, borderBottom: `2px solid ${on ? colors.accent : 'transparent'}`, color: on ? colors.textHi : colors.textLo }}>
+                <Box component="span" sx={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{ROLE_NAMES[r][1]}</Box>
+                <Box component="span" sx={{ display: 'block', fontSize: 13, color: n < ROLES[r].min ? colors.textHi : colors.textLo }}>{n} of {ROLES[r].min}-{ROLES[r].max}</Box>
+              </Tap>
+            );
+          })}
+        </Box>
+        <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 56px 44px 24px', columnGap: '10px', fontSize: 13, color: colors.textLo, py: '4px', textAlign: 'right' }}>
+          <Box sx={{ textAlign: 'left' }}>In 2026</Box><Box>Impact</Box><Box>Price</Box>
+        </Box>
+      </Box>
+
+      {visible.map(({ p, on, refusal }) => <Row key={p.id} player={p} on={on} refusal={refusal} showRole={Boolean(query)} onTap={tapRow} />)}
+      {!rows.length && <Typography sx={{ py: 3, color: colors.textMed }}>Nobody matches “{query}”. Try a surname or a country.</Typography>}
+      {rows.length > shown && <Button onClick={() => setShown(shown + PAGE)} sx={{ ...quiet, mt: 1, px: 0 }}>Show {Math.min(PAGE, rows.length - shown)} more</Button>}
+      <Typography sx={{ mt: 2, fontSize: 14, lineHeight: 1.45, color: colors.textLo }}>
+        At most five players from one country. Impact is runs added or saved, in the leagues and T20Is this game counts.
+      </Typography>
+
+      <Box sx={{ position: 'fixed', left: 0, right: 0, bottom: phone ? `calc(${MOBILE_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))` : 0, zIndex: 3, bgcolor: colors.surface1, borderTop: `1px solid ${colors.borderStrong}` }}>
+        <Box sx={{ maxWidth: 640, mx: 'auto', px: 2, py: 1.25, display: 'flex', flexWrap: ask ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+          <Box role="status" sx={{ flex: ask ? '1 1 100%' : 1, minWidth: 0, fontSize: 15, lineHeight: 1.35, color: note || ask ? colors.textHi : colors.textLo }}>
+            {ask === 'replace' ? 'You already have a saved 11. Save this one instead?'
+              : ask === 'signin' ? (app ? `Google doesn’t allow signing in inside ${app}. Open this page in your phone’s browser to save.` : 'Sign in to keep your 11. Friends will never see your email.')
+                : note || `${picked.length} of 11 picked, ${left.toFixed(1)} credits left`}
+          </Box>
+          {ask === 'replace' && (
+            <>
+              <Button onClick={() => { setIds(saved.players); writeDraft(null); setAsk(''); setNote('Kept your saved 11.'); }} sx={quiet}>Keep the saved one</Button>
+              <Button disabled={busy} onClick={() => save(true)} sx={main}>Save this one</Button>
+            </>
+          )}
+          {ask === 'signin' && (
+            <>
+              <Button onClick={() => setAsk('')} sx={quiet}>Keep editing</Button>
+              {app ? outside && <Button href={outside} sx={main}>Open in your browser</Button>
+                : <Button href={signInUrl(HERE)} onClick={saveAfterSignIn} sx={main}>Continue with Google</Button>}
+              <Link href="/privacy" sx={{ flexBasis: '100%', fontSize: 14, color: colors.textLo }}>What we keep</Link>
+            </>
+          )}
+          {!ask && !locked && !isSaved && (
+            <Button disabled={!complete || busy || account.status === 'loading' || (Boolean(userKey) && saved === undefined)}
+              onClick={() => { if (!userKey) { setNote(''); setAsk('signin'); } else save(Boolean(saved)); }} sx={main}>
+              {saved ? 'Save changes' : 'Save my 11'}
+            </Button>
+          )}
+        </Box>
+      </Box>
+    </Box>
+  );
+};
+
+export default PickPage;

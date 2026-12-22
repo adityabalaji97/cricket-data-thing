@@ -27,6 +27,18 @@ def test_roles(label, counts, role):
     assert fp.role_for(label, *counts) == role
 
 
+@pytest.mark.parametrize("mine,labels,role", [
+    ("BAT", ("Wicketkeeper batter", "WK-Batter", "wicket-keeper"), "WK"),   # Phil Salt
+    ("BOWL", ("Bowling allrounder", "Allrounder", "all-rounder"), "AR"),    # Sunil Narine
+    ("BAT", ("Allrounder", None, None), "BAT"),                             # Mark Chapman: ESPN alone, and he doesn't bowl
+    ("BAT", ("Batting allrounder", "Allrounder", "batter"), "BAT"),         # somebody agrees with us
+    ("AR", ("Middle-order batter", "Bowler", None), "AR"),                  # the others disagree with each other
+    ("BOWL", ("Unknown", None, None), "BOWL"),
+])
+def test_outside_sources_settle_a_role(mine, labels, role):
+    assert fp.settle(mine, labels) == role
+
+
 def _rows(pid, n, impact, competition="T20I", ago=30):
     return [{"pid": pid, "date": ON - timedelta(days=ago + i % 300), "competition": competition, "impact": impact} for i in range(n)]
 

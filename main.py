@@ -60,6 +60,7 @@ from routers.storylines import router as storylines_router
 from routers.content import digest_router, router as content_router
 from routers.notes import public as notes_router, admin as notes_admin_router, author as notes_author_router
 from routers.accounts import router as accounts_router
+from routers.fantasy import router as fantasy_router
 from services.delivery_data_service import (
     get_venue_match_stats,
     get_match_scores,
@@ -233,6 +234,7 @@ app.include_router(notes_router)
 app.include_router(notes_admin_router)
 app.include_router(notes_author_router)
 app.include_router(accounts_router)
+app.include_router(fantasy_router)
 #app.include_router(query_builder_router)
 app.include_router(query_builder_router_v2)
 app.include_router(players_router)
@@ -321,7 +323,7 @@ async def db_error_middleware(request, call_next):
 _DAY = "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400"
 _HOUR = "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
 _EDGE_CACHE = [(re.compile(r"^/(venues|teams|formats)/?$"), _DAY),
-               (re.compile(r"^/matches/[^/]+/(scorecard|recap)/?$"), _HOUR)]
+               (re.compile(r"^/(matches/[^/]+/(scorecard|recap)|fantasy-players)/?$"), _HOUR)]
 
 
 def cache_policy(path: str):
