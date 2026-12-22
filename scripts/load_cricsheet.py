@@ -445,10 +445,15 @@ def write_playing_xis(session, matches: Iterable[CricsheetMatch], name_of) -> in
     return len(unique)
 
 
-def fielding_rows(match: CricsheetMatch, name_of, register: Dict[str, List[int]], known_pids=frozenset()) -> List[Dict]:
+def fielding_rows(match: CricsheetMatch, name_of, register: Dict[str, List[int]], in_match=frozenset(),
+                  balls: Optional[Dict[int, int]] = None) -> List[Dict]:
     """Everyone in the match's XIs with his catches, stumpings and run-outs (match_fielding, migration 042). A caught and
     bowled is the bowler's catch. A run-out with one fielder named is a direct hit, with more it is shared. Substitute
-    fielders aren't in either XI and get no row. `known_pids`: ids the feed uses, preferred where the register has two."""
+    fielders aren't in either XI and get no row.
+
+    The register gives some people two ids, and they can be two players (Pakistan's Asif Ali and Bahrain's share one
+    entry): take the id that batted or bowled in this match (`in_match`), else the one with most balls (`balls`)."""
+    balls = balls or {}
     people = match.player_ids()
     rows: Dict[str, Dict] = {}
     for team, players in (match.info.get('players') or {}).items():
@@ -456,7 +461,7 @@ def fielding_rows(match: CricsheetMatch, name_of, register: Dict[str, List[int]]
             cid = people.get(name, name)
             ids = register.get(cid, [])
             rows[name] = {'match_id': match.match_id, 'cricsheet_id': cid,
-                          'pid': next((i for i in ids if i in known_pids), ids[0] if ids else None),
+                          'pid': max(ids, key=lambda i: (i in in_match, balls.get(i, 0)), default=None),
                           'team': canonical_team(team), 'player': name_of(name), 'catches': 0, 'stumpings': 0,
                           'run_outs_direct': 0, 'run_outs_shared': 0}
     for _, inn in match.innings():
@@ -486,8 +491,14 @@ def write_fielding(session, matches: Iterable[CricsheetMatch], name_of, register
     ids = [m.match_id for m in matches]
     known = {r[0] for r in session.execute(text("SELECT id FROM matches WHERE id = ANY(:ids)"), {'ids': ids})}
     candidates = sorted({i for m in matches for cid in m.player_ids().values() for i in register.get(cid, [])})
-    pids = {r[0] for r in session.execute(text("SELECT pid FROM player_identity WHERE pid = ANY(:ids)"), {'ids': candidates})}
-    rows = [r for m in matches if m.match_id in known for r in fielding_rows(m, name_of, register, pids)]
+    balls = {r[0]: r[1] for r in session.execute(text("SELECT pid, balls FROM player_identity WHERE pid = ANY(:ids)"),
+                                                 {'ids': candidates})}
+    in_match: Dict[str, set] = defaultdict(set)
+    for r in session.execute(text("""SELECT DISTINCT p_match, p_bat, p_bowl FROM delivery_details WHERE p_match = ANY(:ids)"""),
+                             {'ids': sorted(known)}):
+        in_match[r[0]].update(r[1:])
+    rows = [r for m in matches if m.match_id in known
+            for r in fielding_rows(m, name_of, register, in_match[m.match_id], balls)]
     if not rows:
         return 0
     cols = ('match_id', 'cricsheet_id', 'pid', 'team', 'player', 'catches', 'stumpings', 'run_outs_direct', 'run_outs_shared')

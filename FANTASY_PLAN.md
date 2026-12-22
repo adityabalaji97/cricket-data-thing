@@ -247,3 +247,7 @@ the picker, captains and scoring can't be cut.
 - 22 Dec 2026: **WPA counts wides against bowlers too** (owner's call, after checking the Primer). The Primer says only
   "Wides have been removed from the dataset" (p. 3); its WPA is the shift on each ball, sign flipped for the bowler (p. 31),
   which a wide has. So this extends the Primer rather than follows its tables, and the docs and connector say so.
+- 22 Dec 2026: **F2 live** (#356, Heroku v687, migration 042 on production). Fielding for 8,917 men's T20s since 2015; points
+  for 580 counted 2026 matches (13,049 rows). Cricsheet publishes no Afghanistan matches, so their T20Is (11 of 106 in 2026)
+  keep Impact but never get fielding: `classic_complete` stays false. Cricsheet's register gives Pakistan's and Bahrain's
+  Asif Ali one entry; `fielding_rows` now takes the id that batted or bowled in the match.
