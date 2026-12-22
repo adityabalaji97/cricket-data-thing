@@ -4,6 +4,7 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { Analytics } from '@vercel/analytics/react';
+import { withoutCodes } from './utils/analytics';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { theme } from './theme';
 import { cssVariables } from './theme/hindsightDark';
@@ -23,7 +24,7 @@ root.render(
       <FormatProvider>
         <App />
       </FormatProvider>
-      <Analytics />
+      <Analytics beforeSend={(event) => ({ ...event, url: withoutCodes(event.url) })} />
     </ThemeProvider>
   </React.StrictMode>
 );

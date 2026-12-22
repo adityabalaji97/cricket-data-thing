@@ -85,13 +85,16 @@ const flush = () => {
   if (queue.length) flush();
 };
 
+/** An invite link lets whoever has it into a league, so its code stays out of every count, ours and Vercel's. */
+export const withoutCodes = (path) => path.replace(/(\/fantasy\/join\/)[^/?#]+/, '$1-');
+
 /** Record an event: snake_case name, optional small props object, optional path (default: the page's, with its query). */
 export const track = (event, props, path) => {
   if (disabled()) return;
   queue.push({
     event,
     // 1000, not 200: a query builder run's link carries its whole question, and a cut one can't be replayed.
-    path: (path || `${window.location.pathname}${window.location.search}`).slice(0, 1000),
+    path: withoutCodes(path || `${window.location.pathname}${window.location.search}`).slice(0, 1000),
     props: props || undefined,
   });
   if (!timer) timer = setTimeout(flush, FLUSH_MS);
