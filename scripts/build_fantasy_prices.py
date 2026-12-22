@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+SITE = ROOT / "data" / "ipl_2026_player_prices.json"  # the IPL fantasy site's list
 FACTS = ROOT / "data" / "fantasy" / "players.json"
 ATHLETE = "https://site.web.api.espn.com/apis/common/v3/sports/cricket/athletes/{}"
 
@@ -83,17 +84,24 @@ def main() -> int:
     if db.execute(text("SELECT to_regclass('player_roles')")).scalar():
         settled = {r[0]: (r[1], r[2]) for r in db.execute(text("SELECT pid, role, country FROM player_roles WHERE reviewed"))}
     expected = fp.expected(rows, args.on)
+    auction = {r[0]: r[1] for r in db.execute(text("SELECT DISTINCT ON (pid) pid, role FROM auction_lots WHERE pid = ANY(:p) "
+                                                   "AND role IS NOT NULL ORDER BY pid, year DESC"), {"p": list(use)})}
+    site = {p["name"]: p["role"] for p in json.loads(SITE.read_text())["players"]}
+    changed = []
     role, country = {}, {}
     for p, u in use.items():
         f = facts.get(p, {})
-        role[p], country[p] = settled.get(p) or (
-            fp.role_for(f.get("label"), u["matches"], u["faced"], u["bowled"], f.get("kept", 0), stumpings.get(p, 0)), f.get("country"))
+        mine = fp.role_for(f.get("label"), u["matches"], u["faced"], u["bowled"], f.get("kept", 0), stumpings.get(p, 0))
+        role[p], country[p] = settled.get(p) or (fp.settle(mine, (f.get("label"), auction.get(p), site.get(names.get(p)))), f.get("country"))
+        if role[p] != mine:
+            changed.append(f"{names.get(p, p)} {mine} to {role[p]}")
     price = fp.prices({p: expected[p]["value"] for p in use}, role)
     out = [{"pid": p, "name": names.get(p, str(p)), "role": role[p], "country": country[p], "price": price[p], "reviewed": p in settled,
             "label": facts.get(p, {}).get("label"), "kept": facts.get(p, {}).get("kept", 0), **dict(use[p]),
             "expected_matches": expected[p]["matches"], "expected_impact": expected[p]["impact"]} for p in use]
     out.sort(key=lambda r: (-r["price"], r["name"]))
     print(f"{len(out)} players ({len(new)} new to ESPN's file); roles {dict(Counter(role.values()))}; no country: {sum(not c for c in country.values())}")
+    print(f"settled by outside sources: {len(changed)}: {', '.join(sorted(changed))}")
     cheap = [sorted(price[p] for p in use if role[p] == r) for r in fp.ROLES]
     print(f"dearest {out[0]['price']}, cheapest {out[-1]['price']}; at 5.0: {sum(r['price'] == 5 for r in out)}; {[len(c) for c in cheap]}")
     if args.out:

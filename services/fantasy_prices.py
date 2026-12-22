@@ -51,6 +51,24 @@ def role_for(label: Optional[str], matches: int, faced: int, bowled: int, kept: 
     return "BAT" if bat >= bowl else "BOWL"
 
 
+#: How each outside source names the four roles (ESPN's labels by the words in them, longest first).
+OUTSIDE = {"wicketkeeper": "WK", "wicket-keeper": "WK", "wk-batter": "WK", "allrounder": "AR", "all-rounder": "AR", "bowler": "BOWL",
+           "batter": "BAT"}
+
+
+def outside_role(label: Optional[str]) -> Optional[str]:
+    label = (label or "").lower()
+    return next((role for word, role in OUTSIDE.items() if word in label), None)
+
+
+def settle(role: str, labels: Iterable[Optional[str]]) -> str:
+    """The role to use, given what others call him (ESPN, the IPL auction lists, the IPL fantasy site). Two or more who
+    agree, with nobody backing ours, win: that is how people know him (Phil Salt is a keeper to everyone, though he kept
+    in 2 of 33). One label alone doesn't outvote what he does."""
+    said = [r for r in map(outside_role, labels) if r]
+    return said[0] if len(said) >= 2 and len(set(said)) == 1 else role
+
+
 def expected(rows: Iterable[Dict[str, Any]], on: date) -> Dict[int, Dict[str, float]]:
     """{pid: {matches, impact, value}} for the year after `on`. `rows` are player-matches before it: pid, date,
     competition, impact."""
