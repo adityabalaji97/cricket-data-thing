@@ -223,3 +223,8 @@ the picker, captains and scoring can't be cut.
   Burger -20.2 to -52.2. The 2026 figures quoted in this plan (Bumrah 11th, prices) were worked out before this, so F4
   must recompute them. Cached results reset by `LOGIC_VERSION`. Tests: `tests/test_bowler_wides_impact.py`; golden
   `scorecard_modern` re-captured (three bowlers). Six query-builder goldens were already out of date on `main` and were left.
+- 22 Dec 2026: **F1 done.** Limits in `src/utils/fantasyRules.json`, read by `services/fantasy_rules.py` and
+  `src/utils/fantasyRules.js`; 285 shared cases (`scripts/fantasy_rule_cases.py` writes them). `reserve()` in `Pick.dc.html`
+  covers roles and credits only, so the check now also covers the team, country and overseas caps, exactly (tested against
+  trying every finish). No random part-built squad gets stuck in any game. A player with no role, side or price yet can't be
+  picked. New `.json` files need `git add -f`: `.gitignore` hides them.
