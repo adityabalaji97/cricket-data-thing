@@ -79,7 +79,9 @@ def how_it_was_won(db: Session, x: Match, sc: Dict[str, Any]) -> Optional[Dict[s
     """The match page's "How it was won" card, as it reads on the site."""
     from services.match_recap import build_recap
 
-    if not (sc.get("summary") or {}).get("primer"):
+    from services.match_scorecard import final_primer
+
+    if not final_primer(sc):
         return None
     recap = build_recap(sc, db)
     if not recap.get("available"):
@@ -92,7 +94,9 @@ def _chase_wp(x: Match, sc: Dict[str, Any]):
     """(the chase's balls, the loser's chance after each, at the start) from the match page's win probability (the
     scorecard's T20 Primer points), or None when there's no loser or the primer's balls don't line up with the feed's
     (no chart rather than a shifted one)."""
-    wp_all = ((sc.get("summary") or {}).get("primer") or {}).get("win_probability")
+    from services.match_scorecard import final_primer
+
+    wp_all = (final_primer(sc) or {}).get("win_probability")
     if not x.loser or not x.innings[2] or not wp_all:
         return None
     chase = x.innings[2]

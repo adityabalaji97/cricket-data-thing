@@ -58,11 +58,36 @@ def _turning_point(db: Session, match_id: str) -> Optional[Dict[str, Any]]:
         WHERE dd.p_match = :match_id AND bm.wpa IS NOT NULL
         ORDER BY ABS(bm.wpa) DESC, dd.id
         LIMIT 1
+    """), {"match_id": match_id}).mappings().first() or _provisional_turning_point(db, match_id)
+
+
+def _provisional_turning_point(db: Session, match_id: str) -> Optional[Dict[str, Any]]:
+    """The same ball from provisional metrics (migration 041): a Cricsheet-only match the feed lacks."""
+    from services.match_scorecard import cricsheet_metrics_ready
+
+    if not cricsheet_metrics_ready(db):
+        return None
+    return db.execute(text("""
+        SELECT p.inns, p.over, p.ball, p.bat, p.bowl, p.team_bat, d.bowling_team AS team_bowl,
+               COALESCE(d.runs_off_bat, 0) AS runs, CASE WHEN p.out THEN 'true' ELSE 'false' END AS out,
+               NULLIF(d.wicket_type, '') AS dismissal, p.wpa, p.wp_before, p.wp_after
+        FROM cricsheet_ball_metrics p
+        JOIN deliveries d ON d.id = p.delivery_id
+        WHERE p.p_match = :match_id AND p.wpa IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = p.p_match)  -- the feed's, once it has them
+        ORDER BY ABS(p.wpa) DESC, p.delivery_id
+        LIMIT 1
     """), {"match_id": match_id}).mappings().first()
 
 
 def _par(db: Session, match_id: str) -> Optional[float]:
     row = db.execute(text("SELECT par FROM match_par WHERE p_match = :m LIMIT 1"), {"m": match_id}).first()
+    from services.match_scorecard import cricsheet_metrics_ready
+
+    if row is None and cricsheet_metrics_ready(db):
+        row = db.execute(text("""SELECT par FROM cricsheet_ball_metrics WHERE p_match = :m
+                                 AND NOT EXISTS (SELECT 1 FROM ball_metrics bm WHERE bm.p_match = :m) LIMIT 1"""),
+                         {"m": match_id}).first()
     return float(row[0]) if row and row[0] is not None else None
 
 
@@ -114,7 +139,10 @@ def build_recap_facts(scorecard: Dict[str, Any], db: Session) -> List[Dict[str, 
     wp = primer.get("win_probability") or {}
     points, first_team = wp.get("points") or [], wp.get("team")
     if winner and points and first_team:
-        winner_path = points if winner == first_team else [1 - p for p in points]
+        # matches.winner carries today's franchise names, the balls those of the day ("Delhi Daredevils").
+        from team_standardization import canonical_team
+        same = canonical_team(winner) == canonical_team(first_team)
+        winner_path = points if same else [1 - p for p in points]
         low = min(winner_path)
         if low <= 0.3:
             _fact(facts, "comeback", f"{winner} won from as low as {_pct(low)} win probability.", (0.5 - low) * 100)
@@ -143,9 +171,13 @@ def build_recap_facts(scorecard: Dict[str, Any], db: Session) -> List[Dict[str, 
 
 def build_recap(scorecard: Dict[str, Any], db: Session) -> Dict[str, Any]:
     match = scorecard.get("match") or {}
-    match_id = str(match.get("id"))
-    if match_id in _CACHE:
-        return _CACHE[match_id]
+    # Keyed with the data source too: a recap from Cricsheet's provisional numbers must not outlive the feed's.
+    # Keyed by the numbers too: a rescore (Cricsheet targets arriving, a fix) changes the Impact totals.
+    primer = (scorecard.get("summary") or {}).get("primer") or {}
+    totals = tuple(i.get("impact") for i in primer.get("innings") or [])
+    cache_key = f'{match.get("id")}:{(scorecard.get("meta") or {}).get("data_source")}:{totals}'
+    if cache_key in _CACHE:
+        return _CACHE[cache_key]
     facts = build_recap_facts(scorecard, db)
     fixed = [f for f in facts if f.get("fixed")]
     ranked = [f for f in facts if not f.get("fixed")]
@@ -167,6 +199,8 @@ def build_recap(scorecard: Dict[str, Any], db: Session) -> Dict[str, Any]:
     chosen = chosen[:4]
     recap = {
         "available": True,
+        # Cricsheet-scored numbers for a match the feed has not delivered yet (the cache key carries the source).
+        **({"provisional": True} if ((scorecard.get("summary") or {}).get("primer") or {}).get("provisional") else {}),
         "source": "typed" if jev else "deterministic",
         "headline": chosen[0]["text"],
         "bullets": [f["text"] for f in chosen[1:]] + [f["text"] for f in fixed],
@@ -175,5 +209,5 @@ def build_recap(scorecard: Dict[str, Any], db: Session) -> Dict[str, Any]:
         return recap  # Jev hiccup, or Jev off for this caller (the connector): serve the fallback, don't cache it
     if len(_CACHE) >= _CACHE_MAX:
         _CACHE.pop(next(iter(_CACHE)))
-    _CACHE[match_id] = recap
+    _CACHE[cache_key] = recap
     return recap

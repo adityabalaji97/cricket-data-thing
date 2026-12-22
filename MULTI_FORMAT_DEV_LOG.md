@@ -565,6 +565,27 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-12 — T20 Primer metrics from Cricsheet balls: provisional for new matches, 2005-2014 for good — Claude
+
+**Done:** migration 041 (`cricsheet_ball_metrics`, `cricsheet_metric_checks`, `cricsheet_innings_targets`);
+`services/metrics/cricsheet_balls.py` (Cricsheet `deliveries` -> the feed's state shape, par-bucket keys learned
+from matches both sources have, the provisional-v-feed comparison); `compute_primer_metrics.py` modes `cricsheet`
+(provisional; `--pre2015`; `--matches ... --compare` backtest) and `verify`; scorecard Cricsheet path and recap read
+the new table; nightly workflow runs `verify` then `cricsheet` after the incremental step; `load_cricsheet.py` keeps
+each chase's target and overs; `scripts/backfill_cricsheet_targets.py` fills them for matches loaded before.
+**Verified:** 300-match backtest (2023-25, both sources, scored from Cricsheet with the stored models): 219 of the 273
+not cut by rain agree with the feed on every ball (<= 0.05 runs); innings Impact totals agree to 0.05 runs at the 95th
+percentile. 2005-2014 (1,151 matches) scored without writing: win probability calibrated (ECE 0.009, Brier 0.184; each
+era 0.013-0.023), so no refit. Local end to end: scorecard + recap of a Cricsheet-only match show provisional Impact/WPA.
+Goldens: scorecard/recap/preview/games identical; 7 qb_* differ by a few runs on main's API too (local data drift).
+**Decisions / surprises:** the feed names some seasons on their own ("BBL 2023", "CPL 2024") and par is bucketed on
+the name, so keys come from the nearest same-competition feed match, not the most common. The feed records some
+wickets a ball early or late (run-outs); totals agree, those balls do not. Rain: the feed revises target/overs at the
+ball the rain came, Cricsheet keeps only the final chase -> such matches are status 'rain', not 'differs'.
+`matches.winner` uses today's franchise names, the balls the names of the day: standardise before comparing.
+**Next:** apply 041 to production BEFORE merging (the loader writes `cricsheet_innings_targets`); run the targets
+backfill and `cricsheet --pre2015 --write`; follow-up PR: query builder / profiles / connector read pre-2015 metrics.
+
 ### 2026-09-26 — Games v2: Higher or Lower plays all 10; Player Journeys daily across both tables — Claude
 
 * **Higher or Lower**: a wrong call no longer ends the run -- all 10 are played, score N/10,

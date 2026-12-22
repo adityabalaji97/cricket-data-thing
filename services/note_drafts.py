@@ -140,7 +140,9 @@ def draft_recap(db: Session, match: Dict[str, Any], dry_run: bool = False) -> Op
     result = info.get("result_text")
     if not result or result == "Result unavailable":
         return None  # not finished, or the result is not known yet (services/match_results.py resolves ties)
-    primer = (scorecard.get("summary") or {}).get("primer")
+    from services.match_scorecard import final_primer
+
+    primer = final_primer(scorecard)  # provisional numbers are not drafted: the feed's replace them
     recap = build_recap(scorecard, db) if primer else None
     packs = _match_packs(db, match_id)
     win_prob_id = None

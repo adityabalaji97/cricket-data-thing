@@ -121,7 +121,11 @@ def get_match_scorecard_service(match_id: str, min_balls: int, db: Session) -> D
         warnings.append("Legacy deliveries data does not include wagon zone, line/length, shot, or control tracking.")
 
     summary = _build_summary(match, innings)
-    summary["primer"] = _details_primer_series(match_id, innings, db) if use_details else None
+    # The Cricsheet path covers 2005-2014 ('legacy') and matches the feed has not delivered ('cricsheet').
+    summary["primer"] = _details_primer_series(match_id, innings, db, source="feed" if use_details else "cricsheet")
+    if summary["primer"] and summary["primer"].get("provisional") and basic_data:
+        warnings[0] = ("Basic data from Cricsheet; Impact and WPA are provisional and may change. "
+                       "Line/length, shot and control pending.")
 
     return {
         "match": _format_match(match, innings),
@@ -418,10 +422,16 @@ def _legacy_batting_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 SUM(CASE WHEN d.runs_off_bat = 4 THEN 1 ELSE 0 END) AS fours,
                 SUM(CASE WHEN d.runs_off_bat = 6 THEN 1 ELSE 0 END) AS sixes,
                 {bat.dots_sum} AS dots,
-                MAX(o.wicket_type) AS dismissal
+                MAX(o.wicket_type) AS dismissal,
+                -- Provisional Primer metrics, scored from these Cricsheet balls until the feed has the match.
+                SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.impact END) AS impact,
+                SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.wpa END) AS wpa
             FROM deliveries d
-            LEFT JOIN player_aliases pa ON pa.player_name = d.batter
+            -- One alias row per name (player_aliases has no unique key): a duplicate would double every sum.
+            LEFT JOIN LATERAL (SELECT alias_name FROM player_aliases WHERE player_name = d.batter
+                               ORDER BY alias_name LIMIT 1) pa ON TRUE
             LEFT JOIN outs o ON o.innings = d.innings AND o.batter = d.batter
+            {_cricsheet_join(db)}
             WHERE d.match_id = :match_id AND d.batter IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.batter)
             ORDER BY d.innings, order_key
@@ -481,10 +491,17 @@ def _legacy_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 COUNT(*) AS balls,
                 {bowl.wickets_sum} AS wickets,
                 {bowl.dots_sum} AS dots,
-                {bowl.balls_sum} AS legal_balls
+                {bowl.balls_sum} AS legal_balls,
+                -SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.impact END) AS impact,
+                -SUM(CASE WHEN COALESCE(d.wides, 0) = 0 THEN pbm.wpa END) AS wpa
             FROM deliveries d
-            LEFT JOIN players p ON p.name = d.bowler
-            LEFT JOIN player_aliases pa ON pa.player_name = d.bowler
+            -- One players row (unique on name + gender: a women's namesake would double every sum), and one alias.
+            LEFT JOIN LATERAL (SELECT bowler_type, bowling_type, bowl_type FROM players WHERE name = d.bowler
+                               ORDER BY (gender = (SELECT gender FROM matches WHERE id = d.match_id)) DESC NULLS LAST
+                               LIMIT 1) p ON TRUE
+            LEFT JOIN LATERAL (SELECT alias_name FROM player_aliases WHERE player_name = d.bowler
+                               ORDER BY alias_name LIMIT 1) pa ON TRUE
+            {_cricsheet_join(db)}
             WHERE d.match_id = :match_id AND d.bowler IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.bowler)
             ORDER BY d.innings, MIN(d.over * 100 + d.ball)
@@ -1005,6 +1022,38 @@ def _score_payload(row: Dict[str, Any], batting_team: str, bowling_team: str) ->
     }
 
 
+_CRICSHEET_METRICS_READY = False
+
+
+def cricsheet_metrics_ready(db: Session) -> bool:
+    """
+    Whether migration 041's cricsheet_ball_metrics exists. The code may reach Heroku before the migration is
+    applied; until it is, the Cricsheet path reads no metrics instead of failing. Cached once true.
+    """
+    global _CRICSHEET_METRICS_READY
+    if not _CRICSHEET_METRICS_READY:
+        row = db.execute(text("SELECT to_regclass('public.cricsheet_ball_metrics')")).first()
+        _CRICSHEET_METRICS_READY = bool(row and row[0])
+    return _CRICSHEET_METRICS_READY
+
+
+def _cricsheet_join(db: Session) -> str:
+    """The legacy rows' join to Cricsheet-scored metrics, or an empty stand-in before migration 041."""
+    if cricsheet_metrics_ready(db):
+        return "LEFT JOIN cricsheet_ball_metrics pbm ON pbm.delivery_id = d.id"
+    return "LEFT JOIN (SELECT NULL::integer AS delivery_id, NULL::real AS impact, NULL::real AS wpa) pbm ON FALSE"
+
+
+def final_primer(scorecard: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    The scorecard's Primer series for anything that is saved or posted (snapshots, drafts, content packs,
+    Instagram recaps): None while it is provisional -- Cricsheet-scored before the feed has the match, so its
+    numbers can still move and a frozen copy would never say so. Pages and the connector read it as it is, labelled.
+    """
+    primer = (scorecard.get("summary") or {}).get("primer")
+    return None if not primer or primer.get("provisional") else primer
+
+
 def _primer_player_fields(row: Dict[str, Any]) -> Dict[str, Any]:
     """Impact and WPA for one player's innings (T20 Primer metrics); None where not computed."""
     impact, wpa = row.get("impact"), row.get("wpa")
@@ -1014,25 +1063,36 @@ def _primer_player_fields(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Session) -> Optional[Dict[str, Any]]:
-    """
-    Match-level Primer views for the scorecard (the Primer's fig. 24 "Impact scorecard"):
-    Impact by over and in total for each innings, and the win-probability path from the side
-    batting first, one point per delivery. None when the match has no computed metrics.
-    """
-    rows = db.execute(
-        text(
-            """
+_PRIMER_ROWS_SQL = {
+    "feed": """
             SELECT dd.inns, dd.over, dd.ball, COALESCE(dd.out, '') AS out,
                    bm.impact, bm.wp_before, bm.wp_after
             FROM delivery_details dd
             JOIN ball_metrics bm ON bm.delivery_id = dd.id
             WHERE dd.p_match = :match_id AND dd.inns IN (1, 2)
             ORDER BY dd.inns, dd.over, dd.ball
-            """
-        ),
-        {"match_id": match_id},
-    ).mappings().all()
+            """,
+    # Scored from Cricsheet balls (migration 041): 2005-2014, or provisionally a match the feed lacks.
+    "cricsheet": """
+            SELECT inns, over, ball, CASE WHEN out THEN 'true' ELSE 'false' END AS out,
+                   impact, wp_before, wp_after, provisional
+            FROM cricsheet_ball_metrics
+            WHERE p_match = :match_id AND inns IN (1, 2)
+            ORDER BY inns, seq
+            """,
+}
+
+
+def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Session,
+                           source: str = "feed") -> Optional[Dict[str, Any]]:
+    """
+    Match-level Primer views for the scorecard (the Primer's fig. 24 "Impact scorecard"):
+    Impact by over and in total for each innings, and the win-probability path from the side
+    batting first, one point per delivery. None when the match has no computed metrics.
+    """
+    if source == "cricsheet" and not cricsheet_metrics_ready(db):
+        return None
+    rows = list(db.execute(text(_PRIMER_ROWS_SQL[source]), {"match_id": match_id}).mappings().all())
     if not rows:
         return None
 
@@ -1052,7 +1112,7 @@ def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Ses
     innings_break = sum(1 for row in rows if int(row["inns"]) == 1)
 
     teams = {item["innings"]: item["batting_team"] for item in innings}
-    return {
+    series = {
         "innings": [
             {
                 "innings": inns,
@@ -1069,6 +1129,11 @@ def _details_primer_series(match_id: str, innings: List[Dict[str, Any]], db: Ses
             "innings_break": innings_break,
         },
     }
+    # Cricsheet-scored for a match the feed has not delivered yet: replaced when it does. Only set when true,
+    # so the feed's scorecards are unchanged.
+    if any(bool(row.get("provisional")) for row in rows):
+        series["provisional"] = True
+    return series
 
 
 def _group_player_rows(rows: Iterable[Dict[str, Any]], role: str) -> Dict[int, List[Dict[str, Any]]]:

@@ -53,6 +53,11 @@ def _build_raw_to_canonical():
 TEAM_RAW_TO_CANONICAL = _build_raw_to_canonical()
 
 
+def canonical_team(name):
+    """A team's standard name: today's franchise name for an old one ("Delhi Daredevils" -> "Delhi Capitals")."""
+    return TEAM_RAW_TO_CANONICAL.get(name, name) if name else name
+
+
 # All columns where raw team names live and need to be canonicalised.
 TEAM_COLUMN_TARGETS = (
     ("delivery_details", "team_bat"),

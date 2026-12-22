@@ -349,7 +349,8 @@ const RecapCard = ({ matchId }) => {
       <ul className="recap-bullets">
         {recap.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}
       </ul>
-      <CardExport kind="recap" matchId={matchId} />
+      {recap.provisional && <p className="impact-note">Provisional: these numbers may change.</p>}
+      {!recap.provisional && <CardExport kind="recap" matchId={matchId} />}
     </section>
   );
 };
@@ -418,7 +419,8 @@ const ImpactCard = ({ data, primer }) => {
       <p className="impact-note">
         Impact: runs added to the batting side&apos;s projected total, per over. Dots mark wickets.
       </p>
-      <CardExport kind="win_prob" matchId={data.match.id} />
+      {primer.provisional && <p className="impact-note">Provisional: these numbers may change.</p>}
+      {!primer.provisional && <CardExport kind="win_prob" matchId={data.match.id} />}
     </section>
   );
 };

@@ -49,7 +49,9 @@ def _recap_fact(db: Session, match: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         scorecard = get_match_scorecard_service(match_id=str(match["id"]), min_balls=6, db=db)
     except Exception:
         return None
-    if not (scorecard.get("summary") or {}).get("primer"):
+    from services.match_scorecard import final_primer
+
+    if not final_primer(scorecard):  # provisional numbers are not posted: they can still move
         return None
     recap = build_recap(scorecard, db)
     if not recap.get("available"):
