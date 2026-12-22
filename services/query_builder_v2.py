@@ -3593,8 +3593,10 @@ def _primer_metric_fields(values, innings_count, perspective: str, leverage_valu
     raa_lev, lev_sum = leverage_values if leverage_values else (None, None)
     metric_balls = int(metric_balls or 0)
     if not metric_balls:
-        return {"metric_balls": 0, "metrics_perspective": perspective, "impact": None, "impact_per_100": None,
-                "impact_per_innings": None, "raa": None, "raa_per_100": None, "waa": None, "waa_per_100": None,
+        # A bowling group of nothing but wides still has an Impact (they cost runs), but no balls to rate it over.
+        only_wides = round(float(impact), 2) if impact is not None else None
+        return {"metric_balls": 0, "metrics_perspective": perspective, "impact": only_wides, "impact_per_100": None,
+                "impact_per_innings": round(float(impact) / innings_count, 2) if impact is not None and innings_count else None, "raa": None, "raa_per_100": None, "waa": None, "waa_per_100": None,
                 "wpa": None, "avg_leverage": None, "raa_lw_per_100": None}
 
     def rate(total):
@@ -3892,7 +3894,9 @@ def handle_grouped_query(
 
     # T20 Primer metrics (services/metrics, table ball_metrics). Stored from the batting side;
     # grouped by bowler (and not batter) they are shown from the bowling side, as the Primer's
-    # bowling tables are. Wides are left out, as in the Primer. metric_balls counts the balls
+    # bowling tables are. Wides are left out, as in the Primer, except from a bowling view's Impact: a
+    # bowler answers for his wides (sql_defs.impact_ball). Rates stay per non-wide ball, as economy
+    # charges wides over legal balls. metric_balls counts the balls
     # that have metrics (men's T20 only for now), so per-100 rates stay honest when a group
     # mixes covered and uncovered deliveries. Sums run in double precision: float4 totals over
     # tens of thousands of balls wobble in the last shown digit with parallel aggregation order.
@@ -3904,9 +3908,10 @@ def handle_grouped_query(
         metric_sign = -1 if ("bowler" in group_by and "batter" not in group_by) else 1
     metrics_perspective = "bowling" if metric_sign == -1 else "batting"
     metric_ball = "s.wide = 0 AND s.m_impact IS NOT NULL"
+    impact_role = sql_defs.BOWLER if metric_sign == -1 else sql_defs.BATTER
     metric_selects = f"""
             SUM(CASE WHEN {metric_ball} THEN 1 ELSE 0 END) as metric_balls,
-            {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_impact::double precision END) as impact,
+            {metric_sign} * SUM(CASE WHEN {sql_defs.impact_ball(impact_role, 's')} THEN s.m_impact::double precision END) as impact,
             {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_raa::double precision END) as raa,
             {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_waa::double precision END) as waa,
             {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_wpa::double precision END) as wpa,
@@ -3940,7 +3945,7 @@ def handle_grouped_query(
         mb = "dd.wide = 0 AND bm.impact IS NOT NULL"
         inner_extra += [
             f"SUM(CASE WHEN {mb} THEN 1 ELSE 0 END) as t_metric_balls",
-            f"{metric_sign} * SUM(CASE WHEN {mb} THEN bm.impact::double precision END) as t_impact",
+            f"{metric_sign} * SUM(CASE WHEN {sql_defs.impact_ball(impact_role, 'dd')} THEN bm.impact::double precision END) as t_impact",
             f"{metric_sign} * SUM(CASE WHEN {mb} THEN bm.raa::double precision END) as t_raa",
             f"{metric_sign} * SUM(CASE WHEN {mb} THEN bm.waa::double precision END) as t_waa",
             f"{metric_sign} * SUM(CASE WHEN {mb} THEN bm.wpa::double precision END) as t_wpa",

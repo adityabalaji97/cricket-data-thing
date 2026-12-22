@@ -136,6 +136,13 @@ With stands, the ODI control ranking (1,000+ balls, 90%+ control data, since 200
 partnerships) is led by Mathews & Sangakkara 88.78%. Gill & Kohli are 6th at 88.22%: 1,232 balls,
 24 dismissals, average 53.7, strike rate 104.5.
 
+**Impact and wides (22 Dec 2026):** a bowling view's `impact` (and `impact_per_100`,
+`impact_per_innings`) includes what the bowler's wides gave away; until then it left them out, which
+flattered bowlers who bowl a lot of them. A batting or team view still leaves wides out. RAA and WAA
+have no value on a wide, and WPA leaves wides out in both views. Rates stay per non-wide ball. The rule
+is `services/metrics/sql_defs.impact_ball`; the scorecard, match lists, previews and player standouts
+use it too.
+
 **Date range:** until 2026-10-05 (LOGIC_VERSION c), a query with no `start_date` read from
 2005-01-01, the men's T20 legacy table's start. That left out every ODI from 2000–04. Now
 `delivery_details` has no floor, so ODI and cross-format queries read from the first match. All-time,

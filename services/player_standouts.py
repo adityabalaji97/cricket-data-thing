@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from services.fact_curation import score_facts, top
+from services.metrics.sql_defs import BATTER, BOWLER, impact_ball
 from services.player_aliases import UNAMBIGUOUS_ALIASES
 
 STANDOUT_CRITERIA = [
@@ -41,15 +42,17 @@ def _signed(x: float, digits: int = 1) -> str:
 
 def impact_by_year(db: Session, names: List[str], role: str, years: int = 3) -> List[Dict[str, Any]]:
     col, sign = ("dd.bat", 1) if role == "batting" else ("dd.bowl", -1)
+    counted = impact_ball(BATTER if role == "batting" else BOWLER, "dd")
     rows = db.execute(text(f"""
-        SELECT LEFT(dd.match_date, 4) AS year, COUNT(DISTINCT dd.p_match) AS innings, COUNT(*) AS balls,
+        SELECT LEFT(dd.match_date, 4) AS year, COUNT(DISTINCT dd.p_match) AS innings,
+               COUNT(*) FILTER (WHERE COALESCE(dd.wide, 0) = 0) AS balls,
                {sign} * SUM(bm.impact::double precision) AS impact,
                {sign} * SUM(bm.raa::double precision) AS raa,
-               {sign} * SUM(bm.wpa::double precision) AS wpa
+               {sign} * SUM(bm.wpa::double precision) FILTER (WHERE COALESCE(dd.wide, 0) = 0) AS wpa
         FROM delivery_details dd
         JOIN ball_metrics bm ON bm.delivery_id = dd.id
         JOIN matches m ON m.id = dd.p_match
-        WHERE {col} = ANY(:names) AND COALESCE(dd.wide, 0) = 0 AND m.format = 'T20' AND m.gender = 'male'
+        WHERE {col} = ANY(:names) AND {counted} AND m.format = 'T20' AND m.gender = 'male'
         GROUP BY 1 ORDER BY 1 DESC LIMIT :years
     """), {"names": names, "years": years}).mappings().all()
     return [dict(r) for r in rows]
@@ -60,14 +63,16 @@ def impact_rank(db: Session, name_set: List[str], role: str, year: str) -> Optio
     key = (role, year)
     if key not in _RANK_CACHE:
         col, sign = ("dd.bat", 1) if role == "batting" else ("dd.bowl", -1)
+        counted = impact_ball(BATTER if role == "batting" else BOWLER, "dd")
         rows = db.execute(text(f"""
-            SELECT COALESCE(pa.alias_name, {col}) AS player, {sign} * SUM(bm.impact::double precision) AS impact
+            SELECT COALESCE(pa.alias_name, {col}) AS player,
+                   {sign} * SUM(bm.impact::double precision) AS impact
             FROM delivery_details dd
             JOIN ball_metrics bm ON bm.delivery_id = dd.id
             JOIN matches m ON m.id = dd.p_match
             LEFT JOIN {UNAMBIGUOUS_ALIASES} pa ON pa.player_name = {col}
-            WHERE dd.match_date LIKE :year AND COALESCE(dd.wide, 0) = 0 AND m.format = 'T20' AND m.gender = 'male'
-            GROUP BY 1 HAVING COUNT(*) >= :min_balls
+            WHERE dd.match_date LIKE :year AND {counted} AND m.format = 'T20' AND m.gender = 'male'
+            GROUP BY 1 HAVING COUNT(*) FILTER (WHERE COALESCE(dd.wide, 0) = 0) >= :min_balls
             ORDER BY 2 DESC
         """), {"year": f"{year}%", "min_balls": MIN_RANK_BALLS[role]}).mappings().all()
         _RANK_CACHE[key] = {r["player"]: i for i, r in enumerate(rows, 1)} | {"__total__": len(rows)}

@@ -35,7 +35,8 @@ mocked session).
   (`ball_in_over`, `ball`, `ball_in_spell`) are window CTEs joined by `dd.id`
   (`COMPUTED_GROUP_BY_COLUMNS`).
 * Primer metrics: `LEFT JOIN ball_metrics bm ON bm.delivery_id = dd.id`; sign flipped to the
-  bowling side when grouped by bowler and not batter (`metrics_perspective`), wides excluded.
+  bowling side when grouped by bowler and not batter (`metrics_perspective`). Wides are excluded, except from a bowling view's Impact (since
+  22 Dec 2026): a bowler answers for his wides.
 * Shared ball definitions (bowler runs, wickets, dots): `services/metrics/sql_defs.py`.
 * Result cache: `services/query_cache.py`, keyed on params + `app_meta.data_version` +
   `LOGIC_VERSION` (bump it with any semantic change).

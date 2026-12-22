@@ -206,6 +206,7 @@ def rank_card(db: Session, c: Dict[str, Any], sample: str, upto: date) -> Option
     (the post's day, so it ranks against everything since, not just what came before):
     the best RANK_ROWS, with this one highlighted (added at the bottom when it isn't among them)."""
     from services import query_cache
+    from services.metrics.sql_defs import BATTER, BOWLER, impact_ball
 
     top = c["top"]
     if not top:
@@ -224,14 +225,14 @@ def rank_card(db: Session, c: Dict[str, Any], sample: str, upto: date) -> Option
                 FROM delivery_details dd JOIN ids ON ids.id = dd.p_match
                 JOIN ball_metrics bm ON bm.delivery_id = dd.id
                 LEFT JOIN player_alias_map pa ON LOWER(dd.{role_col}) = pa.name_key
-                WHERE COALESCE(dd.wide, 0) = 0 AND dd.{role_col} IS NOT NULL
+                WHERE {impact_ball(BATTER if top['role'] == 'bat' else BOWLER, 'dd')} AND dd.{role_col} IS NOT NULL
                 GROUP BY 1, 2)
             SELECT per.*, ids.date, ids.team1, ids.team2 FROM per JOIN ids ON ids.id = per.p_match
             WHERE per.impact IS NOT NULL ORDER BY per.impact DESC
         """), {**params, "first": date(FIRST_YEAR, 1, 1), "upto": upto}).mappings().all()
         return [{**dict(r), "impact": float(r["impact"]), "date": str(r["date"])} for r in rows]
 
-    rows = query_cache.cached_run(db, {"kind": "otd-rank", "v": 1, "key": c["key"], "role": top["role"],
+    rows = query_cache.cached_run(db, {"kind": "otd-rank", "v": 2, "key": c["key"], "role": top["role"],
                                        "upto": str(upto)}, lambda: {"rows": run()})["rows"]
     if len(rows) < 50:
         return None

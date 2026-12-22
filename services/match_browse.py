@@ -7,7 +7,7 @@ opponent, year, a calendar day ("on this day": the same month and day in every y
            limit=24, offset=0)  ->  {matches, total, offset, next_offset, has_more}
 
 Each match is services/recent_matches._format_match's shape plus `top`: the match's biggest Impact, batting or bowling,
-counted as the scorecard counts it (no wides; a bowler's Impact is the batters' Impact against him, sign flipped).
+counted as the scorecard counts it (no wides for a batter; a bowler's Impact is the runs he saved, his wides included).
 Matches before 2015 have no Impact, so `top` is None for them. Scope is the landing card's: internationals between
 INTERNATIONAL_TEAMS_RANKED, and every league.
 """
@@ -76,13 +76,13 @@ def top_impact(db: Session, match_ids: List[str]) -> Dict[str, Dict[str, Any]]:
         return {}
     rows = db.execute(text("""
         WITH balls AS (
-            SELECT dd.p_match, dd.bat, dd.bowl, dd.team_bat, dd.team_bowl, bm.impact
+            SELECT dd.p_match, dd.bat, dd.bowl, dd.team_bat, dd.team_bowl, bm.impact, COALESCE(dd.wide, 0) AS wide
             FROM delivery_details dd JOIN ball_metrics bm ON bm.delivery_id = dd.id
-            WHERE dd.p_match = ANY(:ids) AND COALESCE(dd.wide, 0) = 0
+            WHERE dd.p_match = ANY(:ids)
         ),
         people AS (
             SELECT p_match, bat AS name, MIN(team_bat) AS team, 'bat' AS role, SUM(impact) AS impact
-            FROM balls WHERE bat IS NOT NULL GROUP BY p_match, bat
+            FROM balls WHERE bat IS NOT NULL AND wide = 0 GROUP BY p_match, bat
             UNION ALL
             SELECT p_match, bowl AS name, MIN(team_bowl) AS team, 'bowl' AS role, -SUM(impact) AS impact
             FROM balls WHERE bowl IS NOT NULL GROUP BY p_match, bowl

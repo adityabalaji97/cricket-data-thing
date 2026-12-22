@@ -143,7 +143,9 @@ localhost, and put the client ID and secret in Heroku config. Never commit them.
 ## Scoring
 
 - `services/fantasy_scoring.py` returns Impact and Classic per player per match, each with a breakdown that adds up.
-- Impact = batting `impact` minus the `impact` of balls bowled, from `ball_metrics`. It must match `query_cricket_data`.
+- Impact = batting `impact` (wides left out) minus the `impact` of every ball bowled, **wides included**: a bowler answers for
+  his wides. From `ball_metrics`; it must match `query_cricket_data`, which follows the same rule since 22 Dec 2026
+  (`services/metrics/sql_defs.impact_ball`).
 - **Classic wicket = 30 here only.** Leave `WICKET_POINT = 25` in `fantasy_points_v2.py`: stored stats use it. Pass a value in.
 - Runs after `compute_primer_metrics.py` in the nightly workflow (01:47 IST). Running it twice must change nothing.
 - The feed corrects matches later, so recompute the last 7 days nightly, then freeze.
@@ -215,3 +217,9 @@ the picker, captains and scoring can't be cut.
 ## Log
 
 - 22 Dec 2026: plan written. Owner confirmed the country limit and the 6-transfer cap. No code yet.
+- 22 Dec 2026: **bowlers lose Impact for wides, site-wide** (owner's call). The connector, query builder, scorecard, match
+  lists, On this day, preview leaders and player standouts left wides out of a bowler's Impact; now they count. Batters,
+  team rows, RAA, WAA and WPA are unchanged. IPL 2026 on local data: Arshdeep Singh +56.3 to +25.3 (14th to 23rd), Nandre
+  Burger -20.2 to -52.2. The 2026 figures quoted in this plan (Bumrah 11th, prices) were worked out before this, so F4
+  must recompute them. Cached results reset by `LOGIC_VERSION`. Tests: `tests/test_bowler_wides_impact.py`; golden
+  `scorecard_modern` re-captured (three bowlers). Six query-builder goldens were already out of date on `main` and were left.

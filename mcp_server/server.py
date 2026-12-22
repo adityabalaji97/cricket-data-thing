@@ -607,7 +607,8 @@ includes a link to open the same query on the Hindsight website — mention it t
    with Himanish Ganjoo's T20 Primer method and returned on every query_cricket_data row:
    impact (runs added to the team's projected total; impact_per_100, impact_per_innings),
    raa / waa (runs and wickets above average for the game state; *_per_100), wpa (win
-   probability added, 1.0 = one match won) and avg_leverage. Their sign is the
+   probability added, 1.0 = one match won) and avg_leverage. A bowler's impact includes his
+   wides (a batter's leaves them out; raa, waa and wpa leave them out for both). Their sign is the
    metrics_perspective: by default the batting side, or the bowling side when grouped by bowler
    (and not batter). For any bowler question grouped by something else (match, phase, bucket),
    pass metrics_perspective='bowling'. Every result states its perspective, e.g. "raa (bowling
@@ -1060,7 +1061,7 @@ def get_query_options(
             "basic": ["balls", "runs", "wickets", "average", "strike_rate", "economy", "dot_percentage",
                       "boundary_percentage", "control_percentage", "fours", "sixes", "percent_balls"],
             "contextual_t20": {
-                "impact": "runs added to the team's projected total (DL-based), also impact_per_100 / impact_per_innings",
+                "impact": "runs added to the team's projected total (DL-based), also impact_per_100 / impact_per_innings; the bowling view includes wides, the batting view doesn't",
                 "raa": "runs above average for the game state, also raa_per_100",
                 "waa": "wickets above average for the game state, also waa_per_100",
                 "wpa": "win probability added; 1.0 = one match won",

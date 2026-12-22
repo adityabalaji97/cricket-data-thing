@@ -60,16 +60,17 @@ def _team_rows(db: Session, team: str, start: date, end: date) -> Dict[str, Any]
     bowling = db.execute(text(f"""
         {team_matches}
         SELECT COALESCE(pa.alias_name, dd.bowl) AS player,
-               COUNT(*) AS balls,
+               COUNT(*) FILTER (WHERE COALESCE(dd.wide, 0) = 0) AS balls,
                COUNT(DISTINCT dd.p_match) AS innings,
+               -- a bowler's Impact includes his wides (services/metrics/sql_defs.impact_ball)
                -SUM(bm.impact::double precision) AS impact,
                -SUM(bm.raa::double precision) AS raa,
-               -SUM(bm.wpa::double precision) AS wpa
+               -SUM(bm.wpa::double precision) FILTER (WHERE COALESCE(dd.wide, 0) = 0) AS wpa
         FROM delivery_details dd
         JOIN ball_metrics bm ON bm.delivery_id = dd.id
         LEFT JOIN {aliases} pa ON pa.player_name = dd.bowl
         WHERE dd.p_match IN (SELECT id FROM team_matches)
-          AND dd.team_bowl = ANY(:teams) AND COALESCE(dd.wide, 0) = 0
+          AND dd.team_bowl = ANY(:teams)
           AND dd.match_date BETWEEN :start AND :end
         GROUP BY 1
     """), params).mappings().all()
