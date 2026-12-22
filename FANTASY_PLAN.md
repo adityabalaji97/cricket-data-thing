@@ -262,3 +262,10 @@ the picker, captains and scoring can't be cut.
     `http://localhost:8000/account/google/callback`; migration 043; deploy; `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
     Heroku config. Without them the page says signing in isn't open.
   - Still to check on the real site: that `Set-Cookie` survives Vercel to Heroku.
+- 22 Dec 2026: **F3 live** (#359, v690, migration 043). Google accepts the client, `Set-Cookie` survives Vercel to Heroku, and
+  the owner has signed in on the real site. `/account` isn't linked yet.
+- 22 Dec 2026: **F4 built; waiting for the owner's check of 300 roles.** Roles and countries come from ESPN
+  (`data/fantasy/players.json`: label, national side, matches kept in 2026), settled by what each player does. The Pick
+  screen's formula was tested and changed: `docs/fantasy_prices.md`. Migration `044_roles_prices.sql` is local only;
+  `scripts/build_fantasy_prices.py --on 2027-01-01` fills both tables and never changes a reviewed role. Prices must be
+  built again just before opening.
