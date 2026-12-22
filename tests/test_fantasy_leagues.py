@@ -40,13 +40,13 @@ def test_table_counts_only_from_the_day_a_team_counts(db, pool, people):  # noqa
     _points(db, 21, date(2027, 1, 9), 99, 99)     # the day this team was saved: too early
     _points(db, 21, date(2027, 1, 10), 12.5, 20)
     _points(db, 2, date(2027, 1, 10), None, 7)    # no Impact yet
-    t = svc.table(db, a, league)
+    t = svc.table(db, a, league)  # one scorer a day, so each is his team's stand-in captain and counts double
     assert [(r["team_name"], r["rank"], r["impact"], r["classic"]) for r in t["table"]] == [
-        ("Bilal XI", 1, 12.5, 20.0), ("Asha XI", 2, 10.5, 37.0), ("No Team Yet", None, 0.0, 0.0)]
+        ("Bilal XI", 1, 25.0, 40.0), ("Asha XI", 2, 21.0, 74.0), ("No Team Yet", None, 0.0, 0.0)]
     assert [r["you"] for r in t["table"]] == [False, True, False]
     assert t["runs"] and not svc.table(db, b, league)["runs"]
     assert svc.mine(db, b)[0] == {"id": league, "name": "Sunday Sloggers", "members": 3, "team_name": "Bilal XI", "rank": 1,
-                                  "impact": 12.5, "classic": 20.0}
+                                  "impact": 25.0, "classic": 40.0}
 
 
 def test_level_teams_share_a_place(db, pool, people):  # noqa: F811
@@ -67,7 +67,7 @@ def test_being_in_two_leagues_never_doubles_a_score(db, pool, people):  # noqa: 
     svc.join(db, b, _code(db, two), "B")
     fantasy_teams.save(db, a, pool[0], BEFORE)
     _points(db, 1, date(2027, 1, 2), 5, 5)
-    assert [(x["name"], x["impact"], x["members"]) for x in svc.mine(db, a)] == [("One", 5.0, 1), ("Two", 5.0, 2)]
+    assert [(x["name"], x["impact"], x["members"]) for x in svc.mine(db, a)] == [("One", 10.0, 1), ("Two", 10.0, 2)]
 
 
 def test_nothing_personal_is_shown(db, people):  # noqa: F811

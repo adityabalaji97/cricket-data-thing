@@ -1,9 +1,14 @@
 """
-Fantasy game endpoints (services/fantasy_teams.py, services/fantasy_leagues.py).
+Fantasy game endpoints (services/fantasy_teams.py, services/fantasy_leagues.py,
+services/fantasy_captains.py).
 
     GET  /fantasy-players   the year game's players and prices; public, cached
     GET  /fantasy/team      your 11: {"team": {...} | null}
     POST /fantasy/team      {"players": [11 ids]}: save it
+
+    GET  /fantasy/captain         the days ahead, who plays, when each locks, and your captain order
+    POST /fantasy/captain         {"day", "player"}
+    POST /fantasy/captain-order   {"players": [your 11, highest first]}
 
     GET  /fantasy/leagues                 the leagues you're in
     POST /fantasy/leagues                 {"name", "team_name"}: start one
@@ -17,6 +22,7 @@ Fantasy game endpoints (services/fantasy_teams.py, services/fantasy_leagues.py).
 
 Everything under /fantasy/ is about one person and is never cached (main.private_middleware).
 """
+from datetime import date
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -26,6 +32,7 @@ from sqlalchemy.orm import Session
 from database import get_session
 from routers.accounts import current_user, session_token, signed_in_writer
 from services import accounts
+from services import fantasy_captains as captains
 from services import fantasy_leagues as leagues
 from services import fantasy_teams as teams
 
@@ -64,6 +71,29 @@ class TeamBody(BaseModel):
 @router.post("/fantasy/team")
 def save_team(body: TeamBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
     return {"team": _do(db, teams.save, user["id"], body.players)}
+
+
+# ---- captains ------------------------------------------------------------------------------------------------------------
+
+class CaptainBody(BaseModel):
+    day: date
+    player: int
+
+
+@router.get("/fantasy/captain")
+def captain_days(user: Person = Depends(current_user), db: Session = Depends(get_session)):
+    return _do(db, captains.ahead, user["id"])
+
+
+@router.post("/fantasy/captain")
+def choose_captain(body: CaptainBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    _do(db, captains.choose, user["id"], body.day, body.player)
+    return {"ok": True}
+
+
+@router.post("/fantasy/captain-order")
+def captain_order(body: TeamBody, user: Person = Depends(signed_in_writer), db: Session = Depends(get_session)):
+    return {"from_day": _do(db, captains.save_order, user["id"], body.players).isoformat()}
 
 
 # ---- leagues -------------------------------------------------------------------------------------------------------------

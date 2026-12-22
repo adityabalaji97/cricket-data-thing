@@ -69,7 +69,12 @@ const FantasyHome = () => {
   return (
     <FantasyPage title={!team ? 'Pick your 11 to start' : leagues.length ? 'Your leagues' : 'Your 11 is in. Now find some rivals'}>
       {!team && <Text>You can start or join a league first, but only an 11 scores.</Text>}
-      <Button component={Link} to="/fantasy/pick" sx={team ? { ...quietButton, color: colors.accent, mt: 1 } : { ...mainButton, mt: 2 }}>{team ? 'See your 11' : 'Pick your 11'}</Button>
+      {team ? (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 24px', mt: 2 }}>
+          <Button component={Link} to="/fantasy/captain" sx={mainButton}>Set your captain</Button>
+          <Button component={Link} to="/fantasy/pick" sx={{ ...quietButton, color: colors.accent }}>See your 11</Button>
+        </Box>
+      ) : <Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button>}
 
       {leagues.length > 0 && (
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2 }}>

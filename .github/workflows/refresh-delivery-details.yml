@@ -145,6 +145,11 @@ jobs:
         continue-on-error: true
         run: python scripts/load_espn_fielding.py
 
+      # When each counted match starts (migration 047), yesterday to two weeks ahead: captain locks and Indian match days.
+      - name: Fantasy fixtures
+        continue-on-error: true
+        run: python scripts/sync_fantasy_fixtures.py
+
       # Fantasy points (services/fantasy_scoring.py, migration 042): Impact and Classic per player for counted matches of
       # the last 7 days, and any still short of Impact or fielding. After the Primer metrics, Cricsheet's fielding and
       # the player ids it reads. A second run changes nothing.

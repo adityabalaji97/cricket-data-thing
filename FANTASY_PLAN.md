@@ -286,3 +286,13 @@ the picker, captains and scoring can't be cut.
 - 22 Dec 2026: **daily prices would work, if wanted.** On 2026 data a recalculation takes 0.02 s once matches are scored; 36%
   of players priced 7.0 or more who played that day would have moved, nearly all by 0.5, and half moved 1.0 or less over six
   months. It needs rules first: whether a rise makes a team richer, and what a player is sold for.
+- 22 Dec 2026: **F6 live** (#363, v693, migration 046), not linked from the site.
+- 22 Dec 2026: **F7 built.** `services/fantasy_captains.py` (every score now comes from its `team_days`), migration
+  `047_fantasy_captains.sql` (local only), `/fantasy/captain`, and `scripts/sync_fantasy_fixtures.py` in the nightly job.
+  - ESPN's daily schedule had all 580 counted matches of 2026, with the right league, sides and start times; the only 13 extra
+    were abandoned or no-result. It calls the T20 Blast "Twenty20 Cup (England)". So F7 doesn't use `fixture_scraper.py`.
+  - A match day is the IST date of the start. That moves all 72 CPL and MLC matches of 2026 by a day.
+  - A chosen captain counts if set before **his own** first ball, checked when scoring. The screen locks earlier, at the
+    first match any of the 11 is likely in (his latest side in that competition, so a new signing isn't expected until he
+    has played). A new captain order waits until tomorrow once any counted match has started that day.
+  - Until somebody arranges their order, it is dearest first.
