@@ -228,3 +228,18 @@ the picker, captains and scoring can't be cut.
   covers roles and credits only, so the check now also covers the team, country and overseas caps, exactly (tested against
   trying every finish). No random part-built squad gets stuck in any game. A player with no role, side or price yet can't be
   picked. New `.json` files need `git add -f`: `.gitignore` hides them.
+- 22 Dec 2026: **F2 done.** `services/fantasy_scoring.py`, `scripts/build_fantasy_points.py` (nightly step added after
+  "Namesake names", since it needs the player ids), migration `042_fantasy_points.sql` (**local only; production not
+  migrated**). IPL 2026 on production data, read-only: 1,984 batting and bowling figures against the connector's code, 0
+  differ (`scripts/check_fantasy_impact.py`). Second run changes 0 rows.
+  - Fielding had no source: the feed names no fielders. New table `match_fielding`, one row per player in each XI, filled by
+    `load_cricsheet.py` nightly and `backfill_match_players.py` for old matches. Checked on IPL 2026: 677 caught, 12 by
+    substitutes, 665 credited. Direct run-outs 12, shared 6 each.
+  - Classic adds 4 for being in the XI: not in the rules above, but every score in `Today.dc.html` includes it.
+  - `fantasy_points` has no foreign key to `player_identity`, which is emptied and rebuilt every night.
+  - To go live: apply 042 to production, run `backfill_match_players.py`, then `build_fantasy_points.py`.
+- Found for later chunks: **F3** `api/proxy.js` drops `Cookie` and rewrites an unknown `Origin` to hindsightcricket.com, so
+  sessions and the Origin check both need it changed; previews call the production Heroku app. **F4** `main_side` is a
+  franchise for many uncapped players, so countries need their own source. **F7** the fixture scraper's league filter lacks
+  CPL, MLC, BPL, LPL, T20 Blast and Super Smash; ESPN itself lists games weeks ahead. ODI Classic rules already exist
+  (`fantasy_points_odi.py`).

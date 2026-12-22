@@ -445,6 +445,60 @@ def write_playing_xis(session, matches: Iterable[CricsheetMatch], name_of) -> in
     return len(unique)
 
 
+def fielding_rows(match: CricsheetMatch, name_of, register: Dict[str, List[int]], known_pids=frozenset()) -> List[Dict]:
+    """Everyone in the match's XIs with his catches, stumpings and run-outs (match_fielding, migration 042). A caught and
+    bowled is the bowler's catch. A run-out with one fielder named is a direct hit, with more it is shared. Substitute
+    fielders aren't in either XI and get no row. `known_pids`: ids the feed uses, preferred where the register has two."""
+    people = match.player_ids()
+    rows: Dict[str, Dict] = {}
+    for team, players in (match.info.get('players') or {}).items():
+        for name in players or []:
+            cid = people.get(name, name)
+            ids = register.get(cid, [])
+            rows[name] = {'match_id': match.match_id, 'cricsheet_id': cid,
+                          'pid': next((i for i in ids if i in known_pids), ids[0] if ids else None),
+                          'team': canonical_team(team), 'player': name_of(name), 'catches': 0, 'stumpings': 0,
+                          'run_outs_direct': 0, 'run_outs_shared': 0}
+    for _, inn in match.innings():
+        for b in (b for over in inn.get('overs', []) for b in over['deliveries']):
+            for w in b.get('wickets') or []:
+                fielders = [f.get('name') for f in w.get('fielders') or []]
+                if w['kind'] == 'caught and bowled':
+                    credit, fielders = 'catches', [b['bowler']]
+                elif w['kind'] == 'caught':
+                    credit = 'catches'
+                elif w['kind'] == 'stumped':
+                    credit = 'stumpings'
+                elif w['kind'] == 'run out':
+                    credit = 'run_outs_direct' if len(fielders) == 1 else 'run_outs_shared'
+                else:
+                    continue
+                for name in dict.fromkeys(fielders):
+                    if name in rows:
+                        rows[name][credit] += 1
+    return list(rows.values())
+
+
+def write_fielding(session, matches: Iterable[CricsheetMatch], name_of, register: Dict[str, List[int]]) -> int:
+    """match_fielding for matches already in `matches`; a match's rows are replaced, so a corrected scorecard or a
+    second run leaves the same thing. Returns rows written."""
+    matches = list(matches)
+    ids = [m.match_id for m in matches]
+    known = {r[0] for r in session.execute(text("SELECT id FROM matches WHERE id = ANY(:ids)"), {'ids': ids})}
+    candidates = sorted({i for m in matches for cid in m.player_ids().values() for i in register.get(cid, [])})
+    pids = {r[0] for r in session.execute(text("SELECT pid FROM player_identity WHERE pid = ANY(:ids)"), {'ids': candidates})}
+    rows = [r for m in matches if m.match_id in known for r in fielding_rows(m, name_of, register, pids)]
+    if not rows:
+        return 0
+    cols = ('match_id', 'cricsheet_id', 'pid', 'team', 'player', 'catches', 'stumpings', 'run_outs_direct', 'run_outs_shared')
+    types = ('text', 'text', 'bigint', 'text', 'text', 'smallint', 'smallint', 'smallint', 'smallint')
+    session.execute(text("DELETE FROM match_fielding WHERE match_id = ANY(:ids)"), {'ids': sorted({r['match_id'] for r in rows})})
+    session.execute(text(f"""INSERT INTO match_fielding ({', '.join(cols)})
+        SELECT * FROM unnest({', '.join(f'CAST(:{c} AS {t}[])' for c, t in zip(cols, types))})"""),
+                    {c: [r[c] for r in rows] for c in cols})
+    return len(rows)
+
+
 def existing_ids(session, ids: List[str]) -> set:
     if not ids:
         return set()
@@ -587,6 +641,12 @@ def run(source: str, only_ids: Optional[List[str]] = None, dry_run: bool = False
             except Exception as e:  # the XIs never block the load
                 session.rollback()
                 logger.error(f"Playing XIs not written: {e}")
+            try:
+                summary['fielding_rows'] = write_fielding(session, in_scope, name_of, register)
+                session.commit()
+            except Exception as e:  # nor does the fielding (migration 042 not applied yet, for one)
+                session.rollback()
+                logger.error(f"Fielding not written: {e}")
     finally:
         session.close()
 
