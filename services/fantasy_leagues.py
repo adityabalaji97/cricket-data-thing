@@ -5,8 +5,7 @@ A person has one 11 for the year game, and it plays in every league they are in.
 beside it. Members see each other's team names and scores: never a name or email, and not each other's players (F8 shows
 those once the game is on). Whoever joined first runs the league: they can remove people and change the link.
 
-Scores count each player from from_day to to_day on the match's date at the ground. F7 moves this to the IST match day, once
-start times are stored. Captains (double points) come with F7 too.
+Scores come from services/fantasy_captains.team_days, captains doubled.
 """
 from __future__ import annotations
 
@@ -16,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
+from services.fantasy_captains import team_days
 from services.fantasy_teams import GAME, SEASON, STARTS
 from services.fantasy_teams import TeamError as LeagueError
 
@@ -111,20 +111,16 @@ def _scores(db, leagues: List[int]) -> List[Dict[str, Any]]:
     """Every member of these leagues with their totals, best first; people with no 11 come last, unranked. Nobody has a
     place until somebody's player has played."""
     rows = [dict(r) for r in db.execute(text("""
-        WITH m AS (SELECT * FROM fantasy_members WHERE league_id = ANY(:l)),
-        t AS (SELECT id, user_id FROM fantasy_teams WHERE game = :g AND season = :s AND user_id IN (SELECT user_id FROM m)),
-        s AS (SELECT t.user_id, SUM(p.impact) AS impact, SUM(p.classic) AS classic, COUNT(p.pid) AS played
-              FROM t LEFT JOIN fantasy_team_players tp ON tp.team_id = t.id
-              LEFT JOIN fantasy_points p ON p.pid = tp.pid AND p.match_date >= tp.from_day
-                                        AND p.match_date <= COALESCE(tp.to_day, CAST('infinity' AS date))
-              GROUP BY 1)
-        SELECT m.league_id, m.id, m.user_id, m.team_name, s.user_id IS NOT NULL AS picked,
-               CAST(COALESCE(s.impact, 0) AS float) AS impact, CAST(COALESCE(s.classic, 0) AS float) AS classic,
-               COALESCE(s.played, 0) AS played,
-               ROW_NUMBER() OVER (PARTITION BY m.league_id ORDER BY m.joined_at, m.id) = 1 AS runs
-        FROM m LEFT JOIN s ON s.user_id = m.user_id
-        ORDER BY picked DESC, impact DESC, classic DESC, m.joined_at, m.id
-    """), {"l": leagues, "g": GAME, "s": SEASON}).mappings()]
+        SELECT m.league_id, m.id, m.user_id, m.team_name, t.id AS team, t.id IS NOT NULL AS picked,
+               ROW_NUMBER() OVER (PARTITION BY m.league_id ORDER BY m.joined_at, m.id) AS joined
+        FROM fantasy_members m LEFT JOIN fantasy_teams t ON t.user_id = m.user_id AND t.game = :g AND t.season = :s
+        WHERE m.league_id = ANY(:l)"""), {"l": leagues, "g": GAME, "s": SEASON}).mappings()]
+    days = team_days(db, {r["team"] for r in rows if r["team"]})
+    for r in rows:
+        played = days.get(r["team"], [])
+        r.update(runs=r["joined"] == 1, impact=round(sum(d["impact"] for d in played), 2), classic=sum(d["classic"] for d in played),
+                 played=sum(len(d["players"]) for d in played))
+    rows.sort(key=lambda r: (not r["picked"], -r["impact"], -r["classic"], r["joined"]))
     for league in leagues:
         ranked = [r for r in rows if r["league_id"] == league and r["picked"]]
         if not any(r["played"] for r in ranked):
