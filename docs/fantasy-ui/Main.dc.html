@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Season table</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#0a0c11}
+a{color:#b6f24a;text-decoration:none}a:hover{color:#c8f56f}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0a0c11; color: #f3f4f6; font-family: Barlow, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 14px; border-bottom: 1px solid #1b1e23">
+    <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 20px">Sunday Sloggers</div>
+    <a href="Create.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500">New room</a>
+  </header>
+  <main style="flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 27px; line-height: 1.15">You lead on Impact. Classic has you 4th.</h1>
+      <p style="margin: 0; font-size: 14px; color: #9aa1ac">SA20 season draft, after week 4 of 5</p>
+    </div>
+    <div style="border-bottom: 1px solid #1b1e23">
+      <div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 76px 76px; column-gap: 8px; align-items: end; padding: 12px 0 10px; font-size: 12px; color: #9aa1ac">
+        <span></span><span>Team</span>
+        <button type="button" onClick="{{ sortImpact }}" style="min-height: 44px; border: 0; padding: 0; background: none; text-align: right; font-size: 13px; font-weight: 600; color: {{ impactColor }}">Impact</button>
+        <button type="button" onClick="{{ sortClassic }}" style="min-height: 44px; border: 0; padding: 0; background: none; text-align: right; font-size: 13px; font-weight: 600; color: {{ classicColor }}">Classic</button>
+      </div>
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
+        <div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 76px 76px; column-gap: 8px; align-items: center; min-height: 62px; border-top: 1px solid #1b1e23">
+          <span style="font-size: 14px; color: #9aa1ac">{{ r.pos }}</span>
+          <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+            <span style="font-size: 16px; font-weight: 600; color: {{ r.nameColor }}">{{ r.name }}</span>
+            <span style="font-size: 12px; color: #9aa1ac">{{ r.sub }}</span>
+          </span>
+          <span style="text-align: right; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; color: {{ r.impColor }}">{{ r.imp }}</span>
+          <span style="text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; color: #c3c8d0">{{ r.cls }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <p style="margin: 0; font-size: 13px; line-height: 1.45; color: #9aa1ac">Impact decides the winner: runs your players added or saved for their side. Tap Classic to see the table on traditional points.</p>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: auto">
+      <a href="Team.dc.html" style="min-height: 52px; border-radius: 10px; background: #b6f24a; color: #0a0c11; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">My team</a>
+      <a href="Picks.dc.html" style="min-height: 52px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2a2d33; color: #b6f24a; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Daily Picks</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { by: 'imp' }; }
+  renderVals() {
+    const by = this.state.by;
+    const t = [
+      { name: 'You', imp: 49.6, cls: 2532, wk: 67.0 },
+      { name: 'Cover Drive CC', imp: 41.0, cls: 3032, wk: -23.0 },
+      { name: 'Slog Sweepers', imp: -6.2, cls: 2211, wk: 80.4 },
+      { name: 'Short Leg Club', imp: -27.6, cls: 2565, wk: 29.7 },
+      { name: 'Night Watch CC', imp: -133.5, cls: 3111, wk: -77.3 }
+    ];
+    const f = (n) => (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n).toFixed(1);
+    const rows = t.slice().sort((a, b) => b[by] - a[by]).map((r, i) => ({
+      pos: i + 1, name: r.name, imp: f(r.imp), cls: r.cls.toLocaleString('en-IN'),
+      sub: 'This week ' + f(r.wk),
+      nameColor: r.name === 'You' ? '#b6f24a' : '#f3f4f6',
+      impColor: r.imp >= 0 ? '#f3f4f6' : '#ef6a6e'
+    }));
+    return { rows, sortImpact: () => this.setState({ by: 'imp' }), sortClassic: () => this.setState({ by: 'cls' }),
+      impactColor: by === 'imp' ? '#b6f24a' : '#9aa1ac', classicColor: by === 'cls' ? '#b6f24a' : '#9aa1ac' };
+  }
+}
+</script>
+</body>
+</html>

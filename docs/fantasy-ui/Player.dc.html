@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Why this score</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#0a0c11}
+a{color:#b6f24a;text-decoration:none}a:hover{color:#c8f56f}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0a0c11; color: #f3f4f6; font-family: Barlow, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px 10px; border-bottom: 1px solid #1b1e23">
+    <div style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 20px">Dewald Brevis</div>
+    <a href="Picks.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500">Back to picks</a>
+  </header>
+  <main style="flex: 1; padding: 18px 20px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 27px; line-height: 1.15">Most of his Impact came in the powerplay</h1>
+      <p style="margin: 0; font-size: 14px; color: #9aa1ac">101 (56) v Sunrisers Eastern Cape, SA20 final, 25 Jan 2026</p>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <button type="button" aria-pressed="{{ isImpact }}" onClick="{{ showImpact }}" style="text-align: left; padding: 4px 0 10px; border: 0; border-bottom: 2px solid {{ impLine }}; background: none; color: #f3f4f6">
+        <span style="display: block; font-size: 13px; color: #c3c8d0">Impact</span>
+        <span style="display: block; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 32px; line-height: 1.15; color: #b6f24a">+40.5</span>
+      </button>
+      <button type="button" aria-pressed="{{ isClassic }}" onClick="{{ showClassic }}" style="text-align: left; padding: 4px 0 10px; border: 0; border-bottom: 2px solid {{ clsLine }}; background: none; color: #f3f4f6">
+        <span style="display: block; font-size: 13px; color: #c3c8d0">Classic</span>
+        <span style="display: block; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 32px; line-height: 1.15">201</span>
+      </button>
+    </div>
+    <sc-if value="{{ isImpact }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <div>
+          <div style="font-size: 15px; font-weight: 600">28 of his 40.5 came in the first six overs</div>
+          <div role="img" aria-label="Impact by over. Biggest gain is 15.6 in over 6; the wicket in over 19 cost 4.5." style="position: relative; height: 156px; margin-top: 12px">
+            <span style="position: absolute; left: 0; right: 0; top: 112px; height: 1px; background: #3a4150"></span>
+            <sc-for list="{{ bars }}" as="b" hint-placeholder-count="18">
+              <span style="position: absolute; left: {{ b.x }}; width: 12px; top: {{ b.y }}; height: {{ b.h }}; background: {{ b.c }}; border-radius: 2px"></span>
+            </sc-for>
+            <span style="position: absolute; left: 98px; top: 22px; font-size: 12px; font-weight: 600">+15.6, 20 runs in over 6</span>
+            <span style="position: absolute; right: 24px; top: 122px; font-size: 12px; font-weight: 600; color: #ef6a6e">Out</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: #9aa1ac"><span>Over 2</span><span>Impact by over</span><span>Over 19</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{ phases }}" as="h" hint-placeholder-count="3">
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #1b1e23">
+              <span style="font-size: 15px">{{ h.name }} <span style="color: #9aa1ac">{{ h.score }}</span></span>
+              <span style="font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 18px">{{ h.imp }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #c3c8d0">He added 40.5 runs to Pretoria's expected total. They still lost.</p>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isClassic }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{ classic }}" as="c" hint-placeholder-count="6">
+          <div style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-bottom: 1px solid #1b1e23; font-size: 15px">
+            <span>{{ c.name }}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{ c.pts }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'imp' }; }
+  renderVals() {
+    const i = this.state.tab === 'imp';
+    const v = [3.9, 0.24, 8.19, 0.32, 15.59, 4.62, -0.68, -0.8, 7.07, -1.2, -0.48, 4.81, 0.11, -1.4, -0.55, 1.72, 3.56, -4.5];
+    const k = 88 / 15.59;
+    return {
+      isImpact: i, isClassic: !i, showImpact: () => this.setState({ tab: 'imp' }), showClassic: () => this.setState({ tab: 'cls' }),
+      impLine: i ? '#b6f24a' : '#2a2d33', clsLine: i ? '#2a2d33' : '#b6f24a',
+      bars: v.map((n, j) => { const h = Math.max(2, Math.abs(n) * k); return { x: (j * 19.8) + 'px', h: h + 'px', y: (n >= 0 ? 112 - h : 113) + 'px', c: n >= 0 ? '#b6f24a' : '#ef6a6e' }; }),
+      phases: [{ name: 'Powerplay', score: '40 (18)', imp: '+28.2' }, { name: 'Middle overs', score: '45 (28)', imp: '+12.1' }, { name: 'Death overs', score: '16 (10)', imp: '+0.2' }],
+      classic: [['Runs', 101], ['8 fours', 32], ['7 sixes', 42], ['Century', 16], ['Strike rate over 170', 6], ['Played', 4]].map((r) => ({ name: r[0], pts: '+' + r[1] }))
+    };
+  }
+}
+</script>
+</body>
+</html>
