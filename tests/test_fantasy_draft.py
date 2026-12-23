@@ -319,12 +319,12 @@ def test_scores_count_the_bench_the_empty_spots_and_the_captain(db, drafted, mon
     xi, bench = lg.lineup(m, 1)
     roles = {p: lg.pool[p]["role"] for p in xi + bench}
     keeper = next(p for p in xi if roles[p] == "WK")
-    # Everybody but the keeper and one more plays on the 18th; the bench plays on the 20th.
+    # Everybody but a keeper and one more plays on the 18th; one of the bench plays on the 20th.
     absent = next(p for p in xi if roles[p] == "BOWL")
     for p in xi:
         if p not in (keeper, absent):
             _points(db, p, date(2027, 1, 18), 2.0)
-    on_bench = [p for p in bench if roles[p] != "WK"]
+    on_bench = [p for p in bench if roles[p] != "WK"][:1]                       # one man for two spots, so one stays open
     for p in on_bench:
         _points(db, p, date(2027, 1, 20), 7.0)
     during = weeks.apart(db, league, m, date(2027, 1, 24))
