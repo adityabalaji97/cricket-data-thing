@@ -309,3 +309,18 @@ the picker, captains and scoring can't be cut.
 - 22 Dec 2026: **F9 launch check run:** `docs/fantasy_launch_check.md`. One item fails: the nightly job finishes after 06:00 IST
   most nights, because GitHub starts it hours late; nothing in the game depends on it. League tables load twice as fast, and
   invite codes are kept out of page-view counts. The menu link is a separate pull request: merging it opens the game.
+- 22 Dec 2026: **F7-F9 live** (#364, #365, #366, Heroku v694, migration 047), not linked from the site.
+- 22 Dec 2026: **UI/UX review** (Fable advisor, phone first, 41 screenshots) **and its fixes.** No migration.
+  - **An invite now leads to picking, and signing in comes once, at the save.** The invite waits in the browser; saving asks
+    for the team's name, signs in, saves the 11 and joins. Somebody who already has an 11 still joins on the invite page.
+  - Four tabs on every signed-in screen: Leagues, Captain, Scores, Your 11. The front page's headline is about today: who
+    plays, whether a captain is needed, or who it is. Leagues and scores say how far off the next team is.
+  - The league table and the scores page both stop at today, with a test that they agree. (They differed only when tested on
+    a past date; no future points exist on the live site.)
+  - Players who share a surname within an 11 get full names. The player list shows last year's runs or wickets, and moves to
+    2027 figures once there are some. Transfers say how, when and who; a dropped player is one tap from coming back.
+  - **Left out, for the owner:** a match-day reminder (needs an email or push service), the invite preview card's site-wide
+    style (monospace, small heading), the green Explore button in the desktop header, sorting by Impact per credit, and
+    pre-filling a league's name from the person's own (friends are promised they never see it).
+  - The draft (F10): one turn-based draft where whoever starts it sets the clock, from 60 seconds to hours, with the wishlist
+    picking when time runs out (owner: build for both). Leagues of 5 at most for SA20, because the squads are thin beyond that.

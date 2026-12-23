@@ -3,13 +3,14 @@ import { Box, Button } from '@mui/material';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { colors, fonts } from '../../theme/hindsightDark';
 import { useAccount } from '../../utils/account';
+import { dayTab } from '../../utils/fantasyDays';
 import { ordered, signed1, verdict } from '../../utils/fantasyTable';
 import { FantasyPage, Field, Heading, Problem, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
 
 // One league: the table with both scores, the invite link, and who is in it (FANTASY_PLAN.md F6; layout from
 // docs/fantasy-ui/Main.dc.html).
 
-const COLUMNS = '26px minmax(0,1fr) 72px 66px';
+const COLUMNS = '22px minmax(0,1fr) 68px 60px 16px';
 
 const Invite = ({ league, onNewLink }) => {
   const [said, setSaid] = useState('');
@@ -60,7 +61,7 @@ const LeaguePage = () => {
 
   if (status === 'error') return <FantasyPage title="The league didn’t load"><Text>Check your connection and reload the page.</Text></FantasyPage>;
   if (status === 'ready' && !signedIn) return <FantasyPage title="Sign in to see your league">{open && <SignIn next={`/fantasy/league/${id}`} />}</FantasyPage>;
-  if (gone) return <FantasyPage title="This league didn’t open"><Text>{gone}</Text><Button component={Link} to="/fantasy" sx={{ ...quietButton, color: colors.accent, mt: 1 }}>Your leagues</Button></FantasyPage>;
+  if (gone) return <FantasyPage nav="leagues" title="This league didn’t open"><Text>{gone}</Text><Button component={Link} to="/fantasy" sx={{ ...quietButton, color: colors.accent, mt: 1 }}>Your leagues</Button></FantasyPage>;
   if (!league) return <FantasyPage title="Opening the league"><Text>Loading</Text></FantasyPage>;
 
   const started = Date.now() >= new Date(`${league.starts}T00:00:00+05:30`).getTime();
@@ -70,7 +71,7 @@ const LeaguePage = () => {
       sx={{ minHeight: 44, border: 0, p: 0, background: 'none', font: 'inherit', fontSize: 14, fontWeight: 600, textAlign: 'right', cursor: 'pointer', color: by === key ? colors.accent : colors.textLo, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>{label}</Box>
   );
   return (
-    <FantasyPage title={verdict(league.table, started)}>
+    <FantasyPage nav="leagues" title={verdict(league.table, started)}>
       <Text sx={{ mt: 0.5, color: colors.textLo, fontSize: 15, overflowWrap: 'anywhere' }}>{league.name}{started ? '' : '. The game starts on 1 January.'}</Text>
       {!me.picked && <Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button>}
 
@@ -78,20 +79,25 @@ const LeaguePage = () => {
         <Box sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', fontSize: 14, color: colors.textLo }}>
           <span /><span>Team</span>{sortButton('impact', 'Impact')}{sortButton('classic', 'Classic')}
         </Box>
-        {ordered(league.table, by).map((r) => (
-          <Box key={r.member} sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 60, py: 0.75, borderTop: `1px solid ${colors.border}` }}>
+        {ordered(league.table, by).map((r) => {
+          const opens = r.picked && (started || r.you);
+          return (
+          <Box key={r.member} component={opens ? Link : 'div'} to={opens ? `/fantasy/league/${id}/team/${r.member}` : undefined}
+            sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 60, py: 0.75, borderTop: `1px solid ${colors.border}`, color: 'inherit', textDecoration: 'none' }}>
             <Box sx={{ fontSize: 15, color: colors.textLo }}>{r.rank || ''}</Box>
             <Box sx={{ minWidth: 0 }}>
-              <Box component={r.picked && (started || r.you) ? Link : 'div'} to={`/fantasy/league/${id}/team/${r.member}`}
-                sx={{ display: 'block', py: r.picked && (started || r.you) ? '11px' : 0, my: r.picked && (started || r.you) ? '-11px' : 0, fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere', textDecoration: 'none', color: r.you ? colors.accent : colors.textHi }}>{r.team_name}</Box>
-              <Box sx={{ fontSize: 13, color: colors.textLo }}>{[r.runs ? (r.you ? 'You run the league' : 'Runs the league') : r.you && 'You', !r.picked && 'No 11 yet'].filter(Boolean).join('. ')}</Box>
+              <Box sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere', color: r.you ? colors.accent : colors.textHi }}>{r.team_name}</Box>
+              <Box sx={{ fontSize: 13, color: colors.textLo }}>{r.picked && r.recent ? `${dayTab(r.recent.day)}: ${signed1(r.recent.impact)}`
+                : [r.runs ? (r.you ? 'You run the league' : 'Runs the league') : r.you && 'You', !r.picked && 'No 11 yet'].filter(Boolean).join('. ')}</Box>
             </Box>
             <Box sx={{ textAlign: 'right', fontFamily: fonts.display, fontWeight: 700, fontSize: by === 'impact' ? 20 : 16, color: r.picked ? (r.impact < 0 ? '#ef6a6e' : colors.textHi) : colors.textFaint }}>{signed1(r.impact)}</Box>
             <Box sx={{ textAlign: 'right', fontSize: by === 'classic' ? 18 : 15, fontWeight: by === 'classic' ? 700 : 400, color: r.picked ? colors.textMed : colors.textFaint }}>{Math.round(r.classic).toLocaleString('en-IN')}</Box>
+            {opens ? <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke={colors.textLo} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> : <span />}
           </Box>
-        ))}
+          );
+        })}
       </Box>
-      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact decides the winner: runs your players added or saved for their side. Scores update every morning.{started ? ' Tap a team to see its players.' : ''}</Text>
+      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact decides the winner: runs your players added or saved for their side. Classic is the usual fantasy points for runs, wickets and catches. Scores update every morning.</Text>
 
       <Invite league={league} onNewLink={league.runs ? () => act('link') : null} />
 

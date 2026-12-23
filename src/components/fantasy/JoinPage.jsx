@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@mui/material';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Box, Button } from '@mui/material';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { colors } from '../../theme/hindsightDark';
 import { useAccount } from '../../utils/account';
-import { FantasyPage, Field, Problem, SignIn, Text, fantasyApi, mainButton } from './fantasyUi';
+import { beforeStart } from '../../utils/fantasyDays';
+import { writeInvite } from '../../utils/fantasyPicker';
+import { FantasyPage, Field, Problem, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
 
-// Where an invite link lands (FANTASY_PLAN.md F6). Name your team, sign in if you aren't, and you're in. The name waits in
-// this tab through Google, so nothing is typed twice; then straight to picking an 11, or to the table if there is one.
-
-const WAITING = 'hindsight.fantasy.join';
-const quietly = (fn) => { try { return fn(); } catch { return null; } };
+// Where an invite link lands (FANTASY_PLAN.md F6). Somebody new picks their 11 first; the invite waits in this browser, and
+// saving the 11 is where they name the team, sign in and join (PickPage). Somebody with an 11 joins here.
 
 const JoinPage = () => {
   const { code } = useParams();
@@ -18,15 +18,16 @@ const JoinPage = () => {
   const [problem, setProblem] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const resumed = useRef(false);
+  const [has11, setHas11] = useState(null);
   useEffect(() => { document.title = 'Join a league · Hindsight'; }, []);
 
   const signedIn = Boolean(user);
   useEffect(() => {
     if (status !== 'ready') return;
-    fantasyApi(`/invite/${encodeURIComponent(code)}`).then((found) => {
-      if (found.id) navigate(`/fantasy/league/${found.id}`, { replace: true });
-      else setLeague(found);
+    fantasyApi(`/invite/${encodeURIComponent(code)}`).then(async (found) => {
+      if (found.id) { navigate(`/fantasy/league/${found.id}`, { replace: true }); return; }
+      setHas11(signedIn ? Boolean((await fantasyApi('/team')).team) : false);
+      setLeague(found);
     }).catch((e) => { setLeague(false); setProblem(e.message); });
   }, [code, status, signedIn, navigate]);
 
@@ -35,39 +36,50 @@ const JoinPage = () => {
     setProblem('');
     try {
       const { id } = await fantasyApi('/join', { code, team_name: teamName });
-      const { team } = await fantasyApi('/team');
-      navigate(team ? `/fantasy/league/${id}` : '/fantasy/pick', { replace: true });
+      writeInvite(null);
+      navigate(`/fantasy/league/${id}`, { replace: true });
     } catch (e) {
       setProblem(e.message);
       setBusy(false);
     }
   }, [code, navigate]);
 
-  // Back from Google: finish what was asked for before leaving.
-  useEffect(() => {
-    if (!signedIn || !league || resumed.current) return;
-    resumed.current = true;
-    const kept = quietly(() => JSON.parse(sessionStorage.getItem(WAITING)));
-    quietly(() => sessionStorage.removeItem(WAITING));
-    if (kept?.code === code && kept.name) { setName(kept.name); join(kept.name); }
-  }, [signedIn, league, code, join]);
-
-  if (league === false) return <FantasyPage title="This invite doesn’t work"><Text>{problem}</Text></FantasyPage>;
+  if (league === false) {
+    return (
+      <FantasyPage title="This invite doesn’t work">
+        <Text>{problem}</Text>
+        <Text>You can still pick your 11 now, and join when you have a new link.</Text>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 24px', mt: 2 }}>
+          <Button component={Link} to="/fantasy/pick" sx={mainButton}>Pick your 11</Button>
+          <Button component={Link} to="/fantasy" sx={{ ...quietButton, color: colors.accent }}>Start your own league</Button>
+        </Box>
+      </FantasyPage>
+    );
+  }
   if (status === 'error') return <FantasyPage title="The invite didn’t load"><Text>Check your connection and reload the page.</Text></FantasyPage>;
   if (!league) return <FantasyPage title="Opening your invite"><Text>Just a moment.</Text></FantasyPage>;
   const ready = Boolean(name.trim());
-  const keep = () => quietly(() => sessionStorage.setItem(WAITING, JSON.stringify({ code, name })));
+  const others = league.members - 1;
+  const from = `${league.run_by} invited you${others > 0 ? `, and ${others === 1 ? 'one other is' : `${others} others are`} in` : ''}.`;
+  if (has11) {
+    return (
+      <FantasyPage title={`Join ${league.name}`}>
+        <Text>{from} Your 11 plays in every league you join.</Text>
+        <form onSubmit={(e) => { e.preventDefault(); if (ready && !busy) join(name); }}>
+          <Field label="Name your team" value={name} onChange={setName} placeholder="What your friends will see" />
+          <Problem>{problem}</Problem>
+          <Button type="submit" disabled={!ready || busy} sx={{ ...mainButton, mt: 2.5 }}>Join the league</Button>
+        </form>
+      </FantasyPage>
+    );
+  }
   return (
     <FantasyPage title={`Join ${league.name}`}>
-      <Text>{league.members === 1 ? 'One person is' : `${league.members} people are`} in. Pick 11 players once and they play for you all year, scored on every match in the big T20 leagues.</Text>
-      <form onSubmit={(e) => { e.preventDefault(); if (signedIn && ready && !busy) join(name); }}>
-        <Field label="Name your team" value={name} onChange={setName} placeholder="What your friends will see" />
-        <Problem>{problem}</Problem>
-        {signedIn ? <Button type="submit" disabled={!ready || busy} sx={{ ...mainButton, mt: 2.5 }}>Join the league</Button>
-          : open ? <SignIn next={`/fantasy/join/${code}`} before={keep} disabled={!ready} />
-            : <Text>Signing in isn’t open yet, so try this link again later.</Text>}
-      </form>
-      {!signedIn && open && <Text sx={{ fontSize: 14, mt: 2 }}>Friends see your team name, never your name or email.</Text>}
+      <Text>{from} It’s a fantasy cricket game for the whole of 2027: pick 11 players once, and they score for you in every big T20 league and T20 international.</Text>
+      <Text>It’s free. {beforeStart() ? 'The game starts on 1 January, and you can change your 11 until then.' : 'Your 11 scores from the day after you save it.'}</Text>
+      <Button component={Link} to="/fantasy/pick" onClick={() => writeInvite({ code })} sx={{ ...mainButton, mt: 2.5 }}>Pick your 11</Button>
+      {!signedIn && open && <Box sx={{ mt: 2 }}><SignIn next={`/fantasy/join/${code}`} sx={{ ...quietButton, color: colors.accent }}>Already have an 11? Sign in with Google</SignIn></Box>}
+      <Text sx={{ fontSize: 14, mt: 2, color: colors.textLo }}>Friends see your team name, never your name or email.</Text>
     </FantasyPage>
   );
 };

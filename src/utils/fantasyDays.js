@@ -2,6 +2,7 @@
 
 const IST = 'Asia/Kolkata';
 export const todayIST = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: IST });
+export const beforeStart = (now = new Date()) => todayIST(now) < '2027-01-01';
 const noon = (day) => new Date(`${day}T12:00:00Z`);
 const plus = (day, n) => new Date(noon(day).getTime() + n * 86400000).toISOString().slice(0, 10);
 
@@ -29,6 +30,18 @@ export const until = (iso, now = new Date()) => {
   const minutes = Math.ceil((new Date(iso) - now) / 60000);
   if (minutes <= 0) return 'now';
   return minutes < 60 ? `in ${minutes} minute${minutes === 1 ? '' : 's'}` : `at ${clock(iso)}`;
+};
+
+/** What the front page says first: {title, act} where `act` means a captain is still to choose. `days` is the captain page's. */
+export const todaysNews = (days, names, now = new Date()) => {
+  const next = days.find((d) => d.day === todayIST(now)) || days[0];
+  if (!next) return { title: 'None of your 11 play in the next week', act: false };
+  const when = dayWords(next.day, now);
+  const captain = names.get(next.captain ?? next.stand_in);
+  const over = next.locked || now >= new Date(next.locks_at);
+  if (when === 'today' && (over || next.captain)) return { title: captain ? `${captain} is your captain today` : 'Your 11 play today', act: false };
+  const n = next.players.length;
+  return { title: `${n === 1 ? 'One' : n} of your 11 ${n === 1 ? 'plays' : 'play'} ${when}`, act: !next.captain, by: next.locks_at };
 };
 
 /** Move one along a list: a new list, or the same one when it is already at the end. */

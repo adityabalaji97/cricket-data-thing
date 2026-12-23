@@ -4,8 +4,8 @@ import { Link, useParams } from 'react-router-dom';
 import { colors, fonts } from '../../theme/hindsightDark';
 import { useAccount } from '../../utils/account';
 import { dayWords } from '../../utils/fantasyDays';
-import { captainStory, lineWords, playerNote } from '../../utils/fantasyScores';
-import { signed1 } from '../../utils/fantasyTable';
+import { captainStory, lineWords, playerNote, sentenceNames } from '../../utils/fantasyScores';
+import { signed1, standing } from '../../utils/fantasyTable';
 import { FantasyPage, Heading, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
 
 // Where a score came from (FANTASY_PLAN.md F8): the last match day as a story, the 11, then every day. Yours at
@@ -57,16 +57,18 @@ const ScoresPage = () => {
   const [failed, setFailed] = useState(null);
   const [shown, setShown] = useState(DAYS);
   const [opened, setOpened] = useState(null);
+  const [leagues, setLeagues] = useState([]);
   const signedIn = Boolean(user);
   const path = member ? `/leagues/${encodeURIComponent(id)}/members/${encodeURIComponent(member)}` : '/scores';
   const load = useCallback(() => fantasyApi(path).then((d) => { setData(d); setOpened(d.days[0]?.day || null); }).catch(setFailed), [path]);
   useEffect(() => { if (signedIn) load(); }, [signedIn, load]);
+  useEffect(() => { if (signedIn && !member) fantasyApi('/leagues').then((l) => setLeagues(l.leagues || [])).catch(() => {}); }, [signedIn, member]);
   useEffect(() => { document.title = `${data?.team_name || 'Your scores'} · Hindsight`; }, [data]);
 
   const back = member ? { to: `/fantasy/league/${id}`, label: 'Back to the league' } : { to: '/fantasy', label: 'Your leagues' };
   const Back = <Button component={Link} to={back.to} sx={{ ...quietButton, color: colors.accent, mt: 1 }}>{back.label}</Button>;
   if (status === 'ready' && !signedIn) return <FantasyPage title="Sign in to see the scores">{open && <SignIn next={member ? `/fantasy/league/${id}/team/${member}` : '/fantasy/scores'} />}</FantasyPage>;
-  if (failed?.status === 404 && !member) return <FantasyPage title="Pick your 11 first"><Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button></FantasyPage>;
+  if (failed?.status === 404 && !member) return <FantasyPage nav="scores" title="Pick your 11 first"><Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button></FantasyPage>;
   if (failed && failed.status) return <FantasyPage title="Not yet"><Text>{failed.message}</Text>{Back}</FantasyPage>;
   if (status === 'error' || failed) return <FantasyPage title="The scores didn’t load"><Text>Check your connection and reload the page.</Text></FantasyPage>;
   if (!data) return <FantasyPage title="Scores"><Text>Loading</Text></FantasyPage>;
@@ -74,11 +76,14 @@ const ScoresPage = () => {
   const mine = !member || data.you;
   const names = new Map(data.players.map((p) => [p.pid, p.name]));
   const nameOf = (pid) => names.get(pid) || 'He';
+  const inWords = sentenceNames(data.players);
+  const places = leagues.map(standing).filter(Boolean);
   const last = data.days[0];
   const title = last ? `${mine ? '' : `${data.team_name}: `}${signed1(last.impact)} ${dayWords(last.day)}` : mine ? 'Nothing scored yet' : data.players.length ? `${data.team_name} hasn’t scored yet` : `${data.team_name} has no 11 yet`;
   return (
-    <FantasyPage title={title}>
-      <Text>{last ? captainStory(last, nameOf) : mine ? 'Scores arrive the morning after your players’ matches.' : ''}</Text>
+    <FantasyPage nav={member ? 'leagues' : 'scores'} title={title}>
+      <Text>{last ? captainStory(last, (pid) => inWords.get(pid) || 'He') : mine ? 'Scores arrive the morning after your players’ matches.' : ''}</Text>
+      {places.map((p) => <Text key={p}>{p}.</Text>)}
       {data.players.length > 0 && (
         <>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', mt: 2.5, pb: 1.5 }}>
@@ -103,8 +108,8 @@ const ScoresPage = () => {
           {data.days.length > shown && <Button onClick={() => setShown(shown + 30)} sx={quietButton}>Show earlier days</Button>}
         </Box>
       )}
-      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact, then Classic. A captain’s numbers include his double. A day is an Indian day.</Text>
-      {Back}
+      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact, then Classic. A captain’s numbers include his double. Each day runs from midnight to midnight in India.</Text>
+      {member && Back}
     </FantasyPage>
   );
 };
