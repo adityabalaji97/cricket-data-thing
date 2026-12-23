@@ -39,7 +39,7 @@ const SwapPage = () => {
   const free = useMemo(() => {
     const q = query.trim().toLowerCase();
     const taken = new Set(data?.taken);
-    return (players || []).filter((p) => !taken.has(p.id) && (!role || p.role === role) && (!q || `${p.name} ${p.team}`.toLowerCase().includes(q)));
+    return (players || []).filter((p) => !taken.has(p.id) && !p.gone && (!role || p.role === role) && (!q || `${p.name} ${p.team}`.toLowerCase().includes(q)));
   }, [players, data, role, query]);
 
   const nav = <LeagueNav id={id} here="swaps" />;
@@ -77,7 +77,7 @@ const SwapPage = () => {
             const ok = canSwap(squad, p, into);
             return (
               <Tap key={p.id} disabled={!ok} onClick={() => drop(p)} sx={{ width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 1, alignItems: 'center', minHeight: 56, borderTop: line, color: ok ? colors.textHi : colors.textLo }}>
-                <span><Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{p.name}</Box><Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{ROLE_NAMES[p.role][0]}, {p.team}{ok ? '' : '. You need him to put out an 11'}</Box></span>
+                <span><Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{p.name}</Box><Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{ROLE_NAMES[p.role][0]}, {p.team}{ok ? (p.gone ? '. Out of the tournament' : '') : '. You need him to put out an 11'}</Box></span>
                 <Box component="span" sx={{ fontSize: 15, fontWeight: 600, color: sure === p.id ? red : colors.accent }}>{!ok ? '' : sure === p.id ? 'Yes, drop him' : 'Drop'}</Box>
               </Tap>
             );
@@ -121,14 +121,14 @@ const SwapPage = () => {
             const fits = squad.some((o) => canSwap(squad, o, p));
             return (
               <Tap key={p.id} disabled={listed || !fits} onClick={() => { setComing(p.id); setSaid(''); setProblem(''); window.scrollTo?.(0, 0); }} sx={{ width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 48px 62px', columnGap: 1, alignItems: 'center', minHeight: 62, py: '6px', borderTop: line }}>
-                <span style={{ minWidth: 0 }}><Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{p.name}</Box><Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{ROLE_NAMES[p.role][0]}, {p.team}</Box><Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{lastYear(p)}</Box></span>
+                <span style={{ minWidth: 0 }}><Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{p.name}</Box><Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{ROLE_NAMES[p.role][0]}, {p.team}</Box><Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{lastYear(p) || 'No big-league matches in 2026'}</Box></span>
                 <Box component="span" sx={{ textAlign: 'right', fontFamily: fonts.display, fontWeight: 700, fontSize: 18, color: p.impact < 0 ? red : 'inherit' }}>{signed(p.impact)}</Box>
                 <Box component="span" sx={{ textAlign: 'right', fontSize: 15, fontWeight: 600, color: listed ? colors.textLo : colors.accent }}>{listed ? 'Listed' : 'Want'}</Box>
               </Tap>
             );
           })}
           {!free.length && <Text>Nobody free matches that.</Text>}
-          <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact is from all T20 in 2026.</Text>
+          <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact is from the big leagues and T20Is in 2026.</Text>
         </Box>
       )}
       {past.length > 0 && (

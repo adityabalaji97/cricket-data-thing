@@ -1,9 +1,9 @@
 {
  "league": "SA20",
  "season": "2027",
- "as_of": "2026-10-19",
+ "as_of": "2026-12-23",
  "confirmed": false,
- "source": "Wisden, 'SA20 2027: Full Squads For Each Team After The Auction' (auction 7 Oct 2026); overseas = Wisden's *",
+ "source": "Wisden, 'SA20 2027: Full Squads For Each Team After The Auction' (auction 7 Oct 2026); overseas = Wisden's *; four replacements since from Club Cricket SA's running list (22 Dec 2026), three of them reported elsewhere too (Hendricks for Burger only there)",
  "teams": [
   {
    "team": "Durban's Super Giants",
@@ -15,115 +15,138 @@
      "name": "Jos Buttler",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 308967
     },
     {
      "name": "Devon Conway",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 379140
     },
     {
      "name": "Sam Curran",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 662973
     },
     {
      "name": "Liam Livingstone",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 403902
     },
     {
      "name": "Sunil Narine",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 230558
     },
     {
-     "name": "Kane Williamson",
+     "name": "Noor Ahmad",
      "overseas": true,
-     "how": "retained",
-     "price": null
+     "how": "replacement",
+     "price": null,
+     "for": "Kane Williamson",
+     "pid": 1182529
     },
     {
      "name": "Marques Ackerman",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 596436
     },
     {
      "name": "David Bedingham",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 498585
     },
     {
      "name": "Eathan Bosch",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 698343
     },
     {
      "name": "Gerald Coetzee",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 596010
     },
     {
      "name": "Tony de Zorzi",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 697183
     },
     {
      "name": "Daryn Dupavillon",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 501907,
+     "role": "BOWL"
     },
     {
      "name": "Simon Harmer",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 432960
     },
     {
      "name": "Evan Jones",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 605681
     },
     {
      "name": "Aiden Markram",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 600498
     },
     {
      "name": "Kyle Simmonds",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 550251,
+     "role": "AR"
     },
     {
      "name": "Kwena Maphaka",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1294342
     },
     {
      "name": "Andile Simelane",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1070754,
+     "role": "AR"
     },
     {
      "name": "Heinrich Klaasen",
      "overseas": false,
      "how": "wildcard",
-     "price": null
+     "price": null,
+     "pid": 436757
     }
    ]
   },
@@ -137,115 +160,141 @@
      "name": "Leus du Plooy",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 595739
     },
     {
      "name": "Jason Holder",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 391485
     },
     {
      "name": "Akeal Hosein",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 530812
     },
     {
      "name": "James Vince",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 296597
     },
     {
      "name": "Matthew de Villiers",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1088085
     },
     {
      "name": "Donovan Ferreira",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 698315
     },
     {
      "name": "Dian Forrester",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 696471
     },
     {
-     "name": "Duan Jansen",
+     "name": "Matthew Boast",
      "overseas": false,
-     "how": "retained",
-     "price": null
+     "how": "replacement",
+     "price": null,
+     "for": "Duan Jansen",
+     "pid": 1070739,
+     "role": "BOWL"
     },
     {
      "name": "Rilee Rossouw",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 318845
     },
     {
      "name": "Janco Smit",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1479495,
+     "role": "BOWL"
     },
     {
      "name": "Jarren Bacher",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1517010,
+     "role": "AR"
     },
     {
      "name": "Prenelan Subrayen",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 437438
     },
     {
      "name": "Faf du Plessis",
      "overseas": false,
      "how": "auction",
-     "price": "R2.7m"
+     "price": "R2.7m",
+     "pid": 44828
     },
     {
      "name": "Blessing Muzarabani",
      "overseas": true,
      "how": "auction",
-     "price": "R500k"
+     "price": "R500k",
+     "pid": 827051
     },
     {
-     "name": "Kieron Pollard",
+     "name": "Aneurin Donald",
      "overseas": true,
-     "how": "auction",
-     "price": "R1.5m"
+     "how": "replacement",
+     "price": null,
+     "for": "Kieron Pollard",
+     "pid": 562281
     },
     {
      "name": "Andries Gous",
      "overseas": true,
      "how": "auction",
-     "price": "R1m"
+     "price": "R1m",
+     "pid": 485379
     },
     {
      "name": "Dayyaan Galiem",
      "overseas": false,
      "how": "auction",
-     "price": "R375k"
+     "price": "R375k",
+     "pid": 550189,
+     "role": "BOWL"
     },
     {
      "name": "Jason Rowles",
      "overseas": false,
      "how": "auction",
-     "price": "R2.9m"
+     "price": "R2.9m",
+     "pid": 1451601,
+     "role": "AR"
     },
     {
      "name": "Jamie Overton",
      "overseas": true,
      "how": "wildcard",
-     "price": null
+     "price": null,
+     "pid": 510530
     }
    ]
   },
@@ -259,115 +308,140 @@
      "name": "Will Jacks",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 897549
     },
     {
      "name": "Rashid Khan",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 793463
     },
     {
      "name": "Nicholas Pooran",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 604302
     },
     {
      "name": "Corbin Bosch",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 594322
     },
     {
      "name": "Reeza Hendricks",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 269280
     },
     {
      "name": "Thomas Kaber",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 381006,
+     "role": "BOWL"
     },
     {
      "name": "George Linde",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 481875
     },
     {
      "name": "Dane Piedt",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 379926
     },
     {
      "name": "Ryan Rickelton",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 605661
     },
     {
      "name": "Jason Smith",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 498582
     },
     {
      "name": "Tiaan van Vuuren",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 696439,
+     "role": "AR"
     },
     {
      "name": "Tristan Luus",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1385637
     },
     {
      "name": "Kagiso Rabada",
      "overseas": false,
      "how": "wildcard",
-     "price": null
+     "price": null,
+     "pid": 550215
     },
     {
      "name": "Trent Boult",
      "overseas": true,
      "how": "auction",
-     "price": "R1.5m"
+     "price": "R1.5m",
+     "pid": 277912
     },
     {
      "name": "Wiaan Mulder",
      "overseas": false,
      "how": "auction",
-     "price": "R2.6m"
+     "price": "R2.6m",
+     "pid": 698189
     },
     {
      "name": "Shimron Hetmyer",
      "overseas": true,
      "how": "auction",
-     "price": "R1.5m"
+     "price": "R1.5m",
+     "pid": 670025
     },
     {
      "name": "Lehan Botha",
      "overseas": false,
      "how": "auction",
-     "price": "R200k"
+     "price": "R200k",
+     "pid": 1255246,
+     "role": "AR"
     },
     {
      "name": "Daniel Smith",
      "overseas": false,
      "how": "auction",
-     "price": "R200k"
+     "price": "R200k",
+     "pid": 946453,
+     "role": "WK",
+     "data_name": "Daniel Smith (Western Province)"
     },
     {
      "name": "Oliver Whitehead",
      "overseas": false,
      "how": "auction",
-     "price": "R200k"
+     "price": "R200k",
+     "pid": 1385642,
+     "role": "AR"
     }
    ]
   },
@@ -381,116 +455,136 @@
      "name": "Dan Lawrence",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 641423
     },
     {
      "name": "Gudakesh Motie",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 670045
     },
     {
      "name": "Azmatullah Omarzai",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 819429
     },
     {
      "name": "Sikandar Raza",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 299572
     },
     {
      "name": "Thomas Rew",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1379431
     },
     {
      "name": "Asa Tribe",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1195664
     },
     {
      "name": "Mujeeb Ur Rahman",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 974109
     },
     {
      "name": "Ottneil Baartman",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 535353
     },
     {
      "name": "Bjorn Fortuin",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 553249
     },
     {
      "name": "Rubin Hermann",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 596097
     },
     {
      "name": "Keagan Lion-Cachet",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1425202
     },
     {
      "name": "David Miller",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 321777
     },
     {
      "name": "Delano Potgieter",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 596442
     },
     {
      "name": "Kyle Verreynne",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 595004
     },
     {
      "name": "Hardus Viljoen",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 375126
     },
     {
-     "name": "Jacob Johannes Basson",
+     "name": "JJ Basson",
      "overseas": false,
      "how": "retained",
      "price": null,
-     "data_name": "JJ Basson"
+     "data_name": "JJ Basson",
+     "pid": 1451587,
+     "role": "BOWL"
     },
     {
      "name": "Nqobani Mokoena",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1414819
     },
     {
      "name": "Lhuan-dre Pretorius",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1385640
     },
     {
      "name": "Joe Root",
      "overseas": true,
      "how": "wildcard",
-     "price": null
+     "price": null,
+     "pid": 303669
     }
    ]
   },
@@ -504,116 +598,139 @@
      "name": "Sherfane Rutherford",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 914541
     },
     {
      "name": "Phil Salt",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 669365
     },
     {
      "name": "Matthew Short",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 605575
     },
     {
      "name": "Connor Esterhuizen",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1070997
     },
     {
      "name": "Wihan Lubbe",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 429886
     },
     {
      "name": "Keshav Maharaj",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 267724
     },
     {
      "name": "Lungisani Ngidi",
      "overseas": false,
      "how": "retained",
      "price": null,
-     "data_name": "Lungi Ngidi"
+     "data_name": "Lungi Ngidi",
+     "pid": 542023
     },
     {
      "name": "Bryce Parsons",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1071000
     },
     {
      "name": "Gideon Peters",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1072026
     },
     {
      "name": "Lizaad Williams",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 379887
     },
     {
      "name": "Codi Yusuf",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 949461,
+     "role": "BOWL"
     },
     {
      "name": "Dewald Brevis",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1070665
     },
     {
      "name": "Bayanda Majola",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1451597,
+     "role": "BOWL"
     },
     {
      "name": "Andre Russell",
      "overseas": true,
      "how": "wildcard",
-     "price": null
+     "price": null,
+     "pid": 276298
     },
     {
      "name": "Rassie van der Dussen",
      "overseas": false,
      "how": "auction",
-     "price": "R500k"
+     "price": "R500k",
+     "pid": 337790
     },
     {
      "name": "Temba Bavuma",
      "overseas": false,
      "how": "auction",
-     "price": "R200k"
+     "price": "R200k",
+     "pid": 372116,
+     "role": "BAT"
     },
     {
      "name": "Josh Breed",
      "overseas": false,
      "how": "auction",
-     "price": "R200k"
+     "price": "R200k",
+     "pid": 1088083,
+     "role": "BOWL"
     },
     {
      "name": "Ackeem Auguste",
      "overseas": true,
      "how": "auction",
-     "price": "R200k"
+     "price": "R200k",
+     "pid": 1275056
     },
     {
      "name": "Keemo Paul",
      "overseas": true,
      "how": "auction",
-     "price": "R200k"
+     "price": "R200k",
+     "pid": 677081
     }
    ]
   },
@@ -628,123 +745,150 @@
      "name": "Tristan Stubbs",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 595978
     },
     {
      "name": "Mitchell Marsh",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 272450
     },
     {
      "name": "Adam Milne",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 450860
     },
     {
      "name": "Rishad Hossain",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1139523
     },
     {
      "name": "Quinton de Kock",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 379143
     },
     {
      "name": "Matthew Breetzke",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 595267
     },
     {
      "name": "Anrich Nortje",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 481979
     },
     {
      "name": "Mitchell van Buuren",
      "overseas": false,
      "how": "retained",
      "price": null,
-     "data_name": "Mitchell Van Buuren"
+     "data_name": "Mitchell Van Buuren",
+     "pid": 698199,
+     "role": "BAT"
     },
     {
      "name": "Jordan Hermann",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1255248
     },
     {
      "name": "Lewis Gregory",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 362201
     },
     {
      "name": "Senuran Muthusamy",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 535393
     },
     {
      "name": "Patrick Kruger",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 499560,
+     "role": "AR"
     },
     {
      "name": "James Coles",
      "overseas": true,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1231590
     },
     {
      "name": "Lutho Sipamla",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 698143
     },
     {
      "name": "CJ King",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1427726,
+     "role": "BOWL",
+     "data_name": "Christopher King"
     },
     {
      "name": "JP King",
      "overseas": false,
      "how": "retained",
-     "price": null
+     "price": null,
+     "pid": 1361874,
+     "role": "BAT"
     },
     {
      "name": "Marco Jansen",
      "overseas": false,
      "how": "wildcard",
-     "price": null
+     "price": null,
+     "pid": 696401
     },
     {
-     "name": "Nandre Burger",
+     "name": "Beuran Hendricks",
      "overseas": false,
-     "how": "auction",
-     "price": "R500k"
+     "how": "replacement",
+     "price": null,
+     "for": "Nandre Burger",
+     "pid": 379927,
+     "role": "BOWL"
     },
     {
      "name": "Craig Overton",
      "overseas": true,
      "how": "auction",
-     "price": "R1.5m"
+     "price": "R1.5m",
+     "pid": 464626
     }
    ]
   }
  ],
  "notes": [
   "data_name: the player's name in the ball-by-ball data where the squad list spells it otherwise",
-  "Overseas checked by the owner 19 Oct 2026: Jamie Overton (England) and Andries Gous (USA) overseas; Leus du Plooy local (BBC, and no overseas flag on Wikipedia's 2027 SA20 squads)"
+  "Overseas checked by the owner 19 Oct 2026: Jamie Overton (England) and Andries Gous (USA) overseas; Leus du Plooy local (BBC, and no overseas flag on Wikipedia's 2027 SA20 squads)",
+  "pid is the ESPNcricinfo id. role is only given where the fantasy game has none yet (no counted match in 2026): what the player did in his T20s since 2023, with ESPN's label."
  ],
  "last_season": [
   "2025-12-26",

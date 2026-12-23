@@ -79,11 +79,11 @@ def players(response: Response, db: Session = Depends(get_session)):
 @router.get("/fantasy-players/{tournament}")
 def draft_players(tournament: str, response: Response, db: Session = Depends(get_session)):
     t = tournaments.TOURNAMENTS.get(tournament)
-    found = teams.people(db, "fantasy_pool f JOIN player_roles r USING (pid) WHERE f.game = :g", "f.value", {"g": t.key}, "f.team") if t else []
+    found = tournaments.players(db, t.key) if t else []
     if not found:
         response.headers["Cache-Control"] = "no-store"
         raise HTTPException(status_code=404, detail="There is nobody to draft for that yet.")
-    return {"tournament": t.key, "name": t.name, "players": [{k: v for k, v in p.items() if k != "price"} for p in found]}
+    return {"tournament": t.key, "name": t.name, "players": found}
 
 
 @router.get("/fantasy/team")

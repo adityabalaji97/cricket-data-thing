@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import text
 
 from services.fantasy_rules import ROLES, SIZE, rules_for
-from services.fantasy_teams import IST
+from services.fantasy_teams import IST, people
 
 RULES = rules_for("draft")
 EMPTY = -5.0  # Impact for a spot in the 11 nobody can fill
@@ -30,6 +30,7 @@ class Tournament:
     competition: str                 # as fantasy_points.competition
     sizes: Dict[int, int]            # people: players each
     weeks: Tuple[Tuple[date, date, datetime], ...]
+    squads: str = ""                 # its squad file; without one, whoever played in it
     practice: bool = False           # already played: scores are in as soon as the draft is
 
     @property
@@ -49,7 +50,7 @@ TOURNAMENTS = {t.key: t for t in (
         (date(2027, 1, 17), date(2027, 1, 24), _ist(date(2027, 1, 17), 19)),
         (date(2027, 1, 26), date(2027, 1, 31), _ist(date(2027, 1, 26), 21)),
         (date(2027, 2, 2), date(2027, 2, 7), _ist(date(2027, 2, 2), 21)),
-        (date(2027, 2, 9), date(2027, 2, 14), _ist(date(2027, 2, 9), 21)))),
+        (date(2027, 2, 9), date(2027, 2, 14), _ist(date(2027, 2, 9), 21))), squads="data/squads/sa20_2027.json"),
     # January 2026's league stage, less its first week, which has no fantasy points.
     Tournament("sa20-2026-practice", "Practice on SA20 2026", "SA20", {2: 15, 3: 15, 4: 13, 5: 13}, (
         (date(2026, 1, 1), date(2026, 1, 6), _ist(date(2026, 1, 1), 19)),
@@ -113,6 +114,14 @@ def best_eleven(players: List[Dict[str, Any]]) -> Tuple[List[int], List[int]]:
 
 
 def pool(db, key: str) -> Dict[int, Dict[str, Any]]:
-    """{pid: {pid, name, role, team, value}}, the best first."""
-    return {r["pid"]: {**dict(r), "value": float(r["value"])} for r in db.execute(text("""SELECT p.pid, r.name, r.role, p.team, p.value
-        FROM fantasy_pool p JOIN player_roles r USING (pid) WHERE p.game = :g ORDER BY p.value DESC, r.name, p.pid"""), {"g": key}).mappings()}
+    """{pid: {pid, name, role, team, value, gone}}, the best first. `gone`: out of the tournament, so nobody new can have him."""
+    return {r["pid"]: {**dict(r), "value": float(r["value"])} for r in db.execute(text("""SELECT pid, name, role, team, value, gone
+        FROM fantasy_pool WHERE game = :g ORDER BY value DESC, name, pid"""), {"g": key}).mappings()}
+
+
+def players(db, key: str) -> List[Dict[str, Any]]:
+    """The draft page's list: everyone in the pool, best first, with last year's numbers from the matches the year game counts."""
+    source = """fantasy_pool f CROSS JOIN LATERAL (SELECT f.name, f.role, (SELECT country FROM player_roles x WHERE x.pid = f.pid) AS country) r
+        WHERE f.game = :g"""
+    gone = {p for p, r in pool(db, key).items() if r["gone"]}
+    return [{**{k: v for k, v in p.items() if k != "price"}, "gone": p["id"] in gone} for p in people(db, source, "f.value", {"g": key}, "f.team")]

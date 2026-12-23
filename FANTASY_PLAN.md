@@ -345,3 +345,17 @@ the picker, captains and scoring can't be cut.
     scores are in as soon as the draft ends. Two teams' totals matched a separate plain calculation.
   - To go live: 048, deploy, then a pool. For F11: SA20 2027 squads, `value` for players with no price, debutants with no id, and
     the week dates against the official fixtures. Don't change `value` once a league has drafted: it sets default lineups.
+- 23 Dec 2026: **F10 live** (#369, Heroku v697, migration 048). The practice draft on SA20 2026 is on (93 players).
+- 23 Dec 2026: **F11 built: the SA20 2027 squads.** Migration `049_fantasy_pool_players.sql` (local only).
+  - `data/squads/sa20_2027.json` is up to date to 22 Dec: 114 players, 19 a side, each with his ESPNcricinfo id. Four changes since
+    the auction: Boast for Duan Jansen and Donald for Pollard (Joburg), Noor Ahmad for Williamson (Durban), Beuran Hendricks for
+    Burger (Sunrisers; from Club Cricket SA only). The squad reviews read this file too.
+  - **Namesake caught:** our "Daniel Smith" plays for the Philippines; MI Cape Town's is 946453.
+  - 22 players have no counted match in 2026, so no price or role. Roles come from what they did in T20s since 2023 (Daniel Smith
+    and Bacher: from ESPN's label), and they rank after everyone with a price.
+  - The draft list now keeps its own names and roles, so the monthly price build can't change a role under a squad.
+  - **When a squad changes:** edit the file, run `scripts/build_fantasy_pool.py sa20-2027`. Once a league has drafted, that only
+    adds newcomers and marks who has gone; nothing else moves.
+  - **Fixtures:** the 30 league matches agree between ESPN and the published list. Weeks and locks are as planned (9, 7, 7 and 7
+    matches). The nightly job fetches start times two weeks ahead; `sync_fantasy_fixtures.py --from --to` gets them all now.
+  - Checked: 40 five-person drafts on the real squads, picking at random; every squad could field an 11.
