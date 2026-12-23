@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Box, Button } from '@mui/material';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { colors, fonts } from '../../theme/hindsightDark';
 import { useAccount } from '../../utils/account';
 import { dayTab } from '../../utils/fantasyDays';
 import { ordered, signed1, verdict } from '../../utils/fantasyTable';
-import { FantasyPage, Field, Heading, Problem, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
+import DraftLobby from './DraftLobby';
+import { FantasyPage, Field, Heading, LeagueNav, Problem, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
 
 // One league: the table with both scores, the invite link, and who is in it (FANTASY_PLAN.md F6; layout from
 // docs/fantasy-ui/Main.dc.html).
@@ -14,11 +15,12 @@ const COLUMNS = '22px minmax(0,1fr) 68px 60px 16px';
 
 const Invite = ({ league, onNewLink }) => {
   const [said, setSaid] = useState('');
+  const about = league.draft ? `Draft against me in ${league.name} on Hindsight, for ${league.draft.tournament}:` : `Join my Hindsight fantasy league, ${league.name}. Pick 11 for all of 2027:`;
   const link = `${window.location.origin}/fantasy/join/${league.code}`;
   const share = async () => {
     setSaid('');
     try {
-      if (navigator.share) { await navigator.share({ title: `Join ${league.name}`, text: `Join my Hindsight fantasy league, ${league.name}. Pick 11 for all of 2027:`, url: link }); return; }
+      if (navigator.share) { await navigator.share({ title: `Join ${league.name}`, text: about, url: link }); return; }
     } catch (e) { if (e?.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link); setSaid('Link copied. Paste it to your friends.'); } catch { setSaid('Copy the link above and send it to your friends.'); }
   };
@@ -53,6 +55,14 @@ const LeaguePage = () => {
   useEffect(() => { if (signedIn) load(); }, [signedIn, load]);
   useEffect(() => { document.title = league ? `${league.name} · Hindsight` : 'League · Hindsight'; }, [league]);
 
+  // Before a draft: friends arriving, and the draft starting, show up by themselves.
+  const waiting = Boolean(league?.draft && !league.draft.started);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const t = setInterval(() => { if (!document.hidden && !managing) load(); }, 4000);
+    return () => clearInterval(t);
+  }, [waiting, managing, load]);
+
   const act = async (action, body = {}) => {
     setProblem('');
     setSure(null);
@@ -62,6 +72,7 @@ const LeaguePage = () => {
   if (status === 'error') return <FantasyPage title="The league didn’t load"><Text>Check your connection and reload the page.</Text></FantasyPage>;
   if (status === 'ready' && !signedIn) return <FantasyPage title="Sign in to see your league">{open && <SignIn next={`/fantasy/league/${id}`} />}</FantasyPage>;
   if (gone) return <FantasyPage nav="leagues" title="This league didn’t open"><Text>{gone}</Text><Button component={Link} to="/fantasy" sx={{ ...quietButton, color: colors.accent, mt: 1 }}>Your leagues</Button></FantasyPage>;
+  if (league?.draft?.started && !league.draft.finished) return <Navigate to={`/fantasy/league/${id}/draft`} replace />;
   if (!league) return <FantasyPage title="Opening the league"><Text>Loading</Text></FantasyPage>;
 
   const started = Date.now() >= new Date(`${league.starts}T00:00:00+05:30`).getTime();
@@ -71,16 +82,20 @@ const LeaguePage = () => {
       sx={{ minHeight: 44, border: 0, p: 0, background: 'none', font: 'inherit', fontSize: 14, fontWeight: 600, textAlign: 'right', cursor: 'pointer', color: by === key ? colors.accent : colors.textLo, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>{label}</Box>
   );
   return (
-    <FantasyPage nav="leagues" title={verdict(league.table, started)}>
-      <Text sx={{ mt: 0.5, color: colors.textLo, fontSize: 15, overflowWrap: 'anywhere' }}>{league.name}{started ? '' : '. The game starts on 1 January.'}</Text>
-      {!me.picked && <Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button>}
+    <FantasyPage nav={league.draft?.finished ? <LeagueNav id={id} here="table" /> : 'leagues'}
+      title={waiting ? (league.table.length === 1 ? 'Now invite your friends' : league.runs ? 'Start the draft when everyone’s in' : 'The draft hasn’t started yet') : league.draft && !started ? 'The squads are set' : verdict(league.table, started)}>
+      <Text sx={{ mt: 0.5, color: colors.textLo, fontSize: 15, overflowWrap: 'anywhere' }}>{league.name}{waiting ? `. ${league.draft.tournament}, ${league.table.length} of up to ${league.draft.most} people in.` : started ? '' : `. ${league.draft ? league.draft.tournament : 'The game'} starts on ${new Date(`${league.starts}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.`}</Text>
+      {waiting && !league.runs && league.table.length > 1 && <Text>{league.table.find((r) => r.runs)?.team_name} starts it. This page moves on by itself when they do.</Text>}
+      {waiting && <DraftLobby league={league} onStart={async (clock) => { await fantasyApi(`/leagues/${id}/draft/start`, { clock }); navigate(`/fantasy/league/${id}/draft`); }} />}
+      {league.draft?.finished && <Button component={Link} to={`/fantasy/league/${id}/draft`} sx={{ ...quietButton, color: colors.accent }}>See the draft</Button>}
+      {!me.picked && !league.draft && <Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button>}
 
-      <Box sx={{ mt: 1.5 }}>
+      {!waiting && <><Box sx={{ mt: 1.5 }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', fontSize: 14, color: colors.textLo }}>
           <span /><span>Team</span>{sortButton('impact', 'Impact')}{sortButton('classic', 'Classic')}
         </Box>
         {ordered(league.table, by).map((r) => {
-          const opens = r.picked && (started || r.you);
+          const opens = r.picked && (started || r.you || Boolean(league.draft));
           return (
           <Box key={r.member} component={opens ? Link : 'div'} to={opens ? `/fantasy/league/${id}/team/${r.member}` : undefined}
             sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 60, py: 0.75, borderTop: `1px solid ${colors.border}`, color: 'inherit', textDecoration: 'none' }}>
@@ -97,9 +112,9 @@ const LeaguePage = () => {
           );
         })}
       </Box>
-      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact decides the winner: runs your players added or saved for their side. Classic is the usual fantasy points for runs, wickets and catches. Scores update every morning.</Text>
+      <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact decides the winner: runs your players added or saved for their side. Classic is the usual fantasy points for runs, wickets and catches. Scores update every morning.</Text></>}
 
-      <Invite league={league} onNewLink={league.runs ? () => act('link') : null} />
+      {(!league.draft || waiting) && <Invite league={league} onNewLink={league.runs ? () => act('link') : null} />}
 
       <Box sx={{ mt: 4, borderTop: `1px solid ${colors.border}`, pt: 1 }}>
         <Button onClick={() => { setManaging(!managing); setSure(null); setProblem(''); }} aria-expanded={managing} sx={quietButton}>{managing ? 'Close settings' : 'League settings'}</Button>
@@ -122,7 +137,7 @@ const LeaguePage = () => {
               </Box>
             )}
             <Box sx={{ mt: 3 }}>
-              {sure === 'leave' && <Text>{league.table.length === 1 ? 'You’re the only one here, so this deletes the league.' : `Your 11 stays yours, but you’ll need the link to come back.${league.runs ? ' Whoever joined after you will run the league.' : ''}`}</Text>}
+              {sure === 'leave' && <Text>{league.table.length === 1 ? 'You’re the only one here, so this deletes the league.' : `${!league.draft ? 'Your 11 stays yours, but you’ll need the link to come back.' : waiting ? 'You’ll need the link to come back.' : 'Your players go back to the free list, and you can’t come back.'}${league.runs ? ' Whoever joined after you will run the league.' : ''}`}</Text>}
               <Button onClick={async () => { if (sure !== 'leave') setSure('leave'); else if (await act('leave')) navigate('/fantasy', { replace: true }); }} sx={{ ...quietButton, color: '#ef6a6e' }}>{sure === 'leave' ? 'Yes, leave' : 'Leave the league'}</Button>
             </Box>
           </>

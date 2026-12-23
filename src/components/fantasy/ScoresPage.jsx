@@ -6,7 +6,7 @@ import { useAccount } from '../../utils/account';
 import { dayWords } from '../../utils/fantasyDays';
 import { captainStory, lineWords, playerNote, sentenceNames } from '../../utils/fantasyScores';
 import { signed1, standing } from '../../utils/fantasyTable';
-import { FantasyPage, Heading, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
+import { FantasyPage, Heading, LeagueNav, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
 
 // Where a score came from (FANTASY_PLAN.md F8): the last match day as a story, the 11, then every day. Yours at
 // /fantasy/scores; a friend's, once the game has started, at /fantasy/league/:id/team/:member.
@@ -30,7 +30,7 @@ const Day = ({ day, nameOf, open, onToggle }) => (
       sx={{ border: 0, p: 0, background: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%', display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 56, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>
       <span style={{ minWidth: 0 }}>
         <Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{new Date(`${day.day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' })}</Box>
-        <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{nameOf(day.captain)} captain{day.pending ? '. Some Impact still to come' : day.players.every((p) => p.complete) ? '' : '. Fielding still to come'}</Box>
+        <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{day.captain ? `${nameOf(day.captain)} captain` : 'Nobody played'}{day.pending ? '. Some Impact still to come' : day.players.every((p) => p.complete) ? '' : '. Fielding still to come'}</Box>
       </span>
       <Numbers impact={day.impact} classic={day.classic} />
     </Box>
@@ -45,6 +45,12 @@ const Day = ({ day, nameOf, open, onToggle }) => (
             <Numbers impact={p.impact * (p.pid === day.captain ? 2 : 1)} classic={p.classic * (p.pid === day.captain ? 2 : 1)} />
           </Box>
         ))}
+        {day.empty > 0 && (
+          <Box sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 44 }}>
+            <Box sx={{ fontSize: 15, color: colors.textMed }}>{day.empty === 1 ? 'A spot' : `${day.empty} spots`} nobody could fill this week</Box>
+            <Numbers impact={-5 * day.empty} classic={0} />
+          </Box>
+        )}
       </Box>
     )}
   </Box>
@@ -81,8 +87,8 @@ const ScoresPage = () => {
   const last = data.days[0];
   const title = last ? `${mine ? '' : `${data.team_name}: `}${signed1(last.impact)} ${dayWords(last.day)}` : mine ? 'Nothing scored yet' : data.players.length ? `${data.team_name} hasn’t scored yet` : `${data.team_name} has no 11 yet`;
   return (
-    <FantasyPage nav={member ? 'leagues' : 'scores'} title={title}>
-      <Text>{last ? captainStory(last, (pid) => inWords.get(pid) || 'He') : mine ? 'Scores arrive the morning after your players’ matches.' : ''}</Text>
+    <FantasyPage nav={data.game === 'draft' ? <LeagueNav id={id} here="table" /> : member ? 'leagues' : 'scores'} title={title}>
+      <Text>{last?.captain ? captainStory(last, (pid) => inWords.get(pid) || 'He') : last ? 'Nobody in the 11 played that day.' : mine ? 'Scores arrive the morning after your players’ matches.' : ''}</Text>
       {places.map((p) => <Text key={p}>{p}.</Text>)}
       {data.players.length > 0 && (
         <>
@@ -94,11 +100,17 @@ const ScoresPage = () => {
             <Box key={p.pid} sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 54, py: 0.5, borderTop: line, color: p.out ? colors.textLo : 'inherit' }}>
               <Box sx={{ minWidth: 0 }}>
                 <Box sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}>{p.name}</Box>
-                <Box sx={{ fontSize: 13, color: colors.textLo }}>{playerNote(p)}</Box>
+                <Box sx={{ fontSize: 13, color: colors.textLo }}>{data.game === 'draft' && !p.matches ? 'Hasn’t counted yet' : playerNote(p)}</Box>
               </Box>
               <Numbers impact={p.impact} classic={p.classic} />
             </Box>
           ))}
+          {data.empty > 0 && (
+            <Box sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: 1, alignItems: 'center', minHeight: 54, borderTop: line }}>
+              <Box sx={{ fontSize: 16, fontWeight: 600 }}>{data.empty === 1 ? 'A spot' : `${data.empty} spots`} nobody could fill</Box>
+              <Numbers impact={-5 * data.empty} classic={0} />
+            </Box>
+          )}
         </>
       )}
       {data.days.length > 0 && (

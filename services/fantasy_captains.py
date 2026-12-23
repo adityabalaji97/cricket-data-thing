@@ -55,6 +55,22 @@ def order_on(orders: List[Tuple[date, List[int]]], day: date, prices: Dict[int, 
     return mine + sorted((p for p in prices if p not in mine), key=lambda p: (-prices[p], p))
 
 
+def score_day(day: date, played: Dict[int, List[Any]], pick: Optional[Tuple[int, datetime]], order: List[int]) -> Dict[str, Any]:
+    """One day of team_days. `played`: {player who counts: his matches that day}."""
+    plays = {pid: min((m["starts_at"] for m in ms if m["starts_at"]), default=None) for pid, ms in played.items()}
+    captain = captain_on(plays, pick, order)
+    people = [{"pid": pid, "impact": round(sum(m["impact"] or 0 for m in ms), 2), "classic": sum(m["classic"] for m in ms),
+               "complete": all(m["classic_complete"] for m in ms),
+               "matches": [{"competition": m["competition"], "impact": m["impact"], "classic": m["classic"], "line": m.get("line") or {}}
+                           for m in ms]} for pid, ms in played.items()]
+    double = next(p for p in people if p["pid"] == captain)
+    return {
+        "day": day, "captain": captain, "chosen": pick[0] if pick else None,
+        "impact": round(sum(p["impact"] for p in people) + double["impact"], 2),
+        "classic": sum(p["classic"] for p in people) + double["classic"],
+        "pending": any(m["impact"] is None for ms in played.values() for m in ms), "players": people}
+
+
 def team_days(db, team_ids: Iterable[int], until: Optional[date] = None, lines: bool = False) -> Dict[int, List[Dict[str, Any]]]:
     """Each day any of a team's players played while in it, oldest first: {day, captain, chosen, impact, classic, pending,
     players: [{pid, impact, classic, complete, matches: [...]}]}. Totals include the captain's double; `players` don't.
@@ -85,19 +101,7 @@ def team_days(db, team_ids: Iterable[int], until: Optional[date] = None, lines: 
     out: Dict[int, List[Dict[str, Any]]] = {t: [] for t in ids}
     for (team, day), played in sorted(days.items()):
         prices = {s["pid"]: s["price"] for s in squads[team] if s["from_day"] <= day and (s["to_day"] is None or day <= s["to_day"])}
-        plays = {pid: min((m["starts_at"] for m in ms if m["starts_at"]), default=None) for pid, ms in played.items()}
-        pick = chosen.get((team, day))
-        captain = captain_on(plays, pick, order_on(orders[team], day, prices))
-        people = [{"pid": pid, "impact": round(sum(m["impact"] or 0 for m in ms), 2), "classic": sum(m["classic"] for m in ms),
-                   "complete": all(m["classic_complete"] for m in ms),
-                   "matches": [{"competition": m["competition"], "impact": m["impact"], "classic": m["classic"], "line": m.get("line") or {}}
-                               for m in ms]} for pid, ms in played.items()]
-        double = next(p for p in people if p["pid"] == captain)
-        out[team].append({
-            "day": day, "captain": captain, "chosen": pick[0] if pick else None,
-            "impact": round(sum(p["impact"] for p in people) + double["impact"], 2),
-            "classic": sum(p["classic"] for p in people) + double["classic"],
-            "pending": any(m["impact"] is None for ms in played.values() for m in ms), "players": people})
+        out[team].append(score_day(day, played, chosen.get((team, day)), order_on(orders[team], day, prices)))
     return out
 
 
@@ -108,10 +112,14 @@ def breakdown(db, team: int, today: date) -> Dict[str, Any]:
     spells = [dict(r) for r in db.execute(text("""
         SELECT tp.pid, r.name, r.role, tp.from_day, tp.to_day FROM fantasy_team_players tp JOIN player_roles r USING (pid)
         WHERE tp.team_id = :t AND tp.from_day <= :d ORDER BY tp.from_day"""), {"t": team, "d": today}).mappings()]
-    people: Dict[int, Dict[str, Any]] = {}
-    for s in spells:
-        p = people.setdefault(s["pid"], {"pid": s["pid"], "name": s["name"], "role": s["role"], "impact": 0.0, "classic": 0.0, "matches": 0, "captained": 0})
-        p["out"] = s["to_day"].isoformat() if s["to_day"] is not None and s["to_day"] < today else None  # the last day he counted
+    people = {s["pid"]: {"pid": s["pid"], "name": s["name"], "role": s["role"],
+                         "out": s["to_day"].isoformat() if s["to_day"] is not None and s["to_day"] < today else None} for s in spells}
+    return taken_apart(days, people)
+
+
+def taken_apart(days: List[Dict[str, Any]], people: Dict[int, Dict[str, Any]]) -> Dict[str, Any]:
+    """`people`: {pid: {pid, name, role, out: the last day he counted, or None}}."""
+    people = {pid: {**p, "impact": 0.0, "classic": 0.0, "matches": 0, "captained": 0} for pid, p in people.items()}
     for d in days:
         for p in d["players"]:
             mine, times = people[p["pid"]], 2 if p["pid"] == d["captain"] else 1
@@ -146,8 +154,15 @@ def _squad(db, team: int, day: date) -> Dict[int, Dict[str, Any]]:
         WHERE tp.team_id = :t AND tp.from_day <= :d AND (tp.to_day IS NULL OR tp.to_day >= :d)"""), {"t": team, "d": day}).mappings()}
 
 
-def _likely(db, pids: List[int], first: date, last: date) -> List[Dict[str, Any]]:
-    """Fixtures from first to last that each player is likely to be in: his latest side in that competition."""
+def _likely(db, pids: List[int], first: date, last: date, sides: Optional[Dict[int, Tuple[str, str]]] = None) -> List[Dict[str, Any]]:
+    """Fixtures from first to last that each player is likely to be in: `sides` ({pid: (competition, side)}) where his squad is
+    known, else his latest side in each competition."""
+    if sides is not None:
+        found = db.execute(text("SELECT match_day, starts_at, competition, team1, team2 FROM fantasy_fixtures WHERE match_day BETWEEN :a AND :b ORDER BY starts_at"),
+                           {"a": first, "b": last}).mappings().all()
+        return [{"pid": p, "match_day": f["match_day"], "starts_at": f["starts_at"], "competition": f["competition"], "team": sides[p][1],
+                 "against": f["team2"] if f["team1"] == sides[p][1] else f["team1"]}
+                for f in found for p in pids if f["competition"] == sides[p][0] and sides[p][1] in (f["team1"], f["team2"])]
     return [dict(r) for r in db.execute(text("""
         WITH side AS (SELECT DISTINCT ON (pid, competition) pid, competition, team FROM fantasy_points
                       WHERE pid = ANY(:p) AND match_date >= :since ORDER BY pid, competition, match_date DESC, match_id DESC)
@@ -157,9 +172,20 @@ def _likely(db, pids: List[int], first: date, last: date) -> List[Dict[str, Any]
     """), {"p": pids, "a": first, "b": last, "since": first - timedelta(days=SIDE_MEMORY)}).mappings()]
 
 
-def _lock(db, team: int, day: date) -> Optional[datetime]:
-    """When a day's captain locks: the first ball of the first match any of that day's 11 is likely to play in."""
-    return min((f["starts_at"] for f in _likely(db, list(_squad(db, team, day)), day, day)), default=None)
+class YearTeam:
+    """A person's team in the year game, as the functions below use one; services/fantasy_weeks.DraftTeam is the other kind."""
+
+    def __init__(self, db, user_id: int):
+        self.db, self.id, self.starts = db, _team_id(db, user_id), STARTS
+
+    def squad(self, day: date) -> Dict[int, Dict[str, Any]]:
+        """Who can be captain on a day."""
+        return _squad(self.db, self.id, day)
+
+    everyone = squad  # who goes in the captain order
+
+    def games(self, pids: List[int], first: date, last: date) -> List[Dict[str, Any]]:
+        return _likely(self.db, pids, first, last)
 
 
 def _now(now: Optional[datetime]) -> datetime:
@@ -170,18 +196,18 @@ def _utc(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).isoformat()
 
 
-def ahead(db, user_id: int, now: Optional[datetime] = None) -> Dict[str, Any]:
-    now, team = _now(now), _team_id(db, user_id)
-    first = max(now.astimezone(IST).date(), STARTS)
+def ahead(db, user_id: int, now: Optional[datetime] = None, team: Any = None) -> Dict[str, Any]:
+    now, team = _now(now), team or YearTeam(db, user_id)
+    first = max(now.astimezone(IST).date(), team.starts)
     # The 11 can differ by day once there are transfers, so ask for each day.
-    chosen = {r[0]: r[1] for r in db.execute(text("SELECT day, pid FROM fantasy_captains WHERE team_id = :t AND day >= :d"), {"t": team, "d": first})}
-    orders, days = _orders(db, [team])[team], []
+    chosen = {r[0]: r[1] for r in db.execute(text("SELECT day, pid FROM fantasy_captains WHERE team_id = :t AND day >= :d"), {"t": team.id, "d": first})}
+    orders, days = _orders(db, [team.id])[team.id], []
     for day in (first + timedelta(days=i) for i in range(DAYS_AHEAD)):
-        squad = _squad(db, team, day)
-        games = [f for f in _likely(db, list(squad), day, day)]
+        squad = team.squad(day)
+        games = team.games(list(squad), day, day)
         if not games:
             continue
-        order = order_on(orders, day, {p: s["price"] for p, s in squad.items()})
+        order = [p for p in order_on(orders, day, {p: s["price"] for p, s in team.everyone(day).items()}) if p in squad]
         locks = games[0]["starts_at"]
         by_player = defaultdict(list)
         for f in games:
@@ -190,36 +216,37 @@ def ahead(db, user_id: int, now: Optional[datetime] = None) -> Dict[str, Any]:
         days.append({"day": day.isoformat(), "locks_at": _utc(locks), "locked": now >= locks, "captain": pick if pick in squad else None,
                      "stand_in": next(p for p in order if p in by_player),
                      "players": [{"pid": p, "name": squad[p]["name"], "matches": by_player[p]} for p in order if p in by_player]})
-    squad = _squad(db, team, first)
-    return {"days": days, "order": [{"pid": p, "name": squad[p]["name"]} for p in order_on(orders, first, {p: s["price"] for p, s in squad.items()})]}
+    squad = team.everyone(first)
+    return {"days": days, "order": [{"pid": p, "name": squad[p]["name"], **({"bench": True} if squad[p].get("bench") else {})} for p in order_on(orders, first, {p: s["price"] for p, s in squad.items()})]}
 
 
-def choose(db, user_id: int, day: date, pid: int, now: Optional[datetime] = None) -> None:
-    now, team = _now(now), _team_id(db, user_id)
+def choose(db, user_id: int, day: date, pid: int, now: Optional[datetime] = None, team: Any = None) -> None:
+    now, team = _now(now), team or YearTeam(db, user_id)
     today = now.astimezone(IST).date()
-    if day < max(today, STARTS) or day > max(today, STARTS) + timedelta(days=DAYS_AHEAD):
+    if day < max(today, team.starts) or day > max(today, team.starts) + timedelta(days=DAYS_AHEAD):
         raise TeamError("You can choose a captain for today and the week ahead.")
-    squad = _squad(db, team, day)
+    squad = team.squad(day)
     if pid not in squad:
         raise TeamError("He isn't in your 11 that day, so pick someone who is.")
-    locks = _lock(db, team, day)
+    # The first ball of the first match any of that day's 11 is likely to play in.
+    locks = min((f["starts_at"] for f in team.games(list(squad), day, day)), default=None)
     if locks and now >= locks:
         raise TeamError("That day's captain is locked: one of your players' matches has started.", 409)
     db.execute(text("""INSERT INTO fantasy_captains (team_id, day, pid, set_at) VALUES (:t, :d, :p, :n)
-        ON CONFLICT (team_id, day) DO UPDATE SET pid = EXCLUDED.pid, set_at = EXCLUDED.set_at"""), {"t": team, "d": day, "p": pid, "n": now})
+        ON CONFLICT (team_id, day) DO UPDATE SET pid = EXCLUDED.pid, set_at = EXCLUDED.set_at"""), {"t": team.id, "d": day, "p": pid, "n": now})
 
 
-def save_order(db, user_id: int, pids: List[int], now: Optional[datetime] = None) -> date:
+def save_order(db, user_id: int, pids: List[int], now: Optional[datetime] = None, team: Any = None) -> date:
     """Returns the day it applies from: today if no counted match has started, else tomorrow. Any match, not just those of
     likely players: an order has no check on each player's first ball as a choice does (captain_on), so rearranging it after
     a match had begun could use what somebody unexpected had already done."""
-    now, team = _now(now), _team_id(db, user_id)
-    day = max(now.astimezone(IST).date(), STARTS)
+    now, team = _now(now), team or YearTeam(db, user_id)
+    day = max(now.astimezone(IST).date(), team.starts)
     if db.execute(text("SELECT 1 FROM fantasy_fixtures WHERE match_day = :d AND starts_at <= :n LIMIT 1"), {"d": day, "n": now}).scalar():
         day += timedelta(days=1)
     # With a transfer waiting, the page may show today's 11 or tomorrow's; order_on places whoever is missing.
-    if len(pids) != len(set(pids)) or set(pids) not in (set(_squad(db, team, day)), set(_squad(db, team, day - timedelta(days=1)))):
+    if len(pids) != len(set(pids)) or set(pids) not in (set(team.everyone(day)), set(team.everyone(day - timedelta(days=1)))):
         raise TeamError("Your 11 has changed since this page opened. Reload it and order them again.")
     db.execute(text("""INSERT INTO fantasy_captain_orders (team_id, from_day, pids) VALUES (:t, :d, :p)
-        ON CONFLICT (team_id, from_day) DO UPDATE SET pids = EXCLUDED.pids"""), {"t": team, "d": day, "p": pids})
+        ON CONFLICT (team_id, from_day) DO UPDATE SET pids = EXCLUDED.pids"""), {"t": team.id, "d": day, "p": pids})
     return day

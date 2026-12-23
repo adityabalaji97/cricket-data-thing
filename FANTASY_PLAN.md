@@ -324,3 +324,24 @@ the picker, captains and scoring can't be cut.
     pre-filling a league's name from the person's own (friends are promised they never see it).
   - The draft (F10): one turn-based draft where whoever starts it sets the clock, from 60 seconds to hours, with the wishlist
     picking when time runs out (owner: build for both). Leagues of 5 at most for SA20, because the squads are thin beyond that.
+- 23 Dec 2026: **Fantasy opened** (#367, #368, Heroku v696): "Fantasy 2027" is in the menu. Owner: no match-day reminders.
+- 23 Dec 2026: **F10 built.** Migration `048_fantasy_draft.sql` (local only). `services/fantasy_draft.py` (the draft),
+  `fantasy_weeks.py` (lineups, bench, swaps, scores), `fantasy_tournaments.py` (weeks and squad sizes), pages under
+  `/fantasy/league/:id/` (`draft`, `lineup`, `captain`, `swaps`). A tournament is only on offer once `fantasy_pool` has its
+  players, so nothing shows on the site until F11 loads the squads.
+  - **One draft, five clocks:** 1 or 2 minutes, or 1, 4 or 12 hours. From an hour up the clock stops from midnight to 8 am IST.
+    A clock that couldn't finish before the first match is refused. 2 to 5 people: 15 each up to 3 people, then 13.
+  - **No background job.** A turn that ran out is finished by whoever looks next, as of the moment it ran out: the same picks and
+    times whoever looks, and when. Two turns missed in a row and we pick for that person at once until they say otherwise.
+  - **Two browsers can't clash:** every change holds the draft's row, and two unique constraints back it up. Tested with three
+    real connections tapping at once.
+  - **Squads can always play.** A pick is refused if the squad couldn't then field an 11, or if it takes a keeper (or other role)
+    that a team without enough still needs. At most 7 from one side in a squad.
+  - **Bench:** when a week is over and scored, or 2 days later, as many missing starters as possible are replaced, in bench
+    order. A spot nobody can fill costs 5 Impact. Captains choose from the week's 11, on the year game's screen.
+  - **Swaps:** ask for up to 5 players; at noon the day after a week ends, last place chooses first, one each. Anybody who got
+    nobody can then take a free player, first come, until the next lock. Three swaps in all (weeks 2 to 4).
+  - **Practice:** `scripts/build_fantasy_pool.py sa20-2026-practice` offers last season (1 to 19 Jan 2026, 92 players); the
+    scores are in as soon as the draft ends. Two teams' totals matched a separate plain calculation.
+  - To go live: 048, deploy, then a pool. For F11: SA20 2027 squads, `value` for players with no price, debutants with no id, and
+    the week dates against the official fixtures. Don't change `value` once a league has drafted: it sets default lineups.
