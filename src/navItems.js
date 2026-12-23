@@ -28,6 +28,7 @@ export const NAV_ITEMS = [
   { path: '/scorecards', label: 'Scorecards', title: 'Scorecards', group: 'explore' },
   { path: '/notes', label: 'Notes', title: 'Notes', group: 'explore' },
   { path: '/compare', label: 'Compare', title: 'Compare', group: 'compare' },
+  { path: '/fantasy', label: 'Fantasy 2027', title: 'Fantasy', group: 'play' },
   { path: '/games', label: 'Daily games', title: 'Daily games', group: 'play' },
 ];
 
