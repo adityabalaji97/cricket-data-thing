@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Button } from '@mui/material';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { colors } from '../../theme/hindsightDark';
 import { useAccount } from '../../utils/account';
 import { clock, dayTab, dayWords, moved, until } from '../../utils/fantasyDays';
-import { FantasyPage, Heading, Problem, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
+import { FantasyPage, Heading, LeagueNav, Problem, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
 
 // Match day (FANTASY_PLAN.md F7; layout from docs/fantasy-ui/Today.dc.html): one tap makes somebody captain. The order
 // below it decides on the days you forget.
@@ -30,6 +30,9 @@ const Choice = ({ player, on, standIn, locked, onPick }) => (
 );
 
 const CaptainPage = () => {
+  const { id } = useParams(); // a draft league's own team; without it, the year game's
+  const base = id ? `/leagues/${encodeURIComponent(id)}` : '';
+  const nav = id ? <LeagueNav id={id} here="captain" /> : 'captain';
   const { status, open, user } = useAccount();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(null);
@@ -44,10 +47,11 @@ const CaptainPage = () => {
   useEffect(() => { document.title = 'Your captain · Hindsight'; }, []);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 20000); return () => clearInterval(t); }, []);
 
-  const load = useCallback(() => fantasyApi('/captain').then((d) => { setData(d); setOrder(d.order); setFailed(null); return d; }).catch((e) => { setFailed(e); return null; }), []);
+  const load = useCallback(() => fantasyApi(`${base}/captain`).then((d) => { setData(d); setOrder(d.order); setFailed(null); return d; }).catch((e) => { setFailed(e); return null; }), [base]);
   useEffect(() => { if (signedIn) load(); }, [signedIn, load]);
 
-  if (status === 'ready' && !signedIn) return <FantasyPage title="Sign in to set your captain">{open && <SignIn next="/fantasy/captain" />}</FantasyPage>;
+  if (status === 'ready' && !signedIn) return <FantasyPage title="Sign in to set your captain">{open && <SignIn next={id ? `/fantasy/league/${id}/captain` : '/fantasy/captain'} />}</FantasyPage>;
+  if (id && failed?.status) return <FantasyPage nav={nav} title="Not yet"><Text>{failed.message}</Text></FantasyPage>;
   if (failed?.status === 404) return <FantasyPage nav="captain" title="Pick your 11 first"><Text>Then choose who counts double on each match day.</Text><Button component={Link} to="/fantasy/pick" sx={{ ...mainButton, mt: 2 }}>Pick your 11</Button></FantasyPage>;
   if (status === 'error' || failed) return <FantasyPage title="Your captain didn’t load"><Text>Check your connection and reload the page.</Text></FantasyPage>;
   if (!data) return <FantasyPage title="Your captain"><Text>Loading</Text></FantasyPage>;
@@ -70,7 +74,7 @@ const CaptainPage = () => {
     const before = shown.captain;
     put(pid);
     try {
-      await fantasyApi('/captain', { day: target, player: pid });
+      await fantasyApi(`${base}/captain`, { day: target, player: pid });
       if (latest.current === call) setSaid(`${nameOf(pid)} counts double ${dayWords(target, now)}.`);
     } catch (e) {
       if (latest.current !== call) return;
@@ -82,7 +86,7 @@ const CaptainPage = () => {
   const saveOrder = async () => {
     setProblem('');
     try {
-      const { from_day: from } = await fantasyApi('/captain-order', { players: order.map((p) => p.pid) });
+      const { from_day: from } = await fantasyApi(`${base}/captain-order`, { players: order.map((p) => p.pid) });
       await load();
       setSaid(`Your order counts from ${dayWords(from, now).replace(/^on /, '')}.`);
     } catch (e) { setProblem(e.message); }
@@ -91,7 +95,7 @@ const CaptainPage = () => {
   const count = shown?.players.length;
 
   return (
-    <FantasyPage nav="captain" title={shown ? `${count === 1 ? 'One' : count} of your 11 ${count === 1 ? 'plays' : 'play'} ${dayWords(shown.day, now)}` : 'None of your 11 play in the next week'}>
+    <FantasyPage nav={nav} title={shown ? `${count === 1 ? 'One' : count} of your 11 ${count === 1 ? 'plays' : 'play'} ${dayWords(shown.day, now)}` : 'None of your 11 play in the next week'}>
       {shown ? (
         <>
           <Text sx={{ mt: 0.5, fontSize: 15, color: colors.textLo }}>
@@ -107,7 +111,7 @@ const CaptainPage = () => {
           )}
           <Box role="radiogroup" aria-label={`Captain ${dayWords(shown.day, now)}`} sx={{ mt: 1 }}>
             {shown.players.map((p) => <Choice key={p.pid} player={p} on={p.pid === captain} standIn={!shown.captain && p.pid === shown.stand_in} locked={locked} onPick={() => pick(p.pid)} />)}
-            {(others || (captain && !playing.has(captain))) && data.order.filter((p) => !playing.has(p.pid)).map((p) => (
+            {(others || (captain && !playing.has(captain))) && data.order.filter((p) => !playing.has(p.pid) && !p.bench).map((p) => (
               <Choice key={p.pid} player={p} on={p.pid === captain} locked={locked} onPick={() => pick(p.pid)} />
             ))}
           </Box>

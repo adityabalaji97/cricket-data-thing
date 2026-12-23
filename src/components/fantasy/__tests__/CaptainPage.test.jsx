@@ -5,7 +5,7 @@ import { dayTab, dayWords, moved, todayIST, until } from '../../../utils/fantasy
 
 jest.mock('react-router-dom', () => {
   const mockReact = require('react');
-  return { Link: mockReact.forwardRef(({ to, children }, ref) => <a ref={ref} href={to}>{children}</a>) };
+  return { Link: mockReact.forwardRef(({ to, children }, ref) => <a ref={ref} href={to}>{children}</a>), useParams: () => ({}) };
 }, { virtual: true });
 
 const NAMES = ['Ishan Kishan', 'Jasprit Bumrah', 'Dewald Brevis'];

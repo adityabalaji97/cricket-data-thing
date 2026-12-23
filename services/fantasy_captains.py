@@ -217,7 +217,7 @@ def ahead(db, user_id: int, now: Optional[datetime] = None, team: Any = None) ->
                      "stand_in": next(p for p in order if p in by_player),
                      "players": [{"pid": p, "name": squad[p]["name"], "matches": by_player[p]} for p in order if p in by_player]})
     squad = team.everyone(first)
-    return {"days": days, "order": [{"pid": p, "name": squad[p]["name"]} for p in order_on(orders, first, {p: s["price"] for p, s in squad.items()})]}
+    return {"days": days, "order": [{"pid": p, "name": squad[p]["name"], **({"bench": True} if squad[p].get("bench") else {})} for p in order_on(orders, first, {p: s["price"] for p, s in squad.items()})]}
 
 
 def choose(db, user_id: int, day: date, pid: int, now: Optional[datetime] = None, team: Any = None) -> None:

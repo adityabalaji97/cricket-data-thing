@@ -337,7 +337,8 @@ class DraftTeam:
     def everyone(self, day: date) -> Dict[int, Dict[str, Any]]:
         """Who goes in the captain order: the bench too, so it outlasts a change of lineup."""
         week = next((w for w in self.lg.weeks if day <= self.lg.t.weeks[w - 1][1]), self.lg.weeks[-1])
-        return self._people(self.lg.squad(self.member, week))
+        bench = self.lg.lineup(self.member, week)[1]
+        return {p: {**x, "bench": p in bench} for p, x in self._people(self.lg.squad(self.member, week)).items()}
 
     def games(self, pids: List[int], first: date, last: date) -> List[Dict[str, Any]]:
         return _likely(self.db, pids, first, last, {p: (self.lg.t.competition, self.lg.pool[p]["team"]) for p in pids})

@@ -189,7 +189,8 @@ def table(db, user_id: int, league: int, on: Optional[date] = None) -> Dict[str,
     name, code, game, season = db.execute(text("SELECT name, code, game, season FROM fantasy_leagues WHERE id = :l"), {"l": league}).first()
     draft = None
     if game == "draft":
-        draft = {**fantasy_draft.progress(db, league, user_id), "tournament": TOURNAMENTS[season].name, "practice": TOURNAMENTS[season].practice}
+        draft = {**fantasy_draft.progress(db, league, user_id), "tournament": TOURNAMENTS[season].name, "practice": TOURNAMENTS[season].practice,
+                 "sizes": TOURNAMENTS[season].sizes, "most": TOURNAMENTS[season].most}
         if draft["finished"]:
             fantasy_weeks.settle(db, league)
     return {"id": league, "name": name, "code": code, "runs": me["runs"], "game": game, "draft": draft,
