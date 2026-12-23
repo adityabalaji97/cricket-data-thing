@@ -60,7 +60,7 @@ const LineupPage = () => {
         {place && <Box component="span" sx={{ fontSize: 15, color: colors.textLo }}>{place}</Box>}
         <span style={{ minWidth: 0 }}>
           <Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600, color: held === pid ? colors.accent : 'inherit' }}>{p.name}</Box>
-          <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{ROLE_NAMES[p.role][0]}, {p.team}{games ? `, ${n === 1 ? '1 match' : n ? `${n} matches` : 'no match'}` : ''}</Box>
+          <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{ROLE_NAMES[p.role][0]}, {p.team}{p.gone ? '. Out of the tournament' : games ? `, ${n === 1 ? '1 match' : n ? `${n} matches` : 'no match'}` : ''}</Box>
         </span>
         <Box component="span" sx={{ fontSize: 15, fontWeight: 600, color: colors.accent }}>{held === pid ? 'Moving' : fits ? 'Swap' : ''}</Box>
       </Tap>

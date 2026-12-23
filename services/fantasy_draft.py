@@ -114,7 +114,7 @@ class _Draft:
 
     def left(self) -> List[Row]:
         gone = {p["pid"] for p in self.picks}
-        return [p for pid, p in self.pool.items() if pid not in gone]
+        return [p for pid, p in self.pool.items() if pid not in gone and not p["gone"]]
 
     def blocked(self, member: int) -> Dict[str, Dict[str, str]]:
         others = [short_of(count_roles([p["role"] for p in self.squad(m)])) for m in self.seats if m != member and m in self.people]
@@ -247,6 +247,8 @@ def pick(db, user_id: int, league: int, pid: int, now: Optional[datetime] = None
     p = d.pool.get(pid)
     if not p:
         raise TeamError("He isn't in this tournament's list. Reload the page and pick again.")
+    if p["gone"]:
+        raise TeamError(f"{p['name']} is out of the tournament, so pick someone else.")
     if d.member != me:
         last = next((x for x in reversed(d.picks) if x["member_id"] == me), None)
         ran_out = last and last["auto"] and now - last["picked_at"] < timedelta(seconds=30)
@@ -270,7 +272,7 @@ def seat(db, user_id: int, league: int, wishlist: Optional[List[int]] = None, au
     d = _hold(db, league, now)
     new: Dict[str, Any] = {}
     if wishlist is not None:
-        known = set(db.execute(text("SELECT pid FROM fantasy_pool WHERE game = :g"), {"g": tournament(db, league).key}).scalars())
+        known = set(db.execute(text("SELECT pid FROM fantasy_pool WHERE game = :g AND NOT gone"), {"g": tournament(db, league).key}).scalars())
         new["wishlist"] = [p for p in dict.fromkeys(wishlist) if p in known]
     if autopilot is not None:
         new.update(autopilot=autopilot, missed=0)

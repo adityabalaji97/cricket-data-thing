@@ -40,7 +40,7 @@ const Row = React.memo(({ player: p, on, dim, wished, onTap, onWish }) => (
       <span style={{ minWidth: 0 }}>
         <Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 600, lineHeight: 1.25, color: on ? colors.accent : 'inherit' }}>{p.name}</Box>
         <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{ROLE_NAMES[p.role][0]}, {p.team}</Box>
-        <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{p.matches ? `${p.matches} ${p.matches === 1 ? 'match' : 'matches'}${lastYear(p) ? `: ${lastYear(p)}` : ''}` : 'No matches in 2026'}</Box>
+        <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{p.matches ? `${p.matches} ${p.matches === 1 ? 'match' : 'matches'}${lastYear(p) ? `: ${lastYear(p)}` : ''}` : 'No big-league matches in 2026'}</Box>
       </span>
       <Box component="span" sx={{ textAlign: 'right', fontFamily: fonts.display, fontWeight: 700, fontSize: 18, color: p.impact < 0 ? red : 'inherit' }}>{signed(p.impact)}</Box>
     </Tap>
@@ -114,13 +114,13 @@ const DraftPage = () => {
   const byId = useMemo(() => new Map((players || []).map((p) => [p.id, p])), [players]);
   const owner = useMemo(() => new Map((d?.picks || []).map((p) => [p.pid, p.member])), [d]);
   const labels = useMemo(() => distinctNames((d?.picks || []).map((p) => byId.get(p.pid)).filter(Boolean)), [d, byId]);
-  const wishes = useMemo(() => (d?.wishlist || []).filter((p) => byId.has(p) && !owner.has(p)), [d, byId, owner]);
+  const wishes = useMemo(() => (d?.wishlist || []).filter((p) => byId.has(p) && !owner.has(p) && !byId.get(p).gone), [d, byId, owner]);
   const setWishes = useCallback((next) => { setD((x) => ({ ...x, wishlist: next })); send('seat', { wishlist: next }); }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
   const wish = useCallback((pid) => setWishes(wishes.includes(pid) ? wishes.filter((p) => p !== pid) : wishes.concat(pid)), [wishes, setWishes]);
   const tap = useCallback((pid) => { setProblem(''); setSaid(''); setChosen((c) => (c === pid ? null : pid)); }, []);
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (players || []).filter((p) => !owner.has(p.id) && (!role || p.role === role) && (!q || `${p.name} ${p.team}`.toLowerCase().includes(q)));
+    return (players || []).filter((p) => !owner.has(p.id) && !p.gone && (!role || p.role === role) && (!q || `${p.name} ${p.team}`.toLowerCase().includes(q)));
   }, [players, owner, role, query]);
 
   if (status === 'ready' && !signedIn) return <FantasyPage title="Sign in to see the draft">{open && <SignIn next={`/fantasy/league/${id}/draft`} />}</FantasyPage>;
@@ -198,7 +198,7 @@ const DraftPage = () => {
           <Box role="group" aria-label="Role" sx={{ display: 'flex', gap: 2.5, overflowX: 'auto', scrollbarWidth: 'none' }}>
             {['', ...ROLE_ORDER].map((r) => <Tap key={r || 'all'} aria-pressed={role === r} onClick={() => setRole(r)} sx={{ flex: 'none', minWidth: 28, minHeight: 44, fontSize: 15, fontWeight: 600, color: role === r ? colors.accent : colors.textLo }}>{r ? ROLE_NAMES[r][1] : 'All'}</Tap>)}
           </Box>
-          <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 52px 44px', columnGap: 1, fontSize: 13, color: colors.textLo, pb: '4px', borderBottom: line }}><span>In 2026, all T20</span><Box sx={{ textAlign: 'right' }}>Impact</Box><Box sx={{ textAlign: 'center' }}>Wish</Box></Box>
+          <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 52px 44px', columnGap: 1, fontSize: 13, color: colors.textLo, pb: '4px', borderBottom: line }}><span>In 2026’s big leagues and T20Is</span><Box sx={{ textAlign: 'right' }}>Impact</Box><Box sx={{ textAlign: 'center' }}>Wish</Box></Box>
           {rows.map((p) => <Row key={p.id} player={p} on={chosen === p.id} dim={!d.finished && Boolean(whyNot(d, p))} wished={wishes.includes(p.id)} onTap={tap} onWish={wish} />)}
           {!rows.length && <Text>Nobody left matches that.</Text>}
         </>
@@ -249,7 +249,7 @@ const DraftPage = () => {
                 <Box sx={{ fontSize: 15, fontWeight: 600, color: colors.textLo, pb: 0.5 }}>{these.length} {ROLE_NAMES[r][these.length === 1 ? 0 : 1].toLowerCase()}</Box>
                 {these.map((p) => (
                   <Box key={p.id} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 52px', alignItems: 'center', minHeight: 48, borderTop: line }}>
-                    <Box sx={{ minWidth: 0 }}><Box sx={{ fontSize: 16, fontWeight: 600 }}>{p.name}</Box><Box sx={{ fontSize: 13, color: colors.textLo }}>{p.team}{p.auto ? '. Picked automatically' : ''}</Box></Box>
+                    <Box sx={{ minWidth: 0 }}><Box sx={{ fontSize: 16, fontWeight: 600 }}>{p.name}</Box><Box sx={{ fontSize: 13, color: colors.textLo }}>{p.team}{p.gone ? '. Out of the tournament' : p.auto ? '. Picked automatically' : ''}</Box></Box>
                     <Box sx={{ textAlign: 'right', fontFamily: fonts.display, fontWeight: 700, fontSize: 18, color: p.impact < 0 ? red : 'inherit' }}>{signed(p.impact)}</Box>
                   </Box>
                 ))}

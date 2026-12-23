@@ -223,6 +223,8 @@ def _why_not(lg: _League, member: int, coming: int, going: int) -> str:
     mine = [s["pid"] for s in lg.spells if s["member_id"] == member and s["to_week"] is None]
     if coming not in lg.pool or going not in mine:
         return "One of those two has moved since this page opened. Reload it and try again."
+    if lg.pool[coming]["gone"]:
+        return f"{lg.pool[coming]['name']} is out of the tournament."
     if coming in lg.owned():
         return f"Somebody already has {lg.pool[coming]['name']}."
     after = [lg.pool[p] for p in mine if p != going] + [lg.pool[coming]]

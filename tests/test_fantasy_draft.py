@@ -1,11 +1,17 @@
 """The draft and the weekly game after it (services/fantasy_draft.py, services/fantasy_weeks.py)."""
+import json
 import random
+import sys
 import threading
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import build_fantasy_pool
 from services import fantasy_captains as captains
 from services import fantasy_draft as svc
 from services import fantasy_leagues as leagues
@@ -86,15 +92,15 @@ def test_the_best_eleven_is_legal_or_as_near_as_it_gets():
 
 @pytest.fixture
 def pool(db):  # noqa: F811
-    """60 made-up players, best first, ten to a side."""
+    """70 made-up players, best first, ten to a side."""
     if db.execute(text("SELECT to_regclass('fantasy_drafts')")).scalar() is None:
         pytest.skip("needs migration 048")
     for table in ("fantasy_pool", "fantasy_prices", "player_roles"):
         db.execute(text(f"DELETE FROM {table}"))
     db.execute(text("DELETE FROM fantasy_fixtures WHERE match_day >= '2027-01-01'"))
     for i in range(70):
-        db.execute(text("INSERT INTO player_roles (pid, name, role, basis) VALUES (:p, :n, :r, '{}')"), {"p": i + 1, "n": f"Man {i + 1}", "r": ROLES[(i // 6 + i) % 10]})
-        db.execute(text("INSERT INTO fantasy_pool (game, pid, team, value) VALUES (:g, :p, :t, :v)"), {"g": KEY, "p": i + 1, "t": SIDES[i % 6], "v": 80 - i})
+        db.execute(text("INSERT INTO fantasy_pool (game, pid, name, role, team, value) VALUES (:g, :p, :n, :r, :t, :v)"),
+                   {"g": KEY, "p": i + 1, "n": f"Man {i + 1}", "r": ROLES[(i // 6 + i) % 10], "t": SIDES[i % 6], "v": 80 - i})
 
 
 def _league(db, n):  # noqa: F811
@@ -438,6 +444,50 @@ def test_over_the_api(db, pool, before, browser, google):  # noqa: F811
     players = on.get(f"/fantasy-players/{KEY}")
     assert len(players.json()["players"]) == 70 and "s-maxage" in players.headers["cache-control"]
     assert on.get("/fantasy-players/nothing").status_code == 404
+
+
+# ---- the squads ------------------------------------------------------------------------------------------------------------
+
+def test_the_squad_file():
+    """Six squads of 19 with an id each, and enough of every role for five people."""
+    teams = json.loads((Path(__file__).resolve().parents[1] / T.squads).read_text())["teams"]
+    everyone = [p for t in teams for p in t["players"]]
+    assert sorted(t["team"] for t in teams) == SIDES and {len(t["players"]) for t in teams} == {19}
+    assert len({p["pid"] for p in everyone}) == 114 and all(p.get("role") in (None, *tournaments.ROLES) for p in everyone)
+
+
+def test_a_squad_changes_after_a_draft(db, drafted):  # noqa: F811
+    """A newcomer can be had, somebody who is out can't, and nothing about anybody already there moves."""
+    league, users, members = drafted
+    known = tournaments.pool(db, KEY)
+    lg = weeks._League(db, league)
+    mine = lg.squad(members[users[0]], 1)[0]
+    free = next(p for p in known if p not in lg.owned())
+    before = weeks.lineups(db, users[0], league, ist(1, 12, 9))["weeks"][0]
+    rows = [{**p, "role": "WK", "value": 1.0} for p in known.values() if p["pid"] not in (mine, free)]
+    rows.append({"pid": 900, "name": "Late Call", "role": "BAT", "team": SIDES[0], "value": 4.0})
+    said = build_fantasy_pool.save(db, KEY, rows, drafted=True)
+    assert (said["new"], set(said["gone"]), said["back"]) == (["Late Call"], {known[mine]["name"], known[free]["name"]}, [])
+    after = tournaments.pool(db, KEY)
+    assert {p: {**r, "gone": False} for p, r in after.items() if p != 900} == known and after[mine]["gone"]
+    assert weeks.lineups(db, users[0], league, ist(1, 12, 9))["weeks"][0] == before      # he stays, and the lineup with him
+    lg = weeks._League(db, league)
+    drop = next(p for p in lg.squad(members[users[0]], 1) if lg.pool[p]["role"] == lg.pool[free]["role"])
+    with pytest.raises(TeamError, match="out of the tournament"):
+        weeks.save_swaps(db, users[0], league, [(free, drop)], ist(1, 20, 9))
+    assert weeks.save_swaps(db, users[0], league, [(900, mine)], ist(1, 20, 9)) is False
+    assert build_fantasy_pool.save(db, KEY, [*rows, known[mine]], drafted=True)["back"] == [known[mine]["name"]]
+
+
+def test_somebody_out_is_never_picked(db, pool, before):  # noqa: F811
+    league, users, _ = _league(db, 2)
+    db.execute(text("UPDATE fantasy_pool SET gone = TRUE WHERE game = :g AND pid IN (1, 2)"), {"g": KEY})
+    svc.start(db, users[0], league, 60, T0)
+    with pytest.raises(TeamError, match="Man 1 is out of the tournament"):
+        svc.pick(db, users[0], league, 1, T0)
+    svc.seat(db, users[0], league, [1, 9], now=T0)
+    svc.settle(db, league, T0 + timedelta(hours=9))
+    assert not set(db.execute(text("SELECT pid FROM fantasy_draft_picks WHERE league_id = :l"), {"l": league}).scalars()) & {1, 2}
 
 
 # ---- two browsers at once ----------------------------------------------------------------------------------------------------
