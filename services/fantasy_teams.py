@@ -40,21 +40,27 @@ def today() -> date:
 def players(db) -> List[Dict[str, Any]]:
     """Dearest first. `impact`, `matches` and the batting and bowling figures are the calendar year before the season, in the
     matches the game counts; `season_*` are this season so far."""
+    return people(db, "fantasy_prices f JOIN player_roles r USING (pid) WHERE f.game = :g AND f.season = :s", "f.price", {"g": GAME, "s": SEASON})
+
+
+def people(db, source: str, worth: str, params: Dict[str, Any], side: str = "") -> List[Dict[str, Any]]:
+    """`source`: FROM and WHERE, with player_roles as r and somebody's row as f. `worth`: the column to rank on, as `price`.
+    `side`: the column with his team, if he has one here."""
     last = STARTS.year - 1
     line = {c: f"COALESCE(SUM(CAST(breakdown->'line'->>'{c}' AS int)) FILTER (WHERE match_date <= :b), 0) AS {c}"
             for c in ("runs", "balls", "wickets", "conceded", "balls_bowled")}
     return [{**dict(r), "price": float(r["price"]), "impact": float(r["impact"]), "season_impact": float(r["season_impact"])}
             for r in db.execute(text(f"""
-        SELECT p.pid AS id, r.name, r.role, r.country, p.price, COALESCE(s.matches, 0) AS matches, COALESCE(s.impact, 0) AS impact,
+        SELECT q.id, q.name, q.role, q.country, {'q.team, ' if side else ''}q.price, COALESCE(s.matches, 0) AS matches, COALESCE(s.impact, 0) AS impact,
                {', '.join(f'COALESCE(s.{c}, 0) AS {c}' for c in line)},
                COALESCE(s.season_matches, 0) AS season_matches, COALESCE(s.season_impact, 0) AS season_impact
-        FROM fantasy_prices p JOIN player_roles r USING (pid)
+        FROM (SELECT f.pid AS id, r.name, r.role, r.country, {worth} AS price{f', {side} AS team' if side else ''} FROM {source}) q
         LEFT JOIN (SELECT pid, COUNT(*) FILTER (WHERE match_date <= :b) AS matches, ROUND(SUM(impact) FILTER (WHERE match_date <= :b), 0) AS impact,
                           COUNT(*) FILTER (WHERE match_date > :b) AS season_matches, ROUND(SUM(impact) FILTER (WHERE match_date > :b), 0) AS season_impact,
                           {', '.join(line.values())}
-                   FROM fantasy_points WHERE match_date >= :a GROUP BY 1) s USING (pid)
-        WHERE p.game = :g AND p.season = :s ORDER BY p.price DESC, s.impact DESC NULLS LAST, r.name
-    """), {"g": GAME, "s": SEASON, "a": date(last, 1, 1), "b": date(last, 12, 31)}).mappings()]
+                   FROM fantasy_points WHERE match_date >= :a GROUP BY 1) s ON s.pid = q.id
+        ORDER BY q.price DESC, s.impact DESC NULLS LAST, q.name
+    """), {**params, "a": date(last, 1, 1), "b": date(last, 12, 31)}).mappings()]
 
 
 def transfers_left(first_day: date, made: Dict[Tuple[int, int], int], on: date) -> int:

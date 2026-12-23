@@ -23,6 +23,8 @@ def people(db, pool):  # noqa: F811
     return [db.execute(text("INSERT INTO users (email, name) VALUES (:e, 'Real Name') RETURNING id"), {"e": f"p{i}@example.com"}).scalar()
             for i in range(4)]
 
+YEAR = {"game": "year", "started": False, "tournament": None, "most": 100}
+
 
 def _code(db, league):  # noqa: F811
     return db.execute(text("SELECT code FROM fantasy_leagues WHERE id = :l"), {"l": league}).scalar()
@@ -55,7 +57,7 @@ def test_table_counts_only_from_the_day_a_team_counts(db, pool, people):  # noqa
     assert svc.mine(db, a)[0]["gap"] == {"team_name": "Bilal XI", "impact": 4.0, "ahead": True}
     assert [r["recent"] for r in t["table"]] == [{"day": "2027-01-10", "impact": x} for x in (25.0, 0, 0)]
     assert {k: v for k, v in svc.mine(db, b)[0].items() if k != "gap"} == {"id": league, "name": "Sunday Sloggers", "members": 3, "team_name": "Bilal XI", "rank": 1,
-                                  "impact": 25.0, "classic": 40.0}
+                                  "impact": 25.0, "classic": 40.0, "game": "year"}
 
 
 def test_the_table_and_the_scores_page_always_agree(db, pool, people):  # noqa: F811
@@ -149,7 +151,7 @@ def test_joining_again_changes_nothing_and_bad_links_fail(db, people):  # noqa: 
     svc.join(db, b, code, "B")
     assert svc.join(db, b, code, "Something else") == league
     assert len(svc.table(db, a, league)["table"]) == 2
-    assert svc.invite(db, code, None) == {"name": "L", "members": 2, "id": None, "run_by": "A"}
+    assert svc.invite(db, code, None) == {"name": "L", "members": 2, "id": None, "run_by": "A", **YEAR}
     assert svc.invite(db, code, b)["id"] == league
     for bad in ("", "aaaaaaaaaa", "'; DROP TABLE users", code + "a"):
         assert svc.invite(db, bad, b) is None
@@ -211,7 +213,7 @@ def test_over_the_api(browser, google, db, people):  # noqa: F811
     league = host.post("/fantasy/leagues", json={"name": "L", "team_name": "A"}, headers=OURS).json()["id"]
     code = host.get(f"/fantasy/leagues/{league}").json()["code"]
     r = friend.get(f"/fantasy/invite/{code}")  # no sign-in yet
-    assert r.json() == {"name": "L", "members": 1, "id": None, "run_by": "A"} and r.headers["cache-control"] == "private, no-store"
+    assert r.json() == {"name": "L", "members": 1, "id": None, "run_by": "A", **YEAR} and r.headers["cache-control"] == "private, no-store"
     assert friend.get("/fantasy/invite/aaaaaaaaaa").status_code == 404
     assert friend.post("/fantasy/join", json={"code": code, "team_name": "B"}, headers=OURS).status_code == 401
     google.person = {"sub": "g-2", "email": "b@example.com", "name": "Bilal"}

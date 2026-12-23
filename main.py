@@ -323,7 +323,7 @@ async def db_error_middleware(request, call_next):
 _DAY = "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400"
 _HOUR = "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
 _EDGE_CACHE = [(re.compile(r"^/(venues|teams|formats)/?$"), _DAY),
-               (re.compile(r"^/(matches/[^/]+/(scorecard|recap)|fantasy-players)/?$"), _HOUR)]
+               (re.compile(r"^/(matches/[^/]+/(scorecard|recap)|fantasy-players(/[^/]+)?)/?$"), _HOUR)]
 
 
 def cache_policy(path: str):
