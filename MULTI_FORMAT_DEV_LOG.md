@@ -565,6 +565,20 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-26 — Tests live — Claude — #371, v699, migration 050 on production
+
+**Done, in order:** migration 050 on production; #371 merged and deployed (v699); 1,143 Tests / 2,211,995 balls loaded; results,
+scorecards, Elo and stands built; 421 short names linked (`source='cricsheet_register'`); data version bumped and pages warmed.
+Database 5.1 GB -> 6.8 GB of 10.
+**Verified:** batting, bowling and match rows identical (checksums) to the local rehearsal; live pages opened in a browser.
+**Surprises:**
+- The connection dropped during `sync_stats_from_dd.py` and one batch (33 Tests, 2001-02) rolled back, yet the step exited 0.
+  Rerunning the script fills only what is missing. Compare counts after any long load from a laptop.
+- `warm_verdict.py` takes ~2 min a player from a laptop; only its shared pools matter at launch.
+- "All formats" with no player, team or date filter times out (25 s limit): 27-34 s before Tests, 35-44 s with them.
+- Production links 4 fewer names than local (two players share the full name there): AC Dawson, JC Adams, PA de Silva, RJ Sidebottom.
+**Next:** check the first nightly run with Tests; team pages and the connector's preview and profile for Tests.
+
 ### 2026-12-26 — Chunk C4 and the profile pages — Claude — Tests across the site (local only)
 
 The audit first: 60 days of use put the query builder (102 people), scorecards (76), profiles (44), previews and venue pages
