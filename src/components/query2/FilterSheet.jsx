@@ -13,9 +13,10 @@ const GROUPS = [
     multi('batting_teams', 'Batting team', 'batting_teams'), multi('bowling_teams', 'Bowling team', 'bowling_teams')]],
   ['Where and when', [{ key: 'dates', label: 'Dates', type: 'dates' }, { key: 'venue', label: 'Venue', type: 'single', optionsKey: 'venues' },
     multi('leagues', 'Competitions', 'competitions'), { key: 'include_international', label: 'Internationals', type: 'toggle' }]],
-  ['Match situation', [{ key: 'innings', label: 'Innings', type: 'choice', choices: [['', 'Either'], ['1', '1st'], ['2', '2nd']] },
+  ['Match situation', [{ key: 'innings', label: 'Innings', type: 'choice', choices: [['', 'Either'], ['1', '1st'], ['2', '2nd']],
+    testChoices: [['', 'Any'], ['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th']] },
     { key: 'is_chase', label: 'Chasing', type: 'choice', choices: [['', 'Either'], ['true', 'Chasing'], ['false', 'Setting']] },
-    multi('match_outcome', 'Result', 'match_outcome_options', (v) => ({ win: 'Won', loss: 'Lost', tie: 'Tied', no_result: 'No result' }[v] || v)),
+    multi('match_outcome', 'Result', 'match_outcome_options', (v) => ({ win: 'Won', loss: 'Lost', tie: 'Tied', no_result: 'No result', draw: 'Drew' }[v] || v)),
     multi('toss_decision', 'Toss', 'toss_decision_options', (v) => `Chose to ${v}`)]],
   ['The ball', [multi('bowl_kind', 'Pace or spin', 'bowl_kind_options', (v) => KIND_WORDS[v] || v),
     multi('bowl_style', 'Bowling type', 'bowl_style_options'),
@@ -66,7 +67,7 @@ const Dates = ({ draft, set }) => {
   );
 };
 
-const Control = ({ item, draft, set, options, groupBy, setGroupBy }) => {
+const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
   const opts = item.optionsKey === 'wagon_zone_all' ? [1, 2, 3, 4, 5, 6, 7, 8] : (options?.[item.optionsKey] || []).filter((v) => v !== '-' && v !== '');
   const words = item.words || ((v) => (item.key === 'shot_family' ? options?.shot_family_definitions?.[v]?.label || v : String(v)));
   if (item.type === 'multi') {
@@ -87,7 +88,7 @@ const Control = ({ item, draft, set, options, groupBy, setGroupBy }) => {
       onChange={(v) => set({ include_international: v === 'true' })} />;
   }
   if (item.type === 'choice') {
-    return <Choice choices={item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
+    return <Choice choices={(fmt === 'TEST' && item.testChoices) || item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
   }
   if (item.type === 'number') {
     return <TextField type="number" size="small" value={draft.min_balls || ''} placeholder="e.g. 60" onChange={(e) => set({ min_balls: e.target.value ? Number(e.target.value) : null })} />;
@@ -98,7 +99,7 @@ const Control = ({ item, draft, set, options, groupBy, setGroupBy }) => {
   );
 };
 
-const FilterSheet = ({ open, onClose, filters, groupBy, options, focus, onApply }) => {
+const FilterSheet = ({ fmt, open, onClose, filters, groupBy, options, focus, onApply }) => {
   const [draft, setDraft] = useState(filters);
   const [gb, setGb] = useState(groupBy);
   const [openKey, setOpenKey] = useState(null);
@@ -147,7 +148,7 @@ const FilterSheet = ({ open, onClose, filters, groupBy, options, focus, onApply 
             </Box>
             {items.some((i) => i.key === openKey) && (
               <Box sx={{ mt: 1 }}>
-                <Control item={items.find((i) => i.key === openKey)} draft={draft} set={set} options={options} groupBy={gb} setGroupBy={setGb} />
+                <Control fmt={fmt} item={items.find((i) => i.key === openKey)} draft={draft} set={set} options={options} groupBy={gb} setGroupBy={setGb} />
               </Box>
             )}
           </Box>

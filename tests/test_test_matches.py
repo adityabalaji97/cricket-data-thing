@@ -100,3 +100,43 @@ def test_the_scorecard_keeps_each_sides_best_of_the_match():
              {"kind": "top_bat", "team": "Australia", "label": "61"}, {"kind": "top_bowl", "team": "India", "label": "5/30"},
              {"kind": "top_bat", "team": "India", "label": "161*"}, {"kind": "top_bowl", "team": "Australia", "label": "4/62"}]
     assert [c["label"] for c in _best_per_side(cards)] == ["161*", "5/30", "61", "4/62"]
+
+
+def test_the_query_builder_knows_a_tests_shape():
+    from services.query_builder_v2 import chase_innings, get_grouping_columns_map
+
+    assert (chase_innings("TEST"), chase_innings("T20"), chase_innings("ALL"), chase_innings(None)) == (4, 2, 2, 2)
+    test, t20 = get_grouping_columns_map("TEST"), get_grouping_columns_map("T20")
+    assert "'second_new_ball'" in test["phase"] and "death" not in test["phase"]
+    assert "'death'" in t20["phase"] and "inns = 4" in test["chase_outcome"] and "inns = 2" in t20["chase_outcome"]
+
+
+class _Session:
+    """Records what format_tables runs."""
+    def __init__(self):
+        self.info, self.ran = {}, []
+
+    def execute(self, statement, *_):
+        self.ran.append(str(statement))
+
+    def rollback(self):
+        self.ran.append("ROLLBACK")
+
+
+def test_only_a_test_request_reads_the_test_tables():
+    from database import format_tables
+
+    for fmt in ("T20", "ODI", "ALL", None):
+        db = _Session()
+        with format_tables(db, fmt):
+            assert "test_tables" not in db.info
+        assert db.ran == []
+    db = _Session()
+    with format_tables(db, "TEST"):
+        assert db.info["test_tables"]
+    assert db.ran == ["SET LOCAL search_path TO tests, public", "SET LOCAL search_path TO DEFAULT"] and not db.info
+    db = _Session()
+    with pytest.raises(ValueError):
+        with format_tables(db, "TEST"):
+            raise ValueError
+    assert db.ran[-1] == "ROLLBACK" and not db.info

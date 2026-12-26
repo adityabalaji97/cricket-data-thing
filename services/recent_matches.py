@@ -383,9 +383,9 @@ def _team_filter_options(db, base_where: str, params: Dict[str, Any]) -> List[Di
     rows = db.execute(text(f"""
         SELECT DISTINCT team
         FROM (
-            SELECT m.team1 AS team FROM matches m WHERE {base_where}
+            SELECT m.team1 AS team FROM every_match m WHERE {base_where}
             UNION
-            SELECT m.team2 AS team FROM matches m WHERE {base_where}
+            SELECT m.team2 AS team FROM every_match m WHERE {base_where}
         ) teams
         WHERE team IS NOT NULL
         ORDER BY team
@@ -610,7 +610,7 @@ def get_recent_matches_discover_service(
                 COUNT(*) AS match_count,
                 MIN(m.date) AS earliest_date,
                 MAX(m.date) AS latest_date
-            FROM matches m
+            FROM every_match m
             WHERE m.match_type = 'international'
               AND m.team1 = ANY(:international_teams)
               AND m.team2 = ANY(:international_teams)
@@ -625,7 +625,7 @@ def get_recent_matches_discover_service(
                 COUNT(*) AS match_count,
                 MIN(m.date) AS earliest_date,
                 MAX(m.date) AS latest_date
-            FROM matches m
+            FROM every_match m
             WHERE m.match_type = 'league'
               AND m.competition IS NOT NULL
             GROUP BY
@@ -672,7 +672,7 @@ def get_recent_matches_discover_service(
                         m.match_type,
                         m.format,
                         CASE WHEN m.match_type = 'international' THEN 1 ELSE 2 END AS priority
-                    FROM matches m
+                    FROM every_match m
                     WHERE {filtered_base_where}
                 ),
                 ranked AS (
@@ -792,7 +792,7 @@ def get_recent_matches_discover_service(
 
         where_clause = " AND ".join([f"({comp_clause})", *date_clauses, *team_clauses])
         params = {**params, **date_params, **team_params}
-        total_query = text(f"SELECT COUNT(*) FROM matches m WHERE {where_clause}")
+        total_query = text(f"SELECT COUNT(*) FROM every_match m WHERE {where_clause}")
         total = db.execute(total_query, params).scalar() or 0
 
         flat_query = text(f"""
@@ -809,8 +809,9 @@ def get_recent_matches_discover_service(
                     WHEN m.competition = ANY(:ipl_competitions) THEN 'IPL'
                     ELSE m.competition
                 END AS competition,
-                m.match_type
-            FROM matches m
+                m.match_type,
+                m.format
+            FROM every_match m
             WHERE {where_clause}
             ORDER BY m.date DESC NULLS LAST, m.id DESC
             LIMIT :limit OFFSET :offset

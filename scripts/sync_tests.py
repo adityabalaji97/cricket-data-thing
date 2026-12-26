@@ -6,7 +6,8 @@ Tests load a day at a time and end without the feed saying how (services/test_ma
     python scripts/sync_tests.py --results    # after it: draws, and declarations from Cricsheet
     python scripts/sync_tests.py --results --cricsheet tests_male_json.zip --all    # every Test (the first load)
 
-Add --dry-run to change nothing.
+Run with PGOPTIONS='-c search_path=tests,public', like every script that works on Tests: they have tables of their own
+(migration 050). Add --dry-run to change nothing.
 """
 from __future__ import annotations
 
@@ -121,6 +122,9 @@ def main() -> int:
 
     from database import engine
 
+    with engine.connect() as conn:
+        if conn.execute(text("SELECT current_schema()")).scalar() != "tests":
+            raise SystemExit("set PGOPTIONS='-c search_path=tests,public' first")
     if args.grown:
         grown(engine, args.dry_run)
     if args.results:

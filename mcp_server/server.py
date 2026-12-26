@@ -563,8 +563,8 @@ def canonicalize_rows(rows: List[Dict[str, Any]], group_by: List[str], alias_map
 
 INSTRUCTIONS = """\
 Hindsight is a ball-by-ball cricket database (men's T20 since 2005 incl. IPL, BBL, PSL, CPL,
-SA20, T20 Blast, The Hundred, T20Is; men's ODIs since 2000). Line/length/shot data exists from
-2015 and is patchier than the rest.
+SA20, T20 Blast, The Hundred, T20Is; men's ODIs since 2000; men's Tests since mid-1999, a few early ones
+missing). Line/length/shot data exists from 2015 (Tests: 2014, shots 2002) and is patchier than the rest.
 
 When you share results, credit them: "Data: Hindsight (hindsightcricket.com); ball-by-ball tracking by Himanish
 Ganjoo & TechRadar; scorecards from Cricsheet." Impact, RAA and WPA follow Himanish Ganjoo's T20 Primer,
@@ -601,6 +601,9 @@ mixes T20 and ODI: ALWAYS pin format="ODI" for ODI questions and format="T20" fo
 ODIs are all internationals -- for format="ODI" leave include_international, top_teams and
 leagues unset (a T20 league filter on an ODI query returns nothing). The result renders as an interactive table/chart and
 includes a link to open the same query on the Hindsight website — mention it to the user.
+Tests are only returned with format="TEST"; ALL never includes them. Innings run 1-4, "phase" is the new ball
+(overs 0-19), old ball (20-79) and second new ball (80+), is_chase means the fourth innings, and match_outcome
+has "draw". Career totals start in mid-1999: say so for anyone who played before then.
 4. preview_match gives a fixture preview (venue record, leaders, head-to-head, form, standout
    batter-vs-bowler matchups) for two teams at a venue in T20 or ODI — use it for "preview X v Y
    at Z" questions, then drill in with query_cricket_data.
@@ -767,10 +770,10 @@ def query_cricket_data(
     top_teams: Annotated[Optional[int], Field(ge=1, le=30, description="With include_international (T20), only T20Is between the top N national teams.")] = None,
     start_date: Annotated[Optional[date], Field(description="YYYY-MM-DD inclusive.")] = None,
     end_date: Annotated[Optional[date], Field(description="YYYY-MM-DD inclusive.")] = None,
-    format: Annotated[Literal["T20", "ODI", "ALL"], Field(description="Cricket format. Set format='ODI' for any ODI question and format='T20' for T20 ones; ALL mixes T20 and ODI rows (add 'format' to group_by if you really want both).")] = "ALL",
+    format: Annotated[Literal["T20", "ODI", "TEST", "ALL"], Field(description="Cricket format. Set format='ODI' for any ODI question, 'TEST' for Tests and 'T20' for T20 ones; ALL mixes T20 and ODI rows, never Tests (add 'format' to group_by if you really want both).")] = "ALL",
     gender: Annotated[Literal["male", "female"], Field(description="Men's or women's cricket.")] = "male",
     query_mode: Annotated[Literal["delivery", "batting_stats", "bowling_stats", "team_innings"], Field(description="delivery = ball-by-ball aggregates (supports line/length/shot filters and the match-context dimensions); batting_stats / bowling_stats = per-innings scorecard aggregates; team_innings = one record per team innings (total, wickets, run rate, runs by phase, result) aggregated by group_by -- e.g. group_by=['season'] gives pct_200_plus / pct_250_plus per season.")] = "delivery",
-    innings: Annotated[Optional[int], Field(ge=1, le=4, description="1 = batting first, 2 = chasing.")] = None,
+    innings: Annotated[Optional[int], Field(ge=1, le=4, description="1 = batting first, 2 = chasing; 1-4 in Tests.")] = None,
     over_min: Annotated[Optional[int], Field(ge=0, description="First over, 0-indexed (0 = first over).")] = None,
     over_max: Annotated[Optional[int], Field(ge=0, description="Last over, 0-indexed (5 = end of the T20 powerplay, 19 = last T20 over).")] = None,
     bat_hand: Annotated[Optional[Literal["LHB", "RHB"]], Field(description="Batter's hand.")] = None,
@@ -785,7 +788,7 @@ def query_cricket_data(
     control: Annotated[Optional[Literal[0, 1]], Field(description="1 = controlled shots, 0 = uncontrolled.")] = None,
     wagon_zone: Annotated[List[int], Field(description="Wagon-wheel zones 0-8.")] = [],
     dismissal: Annotated[List[str], Field(description="Dismissal types, e.g. ['caught','bowled','lbw'].")] = [],
-    match_outcome: Annotated[List[Literal["win", "loss", "tie", "no_result"]], Field(description="Batting side's match result.")] = [],
+    match_outcome: Annotated[List[Literal["win", "loss", "tie", "no_result", "draw"]], Field(description="Batting side's match result; draw is Tests only.")] = [],
     is_chase: Annotated[Optional[bool], Field(description="True = chasing innings only, False = setting only.")] = None,
     chase_outcome: Annotated[List[Literal["win", "loss", "tie", "no_result"]], Field(description="Result of the chase (chasing side's view).")] = [],
     toss_decision: Annotated[List[Literal["bat", "field"]], Field(description="Toss decision.")] = [],
@@ -806,9 +809,9 @@ def query_cricket_data(
     scatter_y: Annotated[Optional[str], Field(description="Scatter y metric, e.g. 'average'.")] = None,
 ) -> CallToolResult:
     started = time.monotonic()
-    if format == "ODI":
-        # Every ODI is between national sides: the T20 "add internationals" switch and its
-        # top-teams cut do not apply, and the website ignores them for ODIs too.
+    if format in ("ODI", "TEST"):
+        # Every ODI and Test is between national sides: the T20 "add internationals" switch and its
+        # top-teams cut do not apply, and the website ignores them too.
         include_international, top_teams = False, None
     params: Dict[str, Any] = {
         "venue": venue, "start_date": start_date.isoformat() if start_date else None,
@@ -1030,7 +1033,7 @@ def _match_competitions(db: Any, query: str) -> List[Dict[str, Any]]:
 )
 def get_query_options(
     ctx: Context,
-    format: Annotated[Literal["T20", "ODI", "ALL"], Field(description="Format to list values for.")] = "ALL",
+    format: Annotated[Literal["T20", "ODI", "TEST", "ALL"], Field(description="Format to list values for.")] = "ALL",
     gender: Annotated[Literal["male", "female"], Field(description="Men's or women's.")] = "male",
 ) -> CallToolResult:
     from routers.query_builder_v2 import get_available_columns

@@ -102,13 +102,13 @@ def browse(db: Session, competition: str = "all", team: Optional[str] = None, op
     limit = _bounded_int(limit, minimum=1, maximum=MAX_LIMIT)
     offset = max(0, int(offset or 0))
     where, params = _where(competition, team, opponent, year, month_day, date_from, date_to)
-    total = db.execute(text(f"SELECT COUNT(*) FROM matches m WHERE {where}"), params).scalar() or 0
+    total = db.execute(text(f"SELECT COUNT(*) FROM every_match m WHERE {where}"), params).scalar() or 0
     rows = db.execute(text(f"""
         SELECT m.id, m.date, m.venue, m.team1, m.team2, m.winner, m.outcome, m.match_type, m.format,
                CASE WHEN m.match_type = 'international' THEN {INTERNATIONAL_LABEL_SQL}
                     WHEN m.competition = ANY(:ipl_competitions) THEN 'IPL'
                     ELSE {COMPETITION_CANONICAL_SQL} END AS competition
-        FROM matches m
+        FROM every_match m
         WHERE {where}
         ORDER BY m.date DESC NULLS LAST, m.id DESC
         LIMIT :limit OFFSET :offset

@@ -84,6 +84,13 @@ ZONE_ANGLES = {
     8: 270,
 }
 def get_match_scorecard_service(match_id: str, min_balls: int, db: Session) -> Dict[str, Any]:
+    from database import format_tables, match_format
+
+    with format_tables(db, match_format(db, match_id)):
+        return _build_scorecard(match_id, min_balls, db)
+
+
+def _build_scorecard(match_id: str, min_balls: int, db: Session) -> Dict[str, Any]:
     min_balls = max(1, int(min_balls or 1))
     match = _fetch_match(match_id, db)
     if not match:

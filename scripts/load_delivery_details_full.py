@@ -218,6 +218,11 @@ def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=No
     from services.competition_normalizer import normalize_competition
 
     spec = get_format(fmt, gender)
+    with engine.connect() as conn:
+        in_test_tables = conn.execute(text("SELECT current_schema()")).scalar() == 'tests'
+    if in_test_tables != (spec.format == 'TEST'):
+        raise SystemExit("ABORTING: Tests go in the Test tables and nothing else does (migration 050). For a Test file, "
+                         "run with PGOPTIONS='-c search_path=tests,public'; for any other, without it.")
     over_cap = effective_over_max(spec)
 
     print(f"\nLoading from {csv_path} as {spec.label} (format={spec.format}, gender={spec.gender})...")

@@ -6,6 +6,7 @@ declarations. So:
 
 * A draw is written to matches.outcome as {"result": "draw"}, the way ties and no-results already are
   (services/match_results.py). A Test with neither a winner nor a result there is unfinished.
+* They live in tables of their own (migration 050, database.format_tables).
 * Declarations come from Cricsheet, whose match ids are the feed's: outcome.declared is a list of innings numbers. A list
   (even an empty one) means Cricsheet was read. Without it an innings that closed at 8 down or fewer with another after
   it is taken as declared; at 9 down we can't tell (India's 36/9 at Adelaide in 2020 was all out, one man hurt), so
@@ -92,12 +93,12 @@ def card_summaries(db, rows: Sequence[Any]) -> Dict[str, Dict[str, Any]]:
         return {}
     outcomes, balls = {}, {}
     ids = {"ids": [r.id for r in rows]}
-    for r in db.execute(text("SELECT id, winner, outcome FROM matches WHERE id = ANY(:ids)"), ids):
+    for r in db.execute(text("SELECT id, winner, outcome FROM tests.matches WHERE id = ANY(:ids)"), ids):
         outcomes[r.id] = (r.winner, r.outcome if isinstance(r.outcome, dict) else {})
     for r in db.execute(text("""
             SELECT p_match, inns, MIN(team_bat) AS team, MAX(COALESCE(inns_runs, 0)) AS runs,
                    MAX(COALESCE(inns_wkts, 0)) AS wickets, MAX(COALESCE(inns_balls, 0)) AS balls
-            FROM delivery_details WHERE p_match = ANY(:ids) GROUP BY 1, 2 ORDER BY 1, 2"""), ids):
+            FROM tests.delivery_details WHERE p_match = ANY(:ids) GROUP BY 1, 2 ORDER BY 1, 2"""), ids):
         balls.setdefault(r.p_match, []).append({"innings": int(r.inns), "team": r.team, "runs": int(r.runs),
                                                 "wickets": int(r.wickets), "balls": int(r.balls)})
     out = {}

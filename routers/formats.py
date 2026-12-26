@@ -44,7 +44,7 @@ def _load_coverage(db: Session) -> Dict[Tuple[str, str], Dict]:
                    MIN(date) AS min_date,
                    MAX(date) AS max_date,
                    COUNT(*)  AS match_count
-            FROM matches
+            FROM every_match
             GROUP BY format, gender
             """
         )
