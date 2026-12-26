@@ -9,7 +9,7 @@ export const LENGTH_WORDS = {
   YORKER: 'Yorker', FULL: 'Full', GOOD_LENGTH: 'Good length', SHORT_OF_A_GOOD_LENGTH: 'Back of length', SHORT: 'Short', FULL_TOSS: 'Full toss',
 };
 export const KIND_WORDS = { 'pace bowler': 'pace', 'spin bowler': 'spin', 'mixture/unknown': 'unknown' };
-export const PHASE_WORDS = { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death overs' };
+export const PHASE_WORDS = { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death overs', new_ball: 'New ball', old_ball: 'Old ball', second_new_ball: 'Second new ball' };
 export const ZONE_WORDS = { 1: 'Fine leg', 2: 'Square leg', 3: 'Midwicket', 4: 'Long on', 5: 'Long off', 6: 'Cover', 7: 'Point', 8: 'Third man' };
 const SHOT = (s) => (s || '').toLowerCase().replace(/_/g, ' ');
 
@@ -29,7 +29,7 @@ export const GROUP_WORDS = {
   year: 'year', season: 'season', phase: 'phase', bowl_kind: 'pace or spin', bowl_style: 'bowling type', line: 'line', length: 'length',
   wagon_zone: 'scoring zone', venue: 'venue', batter: 'batter', bowler: 'bowler', batting_team: 'batting team', bowling_team: 'bowling team',
   competition: 'competition', country: 'country', shot: 'shot', bat_hand: 'batting hand', innings: 'innings', match_id: 'match',
-  dismissal: 'dismissal', partnership: 'partnership', non_striker: 'partner', match_outcome: 'result', batting_position: 'batting position',
+  format: 'format', dismissal: 'dismissal', partnership: 'partnership', non_striker: 'partner', match_outcome: 'result', batting_position: 'batting position',
   over: 'over', crease_combo: 'batting pair', toss_decision: 'toss',
 };
 
@@ -53,6 +53,8 @@ export const valueWords = (key, v) => {
   if (key === 'phase') return PHASE_WORDS[v] || v;
   if (key === 'wagon_zone') return ZONE_WORDS[v] || `zone ${v}`;
   if (key === 'shot') return SHOT(v);
+  if (key === 'format') return { T20: 'T20s', ODI: 'ODIs', TEST: 'Tests' }[v] || v;
+  if (key === 'innings') return `${['1st', '2nd', '3rd', '4th'][Number(v) - 1] || v} innings`;
   if (key === 'bat_hand') return v === 'LHB' ? 'left-handers' : 'right-handers';
   return String(v);
 };
@@ -80,9 +82,9 @@ export const queryChips = (filters, groupBy) => {
     const a = f.over_min != null ? Number(f.over_min) + 1 : 1; const b = f.over_max != null ? Number(f.over_max) + 1 : null;
     out.push({ key: 'overs', label: b ? `overs ${a}-${b}` : `from over ${a}` });
   }
-  if (f.innings) out.push({ key: 'innings', label: f.innings === 1 || f.innings === '1' ? '1st innings' : '2nd innings' });
+  if (f.innings) out.push({ key: 'innings', label: valueWords('innings', f.innings) });
   if (f.is_chase != null && f.is_chase !== '') out.push({ key: 'is_chase', label: f.is_chase === true || f.is_chase === 'true' ? 'chasing' : 'setting a target' });
-  list('match_outcome', (v) => (v === 'win' ? 'in wins' : v === 'loss' ? 'in defeats' : v));
+  list('match_outcome', (v) => (v === 'win' ? 'in wins' : v === 'loss' ? 'in defeats' : v === 'draw' ? 'in draws' : v));
   list('toss_decision', (v) => `chose to ${v}`);
   if (f.control != null && f.control !== '') out.push({ key: 'control', label: Number(f.control) === 1 ? 'in control' : 'false shots' });
   (groupBy || []).length && out.push({ key: 'group_by', label: `by ${groupBy.map((g) => GROUP_WORDS[g] || g).join(' & ')}` });

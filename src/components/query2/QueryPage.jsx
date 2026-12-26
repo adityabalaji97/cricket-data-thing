@@ -105,6 +105,9 @@ const ErrorCard = ({ message, onRetry }) => (
   </Box>
 );
 
+// The page's formats and what their buttons say.
+const PAGE_FORMATS = { ALL: 'All', T20: 'T20', ODI: 'ODI', TEST: 'Test' };
+
 const QueryPage = ({ isMobile }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -136,16 +139,25 @@ const QueryPage = ({ isMobile }) => {
   useEffect(() => { setText(question || params.get('nl') || ''); }, [question]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.title = 'Query · Hindsight'; }, []);
 
-  // One format at a time: "All formats" mixes T20s and ODIs and reads wrong, so the page pins T20 unless ODI is chosen.
-  const fmt = formatParams.format === 'ODI' ? 'ODI' : 'T20';
+  // "All" is also the site's default before anyone picks a format, so it only counts here when chosen: from the button, a
+  // question that compares formats, or a link with fmt=all. Otherwise the page starts on T20.
+  const [allChosen, setAllChosen] = useState(params.get('fmt') === 'all');
+  useEffect(() => { if (params.get('fmt')) setAllChosen(params.get('fmt') === 'all'); }, [params]);
+  const fmt = formatParams.format === 'ALL' && !allChosen ? 'T20' : formatParams.format;
   useEffect(() => {
-    if (formatParams.format !== 'T20' && formatParams.format !== 'ODI') selectFormat('mens-t20');
-  }, [formatParams.format, selectFormat]);
-  const slugFor = (f) => (formats || []).find((x) => x.format === f && (x.gender || 'male') === 'male')?.slug || (f === 'ODI' ? 'mens-odi' : 'mens-t20');
+    if (formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
+  }, [formatParams.format, allChosen, selectFormat]);
+  // Tests show once their data is loaded (GET /formats).
+  const shownFormats = Object.keys(PAGE_FORMATS).filter((f) => f !== 'TEST' || (formats || []).some((x) => x.format === f && x.available));
+  const slugFor = (f) => (f === 'ALL' ? 'all' : (formats || []).find((x) => x.format === f && (x.gender || 'male') === 'male')?.slug || `mens-${f.toLowerCase()}`);
   const setFmt = (f) => {
+    setAllChosen(f === 'ALL');
     const slug = slugFor(f);
     if (slug !== active?.slug) selectFormat(slug);
   };
+
+  // Across formats every row says which one it is: a T20 strike rate and a Test one are never added together.
+  const runGroups = useMemo(() => (fmt === 'ALL' && !groupBy.includes('format') ? [...groupBy, 'format'] : groupBy), [fmt, groupBy]);
 
   // The filter sheet's options (players, teams, venues, lines, lengths...).
   useEffect(() => {
@@ -177,14 +189,14 @@ const QueryPage = ({ isMobile }) => {
     Object.entries(filters).forEach(([k, v]) => {
       if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
       if (k === 'query_mode' && v === 'delivery') return;
-      if (fmt === 'ODI' && (k === 'include_international' || k === 'top_teams')) return;
+      if (['ODI', 'TEST'].includes(fmt) && (k === 'include_international' || k === 'top_teams')) return;
       if (k === 'top_teams' && !filters.include_international) return;
       if (Array.isArray(v)) v.forEach((x) => p.append(k, x)); else p.append(k, v);
     });
-    groupBy.forEach((g) => p.append('group_by', g));
+    runGroups.forEach((g) => p.append('group_by', g));
     // No grouping returns raw balls, which the answer can't read ("Nothing matched" for /query?batters=Sanju+Samson,
     // where site search lands; 14 Nov 2026): one group by format is the totals row. The URL stays ungrouped.
-    if (!groupBy.length) p.append('group_by', 'format');
+    if (!runGroups.length) p.append('group_by', 'format');
     if (nlRef.current) p.set('nl_ref', nlRef.current);
     const qs = p.toString();
     setRun({ status: 'loading', data: null, qs });
@@ -220,7 +232,7 @@ const QueryPage = ({ isMobile }) => {
       if (mode === 'follow') body.context = [question, queryInWords(filters, groupBy)].filter(Boolean).join(' — ');
       const { data } = await axios.post(`${config.API_URL}/nl2query/parse`, body);
       if (!data.success) { setParseError(data.error || "That question didn't parse. Try rephrasing it."); return; }
-      if (data.format === 'ODI' || data.format === 'T20') setFmt(data.format);
+      if (PAGE_FORMATS[data.format]) setFmt(data.format);
       nlRef.current = data.log_ref || null;
       setNotes(Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : []);
       const merged = { ...parseUrlParams(''), ...data.filters };
@@ -229,7 +241,7 @@ const QueryPage = ({ isMobile }) => {
       // The measure the question asks about, when it names one ("most wickets"); otherwise the page's default.
       // Words the parser has no column for ("average score") pick the measure first; a follow-up keeps the one in use.
       const yAxis = measureAsked(t) || data.recommended_chart?.y_axis || (mode === 'follow' ? measure : null);
-      const runFmt = data.format === 'ODI' || data.format === 'T20' ? data.format : (fmtOverride || fmt);
+      const runFmt = PAGE_FORMATS[data.format] ? data.format : (fmtOverride || fmt);
       go(merged, data.group_by || [], label, ASKABLE.includes(yAxis) ? yAxis : null, runFmt);
     } catch (e) {
       const d = e.response?.data?.detail;
@@ -273,7 +285,7 @@ const QueryPage = ({ isMobile }) => {
         if (rows[0]) setHand(rows[0].bat_hand);
       }).catch(() => {});
   }, [wantsHand, oneBatter, fmt]);
-  const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, groupBy, measure, hand) : null), [run, filters, groupBy, measure, hand]);
+  const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, runGroups, measure, hand, fmt) : null), [run, filters, runGroups, measure, hand, fmt]);
   const groupKey = groupBy.join(',');
 
   return (
@@ -286,14 +298,15 @@ const QueryPage = ({ isMobile }) => {
         <Box component="input" value={text} onChange={(e) => setText(e.target.value)} aria-label="Ask a question"
           placeholder="Ask anything about any ball"
           sx={{ all: 'unset', flex: 1, minWidth: 0, fontSize: 15.5, py: 0.75, color: colors.textHi, '&::placeholder': { color: colors.textLo } }} />
-        <Box role="tablist" aria-label="Format" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px', flexShrink: 0 }}>
-          {['T20', 'ODI'].map((f) => (
+      </Box>
+      {/* Which format the question is about. */}
+      <Box role="tablist" aria-label="Format" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px', alignSelf: 'flex-start' }}>
+          {shownFormats.map((f) => (
             <Box key={f} component="button" type="button" role="tab" aria-selected={f === fmt} onClick={() => setFmt(f)}
-              sx={{ all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 12.5, px: 1.1, py: '2px', borderRadius: '999px',
-                bgcolor: f === fmt ? colors.accent : 'transparent', color: f === fmt ? colors.bg : colors.textLo }}>{f}</Box>
+              sx={{ all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13.5, px: 1.75, py: '5px', borderRadius: '999px',
+                bgcolor: f === fmt ? colors.accent : 'transparent', color: f === fmt ? colors.bg : colors.textLo }}>{PAGE_FORMATS[f]}</Box>
           ))}
         </Box>
-      </Box>
       {parseError && <ErrorCard message={parseError} onRetry={() => ask(text || nlParam || '')} />}
 
       {live && (
@@ -364,7 +377,7 @@ const QueryPage = ({ isMobile }) => {
           <Box component="form" onSubmit={(e) => { e.preventDefault(); ask(follow, 'follow'); }}
             sx={{ display: 'flex', alignItems: 'center', gap: 1, border: `1px dashed ${colors.borderStrong}`, borderRadius: '14px', px: 1.5, py: 0.5 }}>
             <Box component="input" value={follow} onChange={(e) => setFollow(e.target.value)} aria-label="Refine this answer"
-              placeholder="…and in the powerplay? only since 2024?"
+              placeholder={fmt === 'TEST' ? '…and with the new ball? only since 2024?' : '…and in the powerplay? only since 2024?'}
               sx={{ all: 'unset', flex: 1, minWidth: 0, fontSize: 14.5, py: 0.9, color: colors.textHi, '&::placeholder': { color: colors.textLo } }} />
             <Box component="button" type="submit" disabled={!follow.trim() || Boolean(parsing)}
               sx={{ all: 'unset', cursor: 'pointer', color: follow.trim() ? colors.accent : colors.textLo, fontWeight: 600, fontSize: 14 }}>
@@ -385,7 +398,7 @@ const QueryPage = ({ isMobile }) => {
       )}
 
       <PageFooter />
-      <FilterSheet open={sheet.open} focus={sheet.focus} onClose={() => setSheet({ open: false, focus: null })}
+      <FilterSheet fmt={fmt} open={sheet.open} focus={sheet.focus} onClose={() => setSheet({ open: false, focus: null })}
         filters={filters} groupBy={groupBy} options={options} onApply={(f, g) => go(f, g, questionAfterEdit(question, filters, f), measure)} />
     </Box>
   );

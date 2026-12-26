@@ -14,8 +14,23 @@ from services.preview_cards.spec import Card, Info
 MAX_TILES = 6
 
 
-def _tiles(ctx, cards: Dict[str, Card]) -> List[dict]:
+def _test_tiles(ctx, cards: Dict[str, Card]) -> List[dict]:
+    """A Test's ground in three tiles; the teams' tiles are the same as any format's."""
     tiles = []
+    if "test-results" in cards:
+        p = cards["test-results"].payload
+        tiles.append({"card": "test-results", "label": "Results", "value": f"{p['played'] - p['drawn']}/{p['played']}", "sub": "Tests here had a winner"})
+    if "test-chases" in cards:
+        p = cards["test-chases"].payload
+        tiles.append({"card": "test-chases", "label": "Best chase", "value": str(p["best"] or "None"), "sub": f"{p['won']} of {p['of']} chases won"})
+    if "test-pace-spin" in cards:
+        p = cards["test-pace-spin"].payload
+        tiles.append({"card": "test-pace-spin", "label": "Spin", "value": f"{p['spin_share']}%", "sub": f"of wickets (usually {p['usual']}%)"})
+    return tiles
+
+
+def _tiles(ctx, cards: Dict[str, Card]) -> List[dict]:
+    tiles = _test_tiles(ctx, cards)
     par = cards.get("par")
     if par:
         tiles.append({"card": "par", "label": "Par", "value": str(par.payload["value"]),
@@ -72,7 +87,12 @@ def at_a_glance(ctx, cards: List[Card]) -> Optional[Card]:
             bits.append("no clear edge for chasing" if chase_leads else "no clear edge for batting first")
         else:
             bits.append("chasing sides win more" if chase_leads else "sides batting first win more")
-    title = ", ".join(bits).capitalize() if bits else f"{ctx.t1} v {ctx.t2}: the key numbers"
+    test = by_id.get("test-results")
+    if test:
+        p = test.payload
+        title = f"{p['played'] - p['drawn']} of the last {p['played']} Tests here had a winner" if p["played"] > 1 else f"{ctx.t1} v {ctx.t2}: the key numbers"
+    else:
+        title = ", ".join(bits).capitalize() if bits else f"{ctx.t1} v {ctx.t2}: the key numbers"
     return Card(
         id="glance", chapter="glance", visual="tiles",
         title=title, help="Tap a number for the full card",

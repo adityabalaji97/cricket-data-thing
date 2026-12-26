@@ -114,8 +114,8 @@ const PreviewFilters = ({
   // Mixing a T20 and an ODI record at the same ground averages into something that
   // describes neither.
   const { formats, active, selectFormat } = useFormat();
-  const realFormats = (formats || []).filter((f) => f.format !== 'ALL' && f.available);
-  const activeSlug = active?.format === 'ALL' ? 'mens-t20' : active?.slug;
+  const realFormats = (formats || []).filter((f) => !['ALL', 'TEST'].includes(f.format) && f.available); // Test previews aren't built yet
+  const activeSlug = ['ALL', 'TEST'].includes(active?.format) ? 'mens-t20' : active?.slug;
 
   return (
   <>

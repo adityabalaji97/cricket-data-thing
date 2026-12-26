@@ -13,7 +13,7 @@ import { colors, fonts } from '../../theme/hindsightDark';
  */
 
 const PAGE = 24;
-const FIRST_YEAR = 2005;
+const FIRST_YEAR = 1999;
 const FILTER_KEYS = ['competition', 'team', 'opponent', 'year', 'on'];
 
 const todayMonthDay = () => {
@@ -39,7 +39,8 @@ const fieldSx = {
 
 const MatchRow = ({ match }) => {
   const scores = match.innings_scores || [];
-  const line = (i) => scores[i] ? `${scores[i].runs}/${scores[i].wickets}` : null;
+  // `line` is a Test side's innings together: "395 & 231/4d".
+  const line = (i) => scores[i] ? (scores[i].line || `${scores[i].runs}/${scores[i].wickets}`) : null;
   return (
     <Box component={Link} to={`/scorecard/${match.match_id}`} sx={{
       display: 'block', textDecoration: 'none', color: 'inherit', p: 1.75, borderRadius: '14px',
@@ -63,7 +64,7 @@ const MatchRow = ({ match }) => {
             <Typography noWrap sx={{ fontSize: 15, fontWeight: won ? 700 : 500, color: won ? colors.textHi : colors.textMed }}>{name}</Typography>
             <Typography sx={{ fontFamily: fonts.mono, fontSize: 14, color: won ? colors.textHi : colors.textMed, whiteSpace: 'nowrap' }}>
               {line(i) || ''}
-              {scores[i] && <Box component="span" sx={{ color: colors.textLo, fontSize: 12 }}>{` (${scores[i].overs})`}</Box>}
+              {scores[i] && !scores[i].line && <Box component="span" sx={{ color: colors.textLo, fontSize: 12 }}>{` (${scores[i].overs})`}</Box>}
             </Typography>
           </Box>
         );
@@ -135,7 +136,7 @@ const ScorecardsBrowse = () => {
     <Box sx={{ maxWidth: 760, mx: 'auto', px: { xs: 2, sm: 3 }, py: 2.5 }}>
       <Typography component="h1" sx={{ fontSize: 26, fontWeight: 800, color: colors.textHi }}>Scorecards</Typography>
       <Typography sx={{ fontSize: 14, color: colors.textLo, mt: 0.5, mb: 2 }}>
-        Every match we have, with Impact and win probability from 2015 on. Filter by competition, team, year or date.
+        Every match we have. T20s since 2015 come with Impact and win probability. Filter by competition, team, year or date.
       </Typography>
 
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>

@@ -261,7 +261,7 @@ def test_overs_are_held_to_the_formats_cap_and_format_grouping_survives():
                                                          "group_by": ["batter", "format"]})
     assert t20["filters"]["over_max"] == 19 and "format" not in t20["group_by"]
     both = nl2query._post_process_result("kohli in T20 and ODI by format", {"filters": {}, "group_by": ["batter", "format"]})
-    assert both["format"] is None and "format" in both["group_by"]
+    assert both["format"] == "ALL" and "format" in both["group_by"]
 
 
 def test_the_page_format_reaches_the_prompt_and_the_cache(monkeypatch):

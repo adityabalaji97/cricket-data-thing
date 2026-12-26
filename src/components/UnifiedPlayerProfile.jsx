@@ -20,7 +20,7 @@ const DEFAULT_WINDOW = { fmt: 'T20', period: 'recent', scope: 'strong', start: n
 
 const readWindow = (search) => {
   const q = new URLSearchParams(search);
-  const fmt = q.get('format') === 'ODI' ? 'ODI' : 'T20';
+  const fmt = ['ODI', 'TEST'].includes(q.get('format')) ? q.get('format') : 'T20';
   const start = q.get('start_date'); const end = q.get('end_date');
   const period = start ? 'custom' : q.get('period') === 'career' ? 'career' : 'recent';
   return { fmt, period, scope: q.get('scope') === 'all' ? 'all' : 'strong', start: start || null, end: end || null };
@@ -140,7 +140,7 @@ const UnifiedPlayerProfile = () => {
 
   if (!name) return <PlayerPicker />;
 
-  const qb = `/query?batters=${encodeURIComponent(name)}`;
+  const qb = `/query?${lead === 'bowl' ? 'bowlers' : 'batters'}=${encodeURIComponent(name)}${{ ODI: '&fmt=mens-odi', TEST: '&fmt=mens-test' }[win.fmt] || ''}`;
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', pb: 3, color: colors.textHi }}>
       <VerdictScreen key={name} player={name} win={win} onWindow={changeWindow} onFilters={() => setFiltersOpen(true)} onSummary={onSummary} />
@@ -156,7 +156,7 @@ const UnifiedPlayerProfile = () => {
           </>
         )}
         {cards.status === 'ready' && shown.map((role) => (
-          <RoleCardSet key={role} role={role} player={name} data={cards.data.roles[role]} hand={summary?.identity?.bat_hand} query={windowQuery(win)} />
+          <RoleCardSet key={role} role={role} player={name} data={cards.data.roles[role]} hand={summary?.identity?.bat_hand} query={windowQuery(win)} fmt={win.fmt} />
         ))}
         <AuctionCard player={name} />
         {cards.status === 'error' && (
@@ -168,11 +168,11 @@ const UnifiedPlayerProfile = () => {
         </Box>
         <Box sx={{ borderTop: `1px solid ${colors.border}`, pt: 1.5, textAlign: 'center', fontSize: 11.5, color: colors.textLo, lineHeight: 1.6 }}>
           <Box sx={{ whiteSpace: 'nowrap' }}>Data: Himanish Ganjoo &amp; TechRadar, Cricsheet</Box>
-          <Box sx={{ whiteSpace: 'nowrap' }}>Metrics: Himanish Ganjoo&apos;s T20 Primer</Box>
+          {win.fmt === 'T20' && <Box sx={{ whiteSpace: 'nowrap' }}>Metrics: Himanish Ganjoo&apos;s T20 Primer</Box>}
         </Box>
       </Box>
 
-      <ProfileFilters open={filtersOpen} onClose={() => setFiltersOpen(false)} value={win} onApply={(w) => changeWindow(w)} />
+      <ProfileFilters open={filtersOpen} onClose={() => setFiltersOpen(false)} value={win} onApply={(w) => changeWindow(w)} tests />
     </Box>
   );
 };

@@ -311,6 +311,7 @@
 
 .score-line span:nth-child(2) {
   flex: 1;
+  text-align: left;
   font-weight: 600;
 }
 
@@ -318,6 +319,11 @@
   font-family: 'Barlow Semi Condensed', sans-serif;
   font-size: 24px;
   font-variant-numeric: tabular-nums;
+}
+
+.score-line small.which-innings {
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .score-line small {

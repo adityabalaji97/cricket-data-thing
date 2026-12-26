@@ -14,13 +14,16 @@ import ShareButton from '../ui/ShareButton';
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FORMATS = ['T20', 'ODI'];
+export const WITH_TESTS = ['T20', 'ODI', 'TEST'];  // pages that have a Test version
+export const FORMAT_WORDS = { T20: 'T20', ODI: 'ODI', TEST: 'Test' };
 const PERIOD_TABS = [['recent', 'Recent'], ['career', 'Career']];
 
 // ---- the window --------------------------------------------------------------------------------------------------
 
-export const readWindow = (search) => {
+/** `formats`: what the page offers; a link to any other format opens on T20. */
+export const readWindow = (search, formats = FORMATS) => {
   const q = new URLSearchParams(search);
-  const fmt = q.get('format') === 'ODI' ? 'ODI' : 'T20';
+  const fmt = formats.includes(q.get('format')) ? q.get('format') : 'T20';
   const start = q.get('start_date'); const end = q.get('end_date');
   const period = start ? 'custom' : q.get('period') === 'career' ? 'career' : 'recent';
   return { fmt, period, start: start || null, end: end || null };
@@ -110,7 +113,7 @@ const Pills = ({ label, items, value, onChange, light }) => (
   </Box>
 );
 
-export const PageHeader = ({ name, meta, win, onWindow, onFilters, chip, shareKind, shareTitle }) => (
+export const PageHeader = ({ name, meta, win, onWindow, onFilters, chip, shareKind, shareTitle, formats = FORMATS }) => (
   <>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1.5 }}>
       <Box sx={{ minWidth: 0 }}>
@@ -128,7 +131,7 @@ export const PageHeader = ({ name, meta, win, onWindow, onFilters, chip, shareKi
       </Box>
     </Box>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
-      <Pills label="Format" items={FORMATS.map((f) => [f, f])} value={win.fmt} onChange={(fmt) => onWindow({ fmt })} />
+      <Pills label="Format" items={formats.map((f) => [f, FORMAT_WORDS[f]])} value={win.fmt} onChange={(fmt) => onWindow({ fmt })} />
       <Pills label="Period" light items={PERIOD_TABS} value={win.period} onChange={(period) => onWindow({ period })} />
       {chip && <Box component="span" sx={{ fontSize: 12, color: colors.textLo, whiteSpace: 'nowrap' }}>{chip}</Box>}
     </Box>
@@ -189,7 +192,7 @@ export const ValueList = ({ rows, label }) => (
   </Box>
 );
 
-export const PageFooter = ({ queryLink }) => (
+export const PageFooter = ({ queryLink, primer = true }) => (
   <>
     {queryLink && (
       <Box component={Link} to={queryLink} sx={{ textAlign: 'center', color: colors.accent, fontSize: 14, textDecoration: 'none', pt: 1, whiteSpace: 'nowrap', minHeight: 32, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -198,7 +201,7 @@ export const PageFooter = ({ queryLink }) => (
     )}
     <Box sx={{ borderTop: `1px solid ${colors.border}`, pt: 1.5, textAlign: 'center', fontSize: 11.5, color: colors.textLo, lineHeight: 1.6 }}>
       <Box sx={{ whiteSpace: 'nowrap' }}>Data: Himanish Ganjoo &amp; TechRadar, Cricsheet</Box>
-      <Box sx={{ whiteSpace: 'nowrap' }}>Metrics: Himanish Ganjoo&apos;s T20 Primer</Box>
+      {primer && <Box sx={{ whiteSpace: 'nowrap' }}>Metrics: Himanish Ganjoo&apos;s T20 Primer</Box>}
     </Box>
   </>
 );

@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
-PAGE_VERSION = "v3"
+PAGE_VERSION = "v4"  # Tests
 #: The page's cards: the par card, then the ground chapter.
 CARD_IDS = ("par", "totals", "results", "innings-shape", "phases", "pace-spin", "boundary-zones", "dismissals",
             "winning-phases", "recent-results")
@@ -128,6 +128,80 @@ def leaders(ctx) -> Dict[str, List[Dict[str, Any]]]:
     }
 
 
+#: Tests: a ground hosts about one a year, so the recent window is ten years and three Tests are enough to rank it.
+TEST_YEARS = 10
+TEST_MIN_GROUND = 3
+TEST_BAT_BALLS, TEST_BOWL_BALLS = 150, 200
+
+
+def test_ranks(db, ctx) -> Optional[Dict[str, Any]]:
+    """The ground against every Test ground in the window: Tests with a winner, runs a wicket, spin's share of wickets."""
+    rows = db.execute(text("""
+        WITH b AS (
+            SELECT p_match, SUM(COALESCE(batruns, 0)) AS runs, COUNT(*) FILTER (WHERE wkt) AS wickets, COUNT(*) FILTER (WHERE wkt AND spin) AS spin
+            FROM (SELECT p_match, batruns, bowl_kind = 'spin bowler' AS spin,
+                         LOWER(out) = 'true' AND LOWER(dismissal) IN ('bowled', 'caught', 'leg before wicket', 'lbw', 'stumped', 'hit wicket') AS wkt
+                  FROM delivery_details WHERE match_date >= :s AND match_date <= :e) x GROUP BY 1)
+        SELECT m.venue, COUNT(*) AS n, COUNT(m.winner) AS won, SUM(b.runs) AS runs, SUM(b.wickets) AS wickets, SUM(b.spin) AS spin
+        FROM matches m JOIN b ON b.p_match = m.id WHERE m.winner IS NOT NULL OR m.outcome->>'result' IS NOT NULL GROUP BY 1"""),
+        {"s": ctx.start.isoformat(), "e": ctx.end.isoformat()}).mappings().all()
+    aliases = set(ctx.venue_aliases) | {ctx.venue}
+    keys = ("n", "won", "runs", "wickets", "spin")
+    me = {k: int(sum(r[k] or 0 for r in rows if r["venue"] in aliases)) for k in keys}
+    others = [{k: int(r[k] or 0) for k in keys} for r in rows if r["venue"] not in aliases and r["n"] >= TEST_MIN_GROUND]
+    if me["n"] < TEST_MIN_GROUND or not me["wickets"] or len(others) < 3:
+        return None
+
+    def rank(value):
+        mine = value(me)
+        return {"value": round(mine, 1), "rank": 1 + sum(1 for g in others if g["wickets"] and value(g) > mine), "of": len(others) + 1}
+
+    return {"label": "Test grounds", "matches": me["n"], "won": me["won"], "average": rank(lambda g: g["runs"] / g["wickets"]),
+            "result": rank(lambda g: 100 * g["won"] / g["n"]), "spin": rank(lambda g: 100 * g["spin"] / g["wickets"])}
+
+
+def test_leaders(ctx) -> Dict[str, Any]:
+    from services.query_builder_v2 import run_deliveries_query
+
+    def run(group, persp, min_balls):
+        return run_deliveries_query(ctx.db, venue=ctx.venue, start_date=ctx.start, end_date=ctx.end, fmt="TEST", group_by=[group],
+                                    metrics_perspective=persp, min_balls=min_balls, limit=1000)["data"]
+    bat = sorted(run("batter", "batting", TEST_BAT_BALLS), key=lambda r: -(r["runs"] or 0))[:LEADERS]
+    bowl = sorted(run("bowler", "bowling", TEST_BOWL_BALLS), key=lambda r: (-(r["wickets"] or 0), r["runs"] or 0))[:LEADERS]
+    return {
+        "bat": [{"name": r["batter"], "runs": r["runs"], "balls": r["balls"], "outs": r["wickets"],
+                 "average": round(r["average"], 1) if r.get("average") else None} for r in bat],
+        "bowl": [{"name": r["bowler"], "wickets": r["wickets"], "balls": r["balls"],
+                  "average": round(r["runs"] / r["wickets"], 1) if r["wickets"] else None} for r in bowl if r["wickets"]],
+        "min_balls": {"bat": TEST_BAT_BALLS, "bowl": TEST_BOWL_BALLS},
+    }
+
+
+def build_test_page(db, venue: str, period: str, start_date: Optional[date], end_date: Optional[date]) -> Dict[str, Any]:
+    """The Test version: the Test preview's ground cards (preview_cards/red_ball.py), ranked and led by Test measures."""
+    from database import format_tables
+    from services.player_identity import drop_obvious_sides
+    from services.preview_cards import build_story
+    from services.preview_cards.red_ball import RED_BALL_GROUND, ground_tests
+
+    today = date.today()
+    start = start_date or (date(1999, 1, 1) if period == "career" else date(today.year - TEST_YEARS, 1, 1))
+    with format_tables(db, "TEST"):
+        ctx = _ctx(db, venue, "TEST", start, end_date or today)
+        story = build_story(ctx, registry=list(RED_BALL_GROUND))
+        cards = [c for ch in story["chapters"] if ch["id"] == "ground" for c in ch["cards"]]
+        tests = ground_tests(ctx)
+        sides = Counter(t for m in tests for t in (m["team1"], m["team2"]))
+        home = next((t for t, c in sides.most_common(1) if len(tests) > 1 and c > len(tests) / 2), None)
+        return {
+            "venue": venue, "format": "TEST", "period": period, "version": PAGE_VERSION,
+            "window": {"start_date": ctx.start.isoformat(), "end_date": ctx.end.isoformat()},
+            "matches": len(tests), "identity": {"city": None, "home": home}, "par": None,
+            "ranks": test_ranks(db, ctx) if tests else None, "cards": [drop_obvious_sides(c, []) for c in cards],
+            "leaders": test_leaders(ctx) if tests else None,
+        }
+
+
 def identity(db, ctx) -> Dict[str, Any]:
     names = list(set(ctx.venue_aliases) | {ctx.venue})
     # matches.city holds the country for some recent matches ("India"): the latest name that isn't a country.
@@ -150,6 +224,8 @@ def build_page(db, venue: str, fmt: str = "T20", period: str = "recent", start_d
                end_date: Optional[date] = None) -> Dict[str, Any]:
     from services.player_verdict import default_window
 
+    if fmt == "TEST":
+        return build_test_page(db, venue, period, start_date, end_date)
     start, end = default_window(fmt, period=period)
     ctx = _ctx(db, venue, fmt, start_date or start, end_date or end)
     cards = _cards(ctx)

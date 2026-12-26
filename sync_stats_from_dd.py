@@ -356,7 +356,11 @@ class StatsFromDeliveryDetails:
 
         batting_count, bowling_count = 0, 0
         
-        for innings in [1, 2]:
+        # Two innings, four in a Test. Not "every innings we have": a T20's third and fourth are Super Overs.
+        from format_config import get_format
+
+        innings_count = get_format(deliveries[0].get('format'), deliveries[0].get('gender')).innings_count
+        for innings in range(1, innings_count + 1):
             innings_dels = [d for d in deliveries if d['innings'] == innings]
             if not innings_dels:
                 continue

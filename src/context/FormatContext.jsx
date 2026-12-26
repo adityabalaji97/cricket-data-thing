@@ -102,8 +102,9 @@ const buildContextValue = ({ formats, loading, active, selectFormat }) => ({
   // For endpoints that require a single real format. ELO, phase benchmarks and anything
   // resolving a FormatSpec cannot accept 'ALL' -- get_format('ALL') raises -- so those
   // callers use this and fall back to men's T20 rather than 500.
+  // Tests too: only the query page has them so far, and the choice made there persists (previews answer 422 for a Test).
   pinnedFormatParams: {
-    format: active?.format && active.format !== 'ALL' ? active.format : 'T20',
+    format: active?.format && !['ALL', 'TEST'].includes(active.format) ? active.format : 'T20',
     gender: active?.gender || 'male',
   },
   isAllFormats: (active?.format || 'T20') === 'ALL',

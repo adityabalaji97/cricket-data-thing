@@ -702,7 +702,7 @@ const VenueNotes = ({
         if (selectedTeam2?.full_name) params.set('team2', selectedTeam2.full_name);
         if (dayNightFilter && dayNightFilter !== 'all') params.set('dayNight', dayNightFilter);
         params.set('autoload', 'true');
-        if (activeFormat?.slug && activeFormat.slug !== 'all') params.set('fmt', activeFormat.slug);
+        if (activeFormat?.slug && !['all', 'mens-test'].includes(activeFormat.slug)) params.set('fmt', activeFormat.slug);
         return `${window.location.origin}/venue?${params.toString()}`;
     }, [venue, selectedTeam1?.full_name, selectedTeam2?.full_name, dayNightFilter, activeFormat?.slug]);
     const isT20Preview = pinnedFormatParams.format === 'T20' && pinnedFormatParams.gender === 'male';

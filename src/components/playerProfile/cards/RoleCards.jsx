@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { colors, fonts } from '../../../theme/hindsightDark';
 import ProfileCard from './ProfileCard';
@@ -7,6 +7,9 @@ import config from '../../../config';
 // The role cards below the verdict and "plays like" (PROFILE_SIMPLIFY_PLAN.md P3-P5), drawn from GET
 // /player/{name}/cards for the verdict's window. Batters: his start, where he scores, against each bowling type, how
 // he gets out. Bowlers: where he bowls, by phase, right- v left-handers, how he takes wickets.
+
+// The cards' format: a Test reads by average and has its own phases.
+const CardFormat = createContext('T20');
 
 const LIME = colors.accent;
 const RED = colors.red;
@@ -179,9 +182,10 @@ export const ScoringWheel = ({ zones, hand, strikeRate, faster = BLUE, slower = 
 // ---- the wheel's own filters (a gear on the card: phase, pace or spin, a bowling type) ----------------------------
 
 const PHASE_OPTS = [['', 'All overs'], ['powerplay', 'Powerplay'], ['middle', 'Middle'], ['death', 'Death']];
+const TEST_PHASE_OPTS = [['', 'All overs'], ['new_ball', 'New ball'], ['old_ball', 'Old ball'], ['second_new_ball', 'Second new ball']];
 const BOWL_OPTS = [['', 'All bowling'], ['kind:pace', 'Pace'], ['kind:spin', 'Spin'],
   ...['Right-arm pace', 'Left-arm pace', 'Off-spin', 'Leg-spin', 'Left-arm orthodox', 'Left-arm wrist spin'].map((f) => [`family:${f}`, f])];
-const PHASE_WORDS = { powerplay: 'powerplay', middle: 'middle overs', death: 'death overs' };
+const PHASE_WORDS = { powerplay: 'powerplay', middle: 'middle overs', death: 'death overs', new_ball: 'new ball', old_ball: 'old ball', second_new_ball: 'second new ball' };
 const HAND_OPTS = [['', 'All batters'], ['RHB', 'Right-handers'], ['LHB', 'Left-handers']];
 const HAND_WORDS = { RHB: 'right-handers', LHB: 'left-handers' };
 
@@ -217,7 +221,7 @@ const FilterIcon = ({ open, active, onClick }) => (
 const FilterPanel = ({ filter, setFilter, bowling, hands, bowlOpts }) => (
   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, p: 1, borderRadius: '12px', bgcolor: colors.surface2 }}>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-      {PHASE_OPTS.map(([v, l]) => <Pill key={l} on={filter.phase === v} onClick={() => setFilter({ ...filter, phase: v })}>{l}</Pill>)}
+      {(useContext(CardFormat) === 'TEST' ? TEST_PHASE_OPTS : PHASE_OPTS).map(([v, l]) => <Pill key={l} on={filter.phase === v} onClick={() => setFilter({ ...filter, phase: v })}>{l}</Pill>)}
     </Box>
     {hands && (
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -289,10 +293,26 @@ export const ScoringAreasCard = ({ player, zones, hand, strikeRate, boundary, ca
   );
 };
 
+/** Tests: who gets him out. His average against each bowling family; five dismissals or more. */
+const TestFamilies = ({ player, families }) => {
+  const rows = families.filter((f) => f.outs >= 5);
+  if (!rows.length) return null;
+  const low = rows.reduce((a, b) => (b.average < a.average ? b : a)); const high = rows.reduce((a, b) => (b.average > a.average ? b : a));
+  return (
+    <ProfileCard id="bowling-types" title="Who to bowl to him" player={player} note="Average against each type · out 5+ times">
+      <BarRows format={(v) => v.toFixed(1)}
+        rows={rows.map((f) => ({ label: f.family, value: f.average, detail: `${Number(f.runs).toLocaleString('en-US')} runs · ${f.outs} out`,
+          colour: rows.length < 2 ? SLATE : f === high ? LIME : f === low ? RED : SLATE }))} />
+    </ProfileCard>
+  );
+};
+
 /** Who to bowl to him: strike rate against each of six bowling families, and against his own; fastest in lime,
  * slowest in red. The bowler's type, not the variation (we don't have slower balls or googlies). */
 export const FamiliesCard = ({ player, families, strikeRate }) => {
+  const test = useContext(CardFormat) === 'TEST';
   if (!families?.length) return null;
+  if (test) return <TestFamilies player={player} families={families} />;
   const best = families.reduce((a, b) => (b.strike_rate > a.strike_rate ? b : a));
   const worst = families.reduce((a, b) => (b.strike_rate < a.strike_rate ? b : a));
   return (
@@ -547,20 +567,23 @@ const PitchView = ({ player, cells, economy, action, panel, filtered, noteOverri
   );
 };
 
-const PHASE_NAMES = { powerplay: 'Powerplay', middle: 'Middle', death: 'Death' };
+const PHASE_NAMES = { powerplay: 'Powerplay', middle: 'Middle', death: 'Death', new_ball: 'New ball', old_ball: 'Old ball', second_new_ball: '2nd new ball' };
+const bowlAverage = (r) => (r.wickets ? r.runs / r.wickets : null);
 
 /** Economy, dots and false shots forced in each phase; the phase with the most false shots outlined. */
 export const PhaseCard = ({ player, phases }) => {
+  const test = useContext(CardFormat) === 'TEST';
   if (!phases?.length) return null;
   const withFs = phases.filter((p) => p.false_shots !== null && p.false_shots !== undefined);
   const best = withFs.length ? withFs.reduce((a, b) => (b.false_shots > a.false_shots ? b : a)) : null;
   return (
-    <ProfileCard id="phases" title="By phase" player={player} note={withFs.length ? 'False shots: edges, misses, mistimed' : null}>
+    <ProfileCard id="phases" title="By phase" player={player} note={test ? 'Bowling average' : withFs.length ? 'False shots: edges, misses, mistimed' : null}>
       <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))`, gap: 1 }}>
         {phases.map((p) => (
           <Box key={p.phase} sx={{ border: `1px solid ${p === best ? LIME : colors.borderStrong}`, borderRadius: '14px', p: 1.25 }}>
             <Box sx={{ ...mono, fontSize: 11,   color: colors.textLo }}>{PHASE_NAMES[p.phase] || p.phase}</Box>
-            <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 26, lineHeight: 1.1 }}>{p.economy.toFixed(1)}</Box>
+            <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 26, lineHeight: 1.1 }}>{test ? (bowlAverage(p)?.toFixed(1) ?? '–') : p.economy.toFixed(1)}</Box>
+            {test && <Box sx={{ fontSize: 11.5, color: colors.textLo, lineHeight: 1.35, whiteSpace: 'nowrap' }}>{`${p.wickets} wickets`}</Box>}
             <Box sx={{ fontSize: 11.5, color: colors.textLo, lineHeight: 1.35, whiteSpace: 'nowrap' }}>{`${Math.round(p.dot_percentage)}% dots`}</Box>
             {p.false_shots !== null && p.false_shots !== undefined && (
               <Box sx={{ fontSize: 11.5, color: colors.textLo, lineHeight: 1.35, whiteSpace: 'nowrap' }}>{`${Math.round(p.false_shots)}% false shots`}</Box>
@@ -574,15 +597,17 @@ export const PhaseCard = ({ player, phases }) => {
 
 /** Economy to right- and left-handers. */
 export const HandsCard = ({ player, hands }) => {
-  if (!hands || hands.length < 2) return null;
-  const better = hands.reduce((a, b) => (b.economy < a.economy ? b : a));
+  const test = useContext(CardFormat) === 'TEST';
+  if (!hands || hands.length < 2 || (test && hands.some((h) => !h.wickets))) return null;
+  const rate = (h) => (test ? bowlAverage(h) : h.economy);
+  const better = hands.reduce((a, b) => (rate(b) < rate(a) ? b : a));
   const names = { RHB: 'Right-handers', LHB: 'Left-handers' };
   return (
-    <ProfileCard id="hands" title="Right- v left-handers" player={player} note="Runs an over">
+    <ProfileCard id="hands" title="Right- v left-handers" player={player} note={test ? 'Bowling average' : 'Runs an over'}>
       <BarRows format={(v) => v.toFixed(1)}
         rows={['RHB', 'LHB'].map((h) => hands.find((x) => x.hand === h)).filter(Boolean).map((h) => ({
           label: names[h.hand], detail: `${h.balls} balls · ${h.wickets} wkts · ${Math.round(h.dot_percentage)}% dots`,
-          value: h.economy, colour: h === better ? LIME : SLATE }))} />
+          value: rate(h), colour: h === better ? LIME : SLATE }))} />
     </ProfileCard>
   );
 };
@@ -760,7 +785,9 @@ export const ShotsAgainstCard = ({ player, rows, srAgainst, query }) => {
 };
 
 /** The batter's or bowler's four cards. */
-export const RoleCardSet = ({ role, player, data, hand, query }) => {
+export const RoleCardSet = ({ fmt = 'T20', ...rest }) => <CardFormat.Provider value={fmt}><Cards {...rest} /></CardFormat.Provider>;
+
+const Cards = ({ role, player, data, hand, query }) => {
   if (!data) return null;
   if (role === 'bat') {
     const h = data.hand || hand;

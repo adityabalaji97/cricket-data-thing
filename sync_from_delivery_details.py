@@ -205,7 +205,8 @@ class DeliveryDetailsSync:
 
         # The feed leaves the winner blank or "-" for a tie, a no-result or a match it caught unfinished: no winner
         # (services/match_results.py records what happened from ESPN), never "-" as a team that won.
-        winner = clean_winner(first_row.winner)
+        # A match loaded while it was being played has the winner only on the balls added once it was over, so any row counts.
+        winner = next((w for w in (clean_winner(row.winner) for row in reversed(rows)) if w), None)
 
         match_data = {
             'id': match_id,

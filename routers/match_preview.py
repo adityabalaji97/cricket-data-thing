@@ -348,7 +348,7 @@ def get_match_preview_cards(
     include_international: bool = Query(True),
     top_teams: int = Query(20, ge=1, le=50),
     day_or_night: Optional[str] = Query(None, pattern="^(day|night)$"),
-    format: Literal["T20", "ODI"] = Query("T20", description="Cricket format (women's previews are not built yet)"),
+    format: Literal["T20", "ODI", "TEST"] = Query("T20", description="Cricket format (women's previews are not built yet)"),
     team1_short: Optional[str] = Query(None, description="Short label for team 1 on the cards, e.g. MI"),
     team2_short: Optional[str] = Query(None, description="Short label for team 2 on the cards"),
     db: Session = Depends(get_session),

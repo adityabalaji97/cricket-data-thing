@@ -63,8 +63,10 @@ export const perspectiveOf = (filters, groupBy) => {
   return bowlingSide && !battingSide ? 'bowl' : 'bat';
 };
 
-const measureFor = (perspective, groupBy) => {
+// A Test batter is judged on his average, and it's the one that compares across formats; a T20's strike rate stays.
+const measureFor = (perspective, groupBy, fmt) => {
   if ((groupBy || []).some((g) => ['match_id', 'innings', 'match_date'].includes(g))) return 'runs';
+  if (perspective !== 'bowl' && ['TEST', 'ALL'].includes(fmt)) return 'average';
   return perspective === 'bowl' ? 'economy' : 'strike_rate';
 };
 
@@ -74,7 +76,7 @@ export const rowLabel = (row, groupBy) => (groupBy || [])
     const v = row[g];
     if (g === 'line') return LINE_WORDS[v] || v;
     if (g === 'length') return LENGTH_WORDS[v] || v;
-    if (['bowl_kind', 'phase', 'wagon_zone', 'shot', 'bat_hand'].includes(g)) {
+    if (['bowl_kind', 'phase', 'wagon_zone', 'shot', 'bat_hand', 'innings', 'format'].includes(g)) {
       const w = valueWords(g, v); return g === 'bowl_kind' ? w.replace(/^v /, '') : w;
     }
     return v == null || v === '' ? '–' : String(v);
@@ -108,7 +110,7 @@ const subjectOf = (filters) => {
 export const ASKABLE = ['wickets', 'economy', 'strike_rate', 'average', 'dot_percentage', 'boundary_percentage', 'runs_per_innings',
   'impact', 'wpa', 'raa'];
 
-export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null) => {
+export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null, fmt = 'T20') => {
   // A group with one value across every row (by batter when the question names one batter) says nothing: drop it.
   const g0 = groupBy || [];
   const g = g0.length > 1 ? g0.filter((k) => new Set((data || []).map((r) => r[k])).size > 1) : g0;
@@ -116,7 +118,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null)
   // A count (wickets) ranks people; across categories (pace v spin) it mostly measures who bowled more, so a rate.
   const rankedShape = g.length === 1 && RANKED.includes(g[0]);
   const asked = ASKABLE.includes(measure) && (measure !== 'wickets' || rankedShape) ? measure : null;
-  const mKey = asked || measureFor(persp, g);
+  const mKey = asked || measureFor(persp, g, fmt);
   const M = MEASURES[mKey];
   // Runs an innings from the bowling side are runs conceded: lower is better.
   const lowerBetter = M.better === 'lower' || (mKey === 'runs_per_innings' && persp === 'bowl');
@@ -264,8 +266,9 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null)
 
   // A few categories (phase, pace or spin, length...): bars.
   if (g.length === 1 && all.length <= 12) {
-    const order = { powerplay: 0, middle: 1, death: 2 };
-    const rows = [...all].sort((a, b) => (g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9) : b.balls - a.balls));
+    const order = { powerplay: 0, middle: 1, death: 2, new_ball: 0, old_ball: 1, second_new_ball: 2 };
+    const rows = [...all].sort((a, b) => (g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9)
+      : g[0] === 'innings' ? a.innings - b.innings : b.balls - a.balls));
     const best = rows.reduce((p, r) => ((lowerBetter ? metricOf(r, mKey) < metricOf(p, mKey) : metricOf(r, mKey) > metricOf(p, mKey)) ? r : p), rows[0]);
     const worst = rows.reduce((p, r) => ((lowerBetter ? metricOf(r, mKey) > metricOf(p, mKey) : metricOf(r, mKey) < metricOf(p, mKey)) ? r : p), rows[0]);
     const lab = (r) => rowLabel(r, g);

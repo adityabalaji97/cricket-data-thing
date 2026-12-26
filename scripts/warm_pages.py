@@ -67,11 +67,13 @@ def main() -> int:
 
     db = next(get_session())
     grounds, sides, ipl_grounds, ipl_sides = recent(db, args.days)
-    venues, teams = [], []
+    venues, teams, tests = [], [], []
     now = datetime.now(timezone.utc)
     try:
-        for f in fetch_upcoming_fixtures(30):
+        for f in fetch_upcoming_fixtures(30, tests=True):
             start = f.get("start_utc")
+            if start and f.get("format") == "TEST" and (f.get("is_live") or datetime.fromisoformat(start) > now):
+                tests.append(f.get("venue"))
             if not start or f.get("format") != "T20":
                 continue
             if now < datetime.fromisoformat(start) <= now + timedelta(hours=args.hours):
@@ -96,14 +98,18 @@ def main() -> int:
     from itertools import zip_longest
 
     pairs = zip_longest([("venue", v) for v in venues], [("team", t) for t in teams])
-    queue = [x for pair in pairs for x in pair if x]
+    # The grounds of the Tests being played or coming up, first: a handful at most.
+    queue = [("test", v) for v in dict.fromkeys(tests) if v] + [x for pair in pairs for x in pair if x]
     for kind, name in queue:
         if time.time() - t0 > args.max_minutes * 60:
             log.info("stopping at %d minutes", args.max_minutes)
             break
         t = time.time()
         try:
-            (venue_page if kind == "venue" else team_page)(db, name, wait=True)
+            if kind == "test":
+                venue_page(db, name, fmt="TEST", wait=True)
+            else:
+                (venue_page if kind == "venue" else team_page)(db, name, wait=True)
             built += 1
             log.info("%s %s: %.0fs", kind, name, time.time() - t)
         except Exception as exc:

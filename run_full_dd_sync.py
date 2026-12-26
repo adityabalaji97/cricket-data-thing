@@ -80,7 +80,7 @@ def run_sync_pipeline(confirm=False, limit=None, skip_elo=False, dry_run=False):
             res = resolve(db, days=30, dry_run=dry_run)
         if res["checked"]:
             print(f"  🤝 Results without a winner: {res['checked']} checked, {len(res['tie_eliminator'])} Super Over, "
-                  f"{len(res['tie'])} tied, {len(res['no_result'])} no result, {len(res['unclear'])} unclear")
+                  f"{len(res['tie'])} tied, {len(res['no_result'])} no result, {len(res['draw'])} drawn, {len(res['unclear'])} unclear")
     except Exception as exc:  # noqa: BLE001
         print(f"  ⚠️  Result lookup failed: {exc!r}")
 

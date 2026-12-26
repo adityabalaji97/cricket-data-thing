@@ -488,7 +488,7 @@ def get_available_columns(
             "team_innings_filter_columns": list(_TEAM_INNINGS_FILTERS),
 
             "query_mode_options": ["delivery", "batting_stats", "bowling_stats"],
-            "match_outcome_options": ["win", "loss", "tie", "no_result"],
+            "match_outcome_options": ["win", "loss", "draw", "tie", "no_result"] if format in ("TEST", "ALL") else ["win", "loss", "tie", "no_result"],
             "chase_outcome_options": ["win", "loss", "tie", "no_result"],
             "toss_decision_options": get_values("toss_decision") or ["bat", "field"],
             

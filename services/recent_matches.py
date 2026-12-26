@@ -76,6 +76,8 @@ def _balls_to_overs(balls: int) -> str:
 
 
 def _score_label(score: Optional[Dict[str, Any]]) -> Optional[str]:
+    if score and score.get("line"):  # a Test: the side's innings together
+        return score["line"]
     if not score:
         return None
     return f"{score['runs']}/{score['wickets']} ({score['overs']})"
@@ -177,7 +179,7 @@ def _competition_stats_from_rows(rows: List[Any]) -> Dict[str, Dict[str, Any]]:
         stats[key] = {
             "competition": key,
             "competition_key": key,
-            "competition_display": _display_competition(key, is_t20i=is_t20i),
+            "competition_display": key if is_t20i else _display_competition(key),
             "match_type": row.match_type,
             "match_count": match_count,
             "earliest_date": _iso_date(earliest_date),
@@ -305,6 +307,13 @@ def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
     if not rows:
         return {}
 
+    tests = [row for row in rows if getattr(row, "format", None) == "TEST"]
+    if tests:
+        from services.test_matches import card_summaries
+
+        others = [row for row in rows if getattr(row, "format", None) != "TEST"]
+        return {**_score_summaries_for_rows(db, others), **card_summaries(db, tests)}
+
     details_ids = [row.id for row in rows if row.date and row.date >= DETAILS_START_DATE]
     legacy_ids = [row.id for row in rows if not row.date or row.date < DETAILS_START_DATE]
     by_match: Dict[str, List[Dict[str, Any]]] = {}
@@ -374,9 +383,9 @@ def _team_filter_options(db, base_where: str, params: Dict[str, Any]) -> List[Di
     rows = db.execute(text(f"""
         SELECT DISTINCT team
         FROM (
-            SELECT m.team1 AS team FROM matches m WHERE {base_where}
+            SELECT m.team1 AS team FROM every_match m WHERE {base_where}
             UNION
-            SELECT m.team2 AS team FROM matches m WHERE {base_where}
+            SELECT m.team2 AS team FROM every_match m WHERE {base_where}
         ) teams
         WHERE team IS NOT NULL
         ORDER BY team
@@ -601,7 +610,7 @@ def get_recent_matches_discover_service(
                 COUNT(*) AS match_count,
                 MIN(m.date) AS earliest_date,
                 MAX(m.date) AS latest_date
-            FROM matches m
+            FROM every_match m
             WHERE m.match_type = 'international'
               AND m.team1 = ANY(:international_teams)
               AND m.team2 = ANY(:international_teams)
@@ -616,7 +625,7 @@ def get_recent_matches_discover_service(
                 COUNT(*) AS match_count,
                 MIN(m.date) AS earliest_date,
                 MAX(m.date) AS latest_date
-            FROM matches m
+            FROM every_match m
             WHERE m.match_type = 'league'
               AND m.competition IS NOT NULL
             GROUP BY
@@ -663,7 +672,7 @@ def get_recent_matches_discover_service(
                         m.match_type,
                         m.format,
                         CASE WHEN m.match_type = 'international' THEN 1 ELSE 2 END AS priority
-                    FROM matches m
+                    FROM every_match m
                     WHERE {filtered_base_where}
                 ),
                 ranked AS (
@@ -783,7 +792,7 @@ def get_recent_matches_discover_service(
 
         where_clause = " AND ".join([f"({comp_clause})", *date_clauses, *team_clauses])
         params = {**params, **date_params, **team_params}
-        total_query = text(f"SELECT COUNT(*) FROM matches m WHERE {where_clause}")
+        total_query = text(f"SELECT COUNT(*) FROM every_match m WHERE {where_clause}")
         total = db.execute(total_query, params).scalar() or 0
 
         flat_query = text(f"""
@@ -800,8 +809,9 @@ def get_recent_matches_discover_service(
                     WHEN m.competition = ANY(:ipl_competitions) THEN 'IPL'
                     ELSE m.competition
                 END AS competition,
-                m.match_type
-            FROM matches m
+                m.match_type,
+                m.format
+            FROM every_match m
             WHERE {where_clause}
             ORDER BY m.date DESC NULLS LAST, m.id DESC
             LIMIT :limit OFFSET :offset

@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from services.test_matches import followed_on, fourth_innings_target, innings_declared, result_text as test_result_text
 from services.bowler_types import BOWL_STYLE_CATEGORY_SQL
 from services.metrics import sql_defs
 from services.query_builder_v2 import get_legacy_bowler_style_sql, get_legacy_bowl_kind_sql
@@ -27,10 +28,13 @@ def phase_meta_for(fmt: str = "T20", gender: str = "male") -> Dict[str, Dict[str
     """
     from services.analytics_common import phase_bounds
 
-    return {
+    meta = {
         phase.key: {"label": phase.label, "overs": phase.display_overs}
         for phase in phase_bounds(fmt, gender)
     }
+    if fmt == "TEST":  # the old ball comes back after over 100 (analytics_common.phase_case_sql)
+        meta["middle"]["overs"], meta["death"]["overs"] = "21-80, 101+", "81-100"
+    return meta
 
 
 PHASE_META = phase_meta_for()
@@ -83,6 +87,13 @@ ZONE_ANGLES = {
     8: 270,
 }
 def get_match_scorecard_service(match_id: str, min_balls: int, db: Session) -> Dict[str, Any]:
+    from database import format_tables, match_format
+
+    with format_tables(db, match_format(db, match_id)):
+        return _build_scorecard(match_id, min_balls, db)
+
+
+def _build_scorecard(match_id: str, min_balls: int, db: Session) -> Dict[str, Any]:
     min_balls = max(1, int(min_balls or 1))
     match = _fetch_match(match_id, db)
     if not match:
@@ -113,6 +124,8 @@ def get_match_scorecard_service(match_id: str, min_balls: int, db: Session) -> D
     if not innings:
         raise HTTPException(status_code=404, detail=f"No delivery data found for match: {match_id}")
 
+    if fmt == "TEST" and use_details:
+        _finish_test(match, innings)
     capabilities = _capabilities_for_source(data_source, innings)
     warnings = []
     if basic_data:
@@ -173,6 +186,7 @@ def data_source_for_match_date(
 def _format_match(match: Dict[str, Any], innings: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "id": match.get("id"),
+        "format": match.get("format") or "T20",
         "date": match.get("date").isoformat() if match.get("date") else None,
         "competition": match.get("competition"),
         "event_name": match.get("event_name"),
@@ -264,7 +278,42 @@ def _build_details_innings(match_id: str, min_balls: int, db: Session, fmt: str 
             "bowling": bowling_rows,
             "worm": worms.get(inns, []),
         })
+    if fmt == "TEST":
+        _dress_test_innings(out)
     return out
+
+
+def _dress_test_innings(innings: List[Dict[str, Any]]) -> None:
+    """What a Test's innings need that a one-innings game's don't: which of the side's two it is, a worm that stops where
+    the innings did, a target only for a chase (the feed fills it in on every ball), and Test economy colours."""
+    from format_config import get_format
+
+    good, poor = get_format("TEST").econ_bands
+    seen: Dict[str, int] = {}
+    for index, item in enumerate(innings):
+        score = item["score"]
+        seen[score["team"]] = score["team_innings"] = seen.get(score["team"], 0) + 1
+        score["target"] = fourth_innings_target([i["score"] for i in innings]) if index == 3 else None
+        item["worm"] = item["worm"][:-(-score["balls"] // 6)] or item["worm"][:1]
+        for bowler in item["bowling"]:
+            for rows in (bowler.get("breakdowns") or {}).values():
+                for row in (rows.get("rows") or []) if isinstance(rows, dict) else rows or []:
+                    if isinstance(row, dict) and "bar_color" in row:
+                        row["bar_color"] = _econ_color(row["econ"], good, poor)
+                        row["bar_pct"] = min(100, round(row["econ"] / 7.0 * 100))
+
+
+def _finish_test(match: Dict[str, Any], innings: List[Dict[str, Any]]) -> None:
+    """Marks declared and follow-on innings, once the match row (which holds Cricsheet's declarations) is known."""
+    outcome = match.get("outcome") if isinstance(match.get("outcome"), dict) else {}
+    over = bool(match.get("winner") or outcome.get("result"))
+    follow_on = followed_on([i["score"]["team"] for i in innings])
+    for index, item in enumerate(innings):
+        score = item["score"]
+        # The last innings of a match still going on is just where it has got to.
+        score["declared"] = innings_declared(item["innings"], score["wickets"], index == len(innings) - 1,
+                                             outcome.get("declared") if over else None)
+        score["follow_on"] = follow_on and index == 2
 
 
 def _build_legacy_innings(match_id: str, min_balls: int, db: Session, fmt: str = "T20", gender: str = "male") -> List[Dict[str, Any]]:
@@ -464,6 +513,15 @@ def _details_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str
         ),
         {"match_id": match_id},
     ).mappings().all()
+    # A maiden: six legal balls or more by one bowler in the over, and nothing off them that counts against him.
+    maidens = {(int(r.inns), r.name): int(r.maidens) for r in db.execute(text(f"""
+        SELECT inns, name, COUNT(*) AS maidens FROM (
+            SELECT dd.inns, dd.over, COALESCE(pa.canonical_name, dd.bowl) AS name
+            FROM delivery_details dd LEFT JOIN player_alias_map pa ON LOWER(dd.bowl) = pa.name_key
+            WHERE dd.p_match = :match_id AND dd.bowl IS NOT NULL
+            GROUP BY 1, 2, 3 HAVING {bowl.balls_sum} >= 6 AND {bowl.runs_sum} = 0
+        ) overs GROUP BY 1, 2"""), {"match_id": match_id})}
+    rows = [{**row, "maidens": maidens.get((int(row["innings"]), row["name"]), 0)} for row in rows]
     return _group_bowling_rows(rows)
 
 
@@ -1109,7 +1167,7 @@ def _group_bowling_rows(rows: Iterable[Dict[str, Any]]) -> Dict[int, List[Dict[s
             "name": row["name"],
             "team": row.get("team"),
             "style": row.get("style"),
-            "figures": f"{overs}-0-{runs}",
+            "figures": f"{overs}-{int(row.get('maidens') or 0)}-{runs}",
             "overs": overs,
             "runs": runs,
             "balls": balls,
@@ -1238,7 +1296,23 @@ def _top_performers(innings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 "screen": "bowling",
                 "lens": "batter",
             })
-    return out
+    return _best_per_side(out) if len(innings) > 2 and "team_innings" in innings[0]["score"] else out
+
+
+def _best_per_side(performers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A Test's four innings give eight cards: each side's best innings and best figures of the match say it in four."""
+    def rank(item):
+        if item["kind"] == "top_bat":
+            return int(item["label"].rstrip("*"))
+        wickets, runs = item["label"].split("/")
+        return int(wickets) * 1000 - int(runs)
+
+    best: Dict[tuple, Dict[str, Any]] = {}
+    for item in performers:
+        key = (item["kind"], item["team"])
+        if key not in best or rank(item) > rank(best[key]):
+            best[key] = item
+    return sorted(best.values(), key=lambda item: (item["team"] != performers[0]["team"], item["kind"]))
 
 
 def _build_moment(innings: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -1306,6 +1380,8 @@ def _team_accents(innings: List[Dict[str, Any]]) -> List[Dict[str, str]]:
 def _result_text(match: Dict[str, Any], innings: List[Dict[str, Any]]) -> str:
     winner = match.get("winner")
     outcome = match.get("outcome") or {}
+    if match.get("format") == "TEST":
+        return test_result_text(winner, outcome if isinstance(outcome, dict) else {}, [i["score"] for i in innings])
     if not winner:
         # Ties and no-results keep winner NULL; outcome says which (services/match_results.py).
         result = outcome.get("result") if isinstance(outcome, dict) else None
@@ -1356,10 +1432,12 @@ def _chase_note(
 
     spec = get_format(fmt, gender)
 
-    # Tests have no fixed innings length, so "balls to spare" is meaningless there, and the
-    # target comes from three previous innings rather than one.
+    # A Test's target comes from the three innings before, and there are no balls to spare.
     if spec.balls_per_innings is None:
-        return None
+        target = fourth_innings_target([i["score"] for i in innings])
+        if target is None or target <= 0:
+            return None
+        return f"{'Chased' if innings[3]['score']['runs'] >= target else 'Target'} {target}"
     if len(innings) < spec.chase_innings:
         return None
 
@@ -1383,10 +1461,10 @@ def _econ(runs: int, balls: int) -> float:
     return round(runs * 6.0 / balls, 1) if balls else 0.0
 
 
-def _econ_color(econ: float) -> str:
-    if econ < 7:
+def _econ_color(econ: float, good: float = 7, poor: float = 9) -> str:
+    if econ < good:
         return "#b6f24a"
-    if econ <= 9:
+    if econ <= poor:
         return "#f0b429"
     return "#e5484d"
 

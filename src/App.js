@@ -44,6 +44,7 @@ const QueryPage = lazyWithRetry(() => import('./components/query2/QueryPage'));
 const ComparePage = lazyWithRetry(() => import('./components/pages/ComparePage'));
 const GamesPage = lazyWithRetry(() => import('./components/pages/GamesPage'));
 const ConnectPage = lazyWithRetry(() => import('./components/pages/ConnectPage'));
+const TestPreviewPage = lazyWithRetry(() => import('./components/pages/TestPreviewPage'));
 const VenuesPage = lazyWithRetry(() => import('./components/pages/VenuesPage'));
 const IPLPredictions = lazyWithRetry(() => import('./components/IPLPredictions'));
 const WrappedPage = lazyWithRetry(() => import('./components/wrapped/WrappedPage'));
@@ -237,6 +238,9 @@ const AppContent = () => {
   // A ground with no teams is the venue page (TEAM_VENUE_PLAN.md G2); two teams make it the match preview.
   const venueOnly = location.pathname === '/venue' && Boolean(getQueryParam('venue'))
     && !getQueryParam('team1') && !getQueryParam('team2');
+  // A Test preview is its own page: the classic page behind the T20 and ODI ones is built on two innings.
+  const testPreview = location.pathname === '/venue' && getQueryParam('fmt') === 'mens-test'
+    && Boolean(getQueryParam('venue') && getQueryParam('team1') && getQueryParam('team2'));
 
 
 
@@ -809,7 +813,7 @@ const AppContent = () => {
         <Route path="/g/:id" element={<GraphicPage />} />
         <Route path="/links" element={<IgLinks />} />
         <Route path="/graphics" element={<GraphicsLanding />} />
-        <Route path="/venue" element={venueOnly ? <VenuePage /> : (
+        <Route path="/venue" element={venueOnly ? <VenuePage /> : testPreview ? <TestPreviewPage /> : (
           <Box sx={{ my: { xs: 1.5, md: 3 }, bgcolor: 'background.default', color: 'text.primary' }}>
             {!getQueryParam('venue') && <UpcomingPreviews />}
             <PreviewFilters

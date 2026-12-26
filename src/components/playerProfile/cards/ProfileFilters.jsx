@@ -24,7 +24,7 @@ const Seg = ({ label, options, value, onChange, light }) => (
   </Box>
 );
 
-const ProfileFilters = ({ open, onClose, value, onApply, showScope = true }) => {
+const ProfileFilters = ({ open, onClose, value, onApply, showScope = true, tests = false }) => {
   const [draft, setDraft] = useState(value);
   useEffect(() => { if (open) setDraft(value); }, [open, value]);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
@@ -36,7 +36,7 @@ const ProfileFilters = ({ open, onClose, value, onApply, showScope = true }) => 
       <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: colors.borderStrong, alignSelf: 'center', mb: 1.5 }} />
       <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 20, mb: 1.5 }}>Filters</Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-        <Seg label="Format" value={draft.fmt} onChange={(fmt) => set({ fmt })} options={[['T20', 'T20'], ['ODI', 'ODI']]} />
+        <Seg label="Format" value={draft.fmt} onChange={(fmt) => set({ fmt })} options={[['T20', 'T20'], ['ODI', 'ODI'], ...(tests ? [['TEST', 'Test']] : [])]} />
         <Seg label="Period" light value={draft.period} onChange={(period) => set({ period })}
           options={[['recent', 'Recent'], ['career', 'Career'], ['custom', 'Custom dates']]} />
         {draft.period === 'custom' && (

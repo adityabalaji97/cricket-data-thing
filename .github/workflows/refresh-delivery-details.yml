@@ -102,6 +102,25 @@ jobs:
         continue-on-error: true
         run: python scripts/load_cricsheet.py --days 7
 
+      # Men's Tests, in tables of their own (migration 050): PGOPTIONS points every script here at them. The feed adds a
+      # Test while it's being played, so --grown clears a match that has more balls than its stats before the sync
+      # rebuilds it; --results records draws and Cricsheet's declarations. Never blocks the rest of the run.
+      - name: "Tests (men): load, sync, results"
+        continue-on-error: true
+        env:
+          PGOPTIONS: "-c search_path=tests,public"
+        run: |
+          set -e
+          curl -fsSL -o test_bbb.csv "${{ secrets.DROPBOX_TEST_URL }}"
+          echo "Test CSV: $(du -sh test_bbb.csv | cut -f1)"
+          python scripts/load_delivery_details_pipeline.py --csv test_bbb.csv --format TEST --gender male \
+            --skip-validation --skip-sync
+          rm -f test_bbb.csv
+          python scripts/sync_tests.py --grown
+          python run_full_dd_sync.py --confirm
+          python scripts/sync_tests.py --results
+          python scripts/build_partnership_stands.py
+
       # T20 Primer metrics (Impact, RAA/WAA, win probability, WPA, leverage) for any
       # men's T20 match loaded above that has none yet. Uses the stored model version
       # (ml/models/primer + metric_models) and never refits, so older numbers stay put.
@@ -355,8 +374,8 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # Women's T20 and Test legs are deliberately absent: their data has not
-      # been loaded yet (phases B and C). Adding a leg here is what loads a
+      # A women's T20 leg is deliberately absent: its data has not
+      # been loaded yet (phase B). Adding a leg here is what loads a
       # format for the first time, so do not add one before its chunk is ready.
       # Women's T20 additionally needs the gender-blind middle steps fixed --
       # update_players would create women's players as male. See
@@ -372,7 +391,7 @@ jobs:
           with create_engine(url).connect() as c:
               for row in c.execute(text(
                   "SELECT format, gender, count(*) AS matches, max(date) AS latest "
-                  "FROM matches GROUP BY 1,2 ORDER BY 1,2"
+                  "FROM every_match GROUP BY 1,2 ORDER BY 1,2"
               )):
                   print(f"{row.format}/{row.gender}: {row.matches} matches, latest {row.latest}")
               size = c.execute(text("SELECT pg_database_size(current_database())")).scalar()

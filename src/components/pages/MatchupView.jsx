@@ -38,6 +38,12 @@ const Legend = ({ items }) => (
 const HeadCard = ({ d, A, B }) => {
   const o = d.overall; const u = d.batter_usual;
   const claim = useMemo(() => {
+    if (d.format === 'TEST') {
+      if (!u?.average) return null;
+      if (!o.wickets) return `${call(d.bowler)} hasn't got ${call(d.batter)} out; he averages ${u.average.toFixed(0)} against ${u.against}.`;
+      const gap = o.average / u.average;
+      return `${call(d.batter)} averages ${o.average.toFixed(0)} against ${call(d.bowler)}, ${gap > 1.15 ? 'better than' : gap < 0.87 ? 'worse than' : 'about the same as'} his ${u.average.toFixed(0)} against ${u.against} in general.`;
+    }
     if (!u || !o.strike_rate || !u.strike_rate) return null;
     const diff = o.strike_rate - u.strike_rate;
     const pace = Math.abs(diff) < 8 ? 'at about his usual rate' : diff > 0 ? 'faster than usual' : 'slower than usual';
@@ -58,6 +64,7 @@ const HeadCard = ({ d, A, B }) => {
         <Box component="span" sx={{ fontSize: 17, fontWeight: 500, color: colors.textMed }}>{o.wickets === 1 ? ' out' : ' outs'}</Box>
       </Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '2px 14px', ...mono, fontSize: 12.5, color: colors.textMed }}>
+        {d.format === 'TEST' && o.average != null && <span>{`average ${o.average.toFixed(1)}`}</span>}
         <span>{`SR ${Math.round(o.strike_rate)}`}</span>
         <span>{`${Math.round(o.dot_percentage)}% dots`}</span>
         <span>{`${o.fours} fours · ${o.sixes} sixes`}</span>
@@ -84,6 +91,7 @@ const HeadCard = ({ d, A, B }) => {
 
 // Measures read from the batter's side: is higher good for him?
 const TUG = [
+  ['average', 'Average', true, (v) => v.toFixed(1), 'TEST'],
   ['strike_rate', 'Strike rate', true, (v) => Math.round(v)],
   ['dot_percentage', 'Dot %', false, (v) => `${Math.round(v)}%`],
   ['boundary_percentage', 'Boundary %', true, (v) => `${Math.round(v)}%`],
@@ -95,7 +103,7 @@ const TUG = [
 const UsualCard = ({ d, A, B }) => {
   const o = d.overall; const bu = d.batter_usual; const wu = d.bowler_usual;
   if (!bu || !wu) return null;
-  const rows = TUG.filter(([k]) => [o[k], bu[k], wu[k]].every((v) => v !== null && v !== undefined));
+  const rows = TUG.filter(([k, , , , only]) => (!only || only === d.format) && [o[k], bu[k], wu[k]].every((v) => v !== null && v !== undefined));
   if (!rows.length) return null;
   const W = 343; const H = 18;
   return (
@@ -243,7 +251,7 @@ const YearsCard = ({ d, A, B }) => {
   );
 };
 
-export const matchupQuery = (bat, bowl) => `/query?batters=${encodeURIComponent(bat)}&bowlers=${encodeURIComponent(bowl)}&group_by=line&group_by=length`;
+export const matchupQuery = (bat, bowl, fmt = 'T20') => `/query?batters=${encodeURIComponent(bat)}&bowlers=${encodeURIComponent(bowl)}&group_by=line&group_by=length${{ ODI: '&fmt=mens-odi', TEST: '&fmt=mens-test' }[fmt] || ''}`;
 
 const MatchupView = ({ d, A, B }) => (
   <>

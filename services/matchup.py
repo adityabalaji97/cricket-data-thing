@@ -18,8 +18,8 @@ from typing import Any, Dict, List, Optional
 from services.player_verdict import _num, _query
 from services.query_cache import cached_run
 
-MATCHUP_VERSION = "m1"
-START = date(2005, 1, 1)
+MATCHUP_VERSION = "m2"
+START = date(1999, 1, 1)  # the first Tests; T20s and ODIs start later
 KIND_WORDS = {"pace bowler": "pace", "spin bowler": "spin"}
 HAND_WORDS = {"RHB": "right-handers", "LHB": "left-handers"}
 HOW = {"lbw": "LBW", "leg before wicket": "LBW", "caught and bowled": "Caught and bowled", "hit wicket": "Hit wicket"}
@@ -36,6 +36,7 @@ def _line(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "balls": balls, "runs": runs, "wickets": row.get("wickets") or 0, "innings": row.get("innings_count"),
         "strike_rate": _num(row.get("strike_rate")), "economy": round(runs * 6 / balls, 2) if balls else None,
+        "average": round(runs / row["wickets"], 1) if row.get("wickets") else None,
         "dot_percentage": _num(row.get("dot_percentage")), "boundary_percentage": _num(row.get("boundary_percentage")),
         "false_shot_percentage": _false_shots(row), "balls_per_dismissal": _num(row.get("balls_per_dismissal")),
         "fours": row.get("fours"), "sixes": row.get("sixes"),

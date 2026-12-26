@@ -978,6 +978,7 @@ export const VISUALS = {
   phase_bars: ({ payload }) => <WinningPhases phases={payload.phases} bare />,
   results_split: ({ payload }) => <WinPercentagesPie data={payload} bare />,
   benchmarks: ({ payload }) => <ScoresBarChart data={payload} bare />,
+  result_list: ({ payload }) => <ResultList matches={payload.matches} />,
   recent_results: ({ payload, isMobile }) => <VenueRecentMatches matches={payload.matches} isMobile={isMobile} bare />,
   h2h: ({ payload, isMobile }) => <TeamSplitHeader team1={payload.team1} team2={payload.team2} stats={payload.stats} isMobile={isMobile} bare />,
   form: ({ payload, isMobile }) => (
@@ -991,6 +992,24 @@ export const VISUALS = {
     />
   ),
 };
+
+/** Finished Tests, latest first: both sides' innings, the result, and the way to the scorecard. */
+const ResultList = ({ matches }) => (
+  <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+    {matches.map((m) => (
+      <Box key={m.id} component="a" href={`/scorecard/${m.id}`} data-story-noswipe onClick={(e) => e.stopPropagation()}
+        sx={{ display: 'block', py: 0.9, textDecoration: 'none', color: colors.textHi, borderBottom: `1px solid ${colors.border}`, '&:last-of-type': { borderBottom: 0 } }}>
+        {m.sides.map((s) => (
+          <Box key={s.team} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+            <Typography noWrap sx={{ fontSize: 14, fontWeight: s.won ? 700 : 400, color: s.won ? colors.textHi : colors.textMed }}>{s.team}</Typography>
+            <Typography sx={{ fontFamily: fonts.mono, fontSize: 13, color: s.won ? colors.textHi : colors.textMed, whiteSpace: 'nowrap' }}>{s.score}</Typography>
+          </Box>
+        ))}
+        <Typography noWrap sx={{ fontSize: 11.5, color: colors.textLo }}>{`${m.date.slice(0, 4)} · ${m.result}`}</Typography>
+      </Box>
+    ))}
+  </Box>
+);
 
 /** The info sheet's body: what the chart shows, how to read it, definitions, method. */
 export const InfoBody = ({ info }) => (

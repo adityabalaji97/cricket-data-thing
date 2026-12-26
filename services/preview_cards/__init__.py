@@ -21,12 +21,13 @@ from services.preview_cards.glance import at_a_glance
 from services.preview_cards.ground import GROUND
 from services.preview_cards.spec import CHAPTERS, Card, CardSpec
 from services.preview_cards.players import PLAYERS
+from services.preview_cards.red_ball import RED_BALL
 from services.preview_cards.series import SERIES
 from services.preview_cards.teams import TEAMS
 
 logger = logging.getLogger(__name__)
 
-REGISTRY: List[CardSpec] = [*SERIES, *EXISTING, *GROUND, *TEAMS, *PLAYERS, *FANTASY]
+REGISTRY: List[CardSpec] = [*SERIES, *EXISTING, *GROUND, *TEAMS, *PLAYERS, *FANTASY, *RED_BALL]
 
 # Part of the cached story's key (routers/match_preview.py): bump when any card's logic or copy
 # changes, so a deploy never serves stories built by older code. Data loads expire it on their own.
@@ -35,6 +36,13 @@ STORYLINE_BOOST = 1.25
 
 
 def build_story(ctx: PreviewContext, registry: List[CardSpec] = None) -> Dict[str, Any]:
+    from database import format_tables
+
+    with format_tables(ctx.db, ctx.fmt):  # Tests have tables of their own
+        return _build_story(ctx, registry)
+
+
+def _build_story(ctx: PreviewContext, registry: List[CardSpec] = None) -> Dict[str, Any]:
     cards: List[Card] = []
     for spec in registry or REGISTRY:
         try:
@@ -65,7 +73,7 @@ def build_story(ctx: PreviewContext, registry: List[CardSpec] = None) -> Dict[st
         glance = None
     if glance is not None:
         cards.append(glance)
-    closing = closing_card(cards, {spec.id: spec.question for spec in (registry or REGISTRY)})
+    closing = closing_card(cards, {spec.id: spec.question for spec in (registry or REGISTRY) if ctx.fmt in spec.formats})
     if closing is not None:
         cards.append(closing)
     chapters = []
@@ -119,8 +127,8 @@ def context_from_params(db, params: Dict[str, Any]) -> PreviewContext:
     def day(v):
         return date.fromisoformat(v) if v else None
     fmt = params.get("format") or "T20"
-    if fmt not in ("T20", "ODI"):
-        raise ValueError("format must be T20 or ODI")
+    if fmt not in ("T20", "ODI", "TEST"):
+        raise ValueError("format must be T20, ODI or TEST")
     if not params.get("venue") or not params.get("team1") or not params.get("team2"):
         raise ValueError("venue, team1 and team2 are required")
     if params.get("day_or_night") not in (None, "day", "night"):
@@ -144,10 +152,13 @@ def build_card(ctx: PreviewContext, card_id: str) -> Optional[Tuple[Dict[str, An
                 if card["id"] == card_id:
                     return card, chapter["title"]
         return None
-    spec = next((s for s in REGISTRY if s.id == card_id), None)
+    spec = next((s for s in REGISTRY if s.id == card_id and ctx.fmt in s.formats), None)
     if spec is None:
         return None
-    card = spec.make(ctx)
+    from database import format_tables
+
+    with format_tables(ctx.db, ctx.fmt):
+        card = spec.make(ctx)
     return (card.to_json(), titles[card.chapter]) if card else None
 
 

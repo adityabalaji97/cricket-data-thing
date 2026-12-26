@@ -76,6 +76,8 @@ _COUNTRIES: Set[str] = {team.lower() for team in INTERNATIONAL_TEAMS_RANKED} | {
     # Full members and regulars that appear in the older ODI data but not in the T20 ranking list.
     "bermuda", "canada", "kenya", "hong kong", "jersey", "guernsey", "italy", "denmark",
     "east africa", "west indies", "united arab emirates", "papua new guinea",
+    # The 2005 Super Test in Sydney counts as a Test.
+    "world-xi",
 }
 
 # Competitions seen falling through to the default bucket, so a real gap in the curated maps

@@ -565,6 +565,64 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-26 — Chunk C4 and the profile pages — Claude — Tests across the site (local only)
+
+The audit first: 60 days of use put the query builder (102 people), scorecards (76), profiles (44), previews and venue pages
+(41), team pages (35) and Compare (9) in that order. None of 384 plain-English questions mentioned Tests.
+
+- **Previews**: `services/preview_cards/red_ball.py`, 13 cards with `formats=("TEST",)`, shown by `TestPreviewPage.jsx` (no
+  classic page: it is built on two innings). Ground cards cover 20 years, country records 10, sides 3.
+- **Fixtures**: `fetch_upcoming_fixtures(tests=True)`; off by default, so drafts and social posts never see one. A Test
+  stays listed until ESPN's end date.
+- **Venue page, player profile, Compare (both tabs)**: `format=TEST`. The average leads; no Impact, par or wins added.
+  Career starts in 1999. **Team pages are still T20 and ODI** (its win-loss record reads 0 for Tests), as are the
+  connector's `preview_match` and `player_profile`.
+- **Second new ball = overs 81-100** (and 161-180), then old ball again: the feed doesn't say when a new ball is taken.
+  Overs 101-160 play like the old ball (30.4 runs a wicket, pace 49%, v 26.9 and 71% in 81-100). `phase_case_sql`.
+- **Short names**: `scripts/link_short_names.py --tests` links "SK Warne" to "Shane Warne" by ESPNcricinfo id. Joins 21
+  players' T20 records that were split in two; 131 more show their full name. Run once, after the Tests are loaded.
+- **Fixed**: the load made its own empty `tests.player_aliases`, which hid every short name; `sync_tests.py` now stops if
+  the schema holds a table it shouldn't. A query that names no format still means T20s and ODIs; only `ALL` by name adds Tests.
+
+**Going live, in order**: migration 050; deploy; first load with `PGOPTIONS` (`load_delivery_details_full.py --copy`, then the
+pipeline with `--skip-load --skip-backfill --skip-columns`, `sync_tests.py --results --all`, `build_partnership_stands.py`);
+`link_short_names.py --tests --write` without `PGOPTIONS`; `warm_verdict.py`, or career profiles say "still being built".
+
+### 2026-12-26 — Chunks C0-C3 — Claude — Tests: data, scorecards, query builder, connector (local only)
+
+For India v Australia, first Test 21 January 2027 (Nagpur).
+
+**Tests are in tables of their own** (`tests.matches`, `tests.delivery_details`, ...; migration 050), not the shared ones D1
+planned. With them loaded into the shared tables, every GET endpoint was compared with and without: IPL predictions, team
+form, ratings and match lists picked Tests up, and some queries ran up to 6x slower. About 200 functions name no format.
+Now only a request for Tests reads them (`database.format_tables`, a `SET LOCAL search_path`); scripts use
+`PGOPTIONS='-c search_path=tests,public'`, and the loader refuses a Test file anywhere else. `every_match` is a view over
+both for lists that mix formats. **`format=ALL` in the query builder covers all three**: `format_tables(db, "ALL")` reads
+`every_format`, views over both sets of tables, checked equal to the three formats queried separately in 13 kinds of query.
+Phases and chases follow each ball's own format, and rows that add formats together carry a warning. The query page has an
+All button (always split by format), and "Kohli by format" now switches to it. Nothing outside the query builder sees
+Tests through ALL. Undo: drop the view and both schemas.
+
+**The feed** (`test_bbb.csv`: 1,143 Tests from July 1999, 2.21M balls), checked against Cricsheet's 909: every result the
+same, all 3,377 innings totals within 5 runs (3,330 exact). What it gets wrong, all handled:
+- `bat_out` is false on nine wickets in ten (Joe Root averaged 412); worked out from `p_out` (`striker_out`).
+- No draws or declarations: `scripts/sync_tests.py` records both, declarations from Cricsheet. Without Cricsheet an
+  innings closed at 8 down or fewer is a declaration (true of all 909); at 9 down nothing is claimed.
+- Tests appear while being played, so `--grown` rebuilds one that has more balls than its stats.
+- Six Tests have an unnamed player (`services/delivery_fixes.py`), half have a blank competition, a few thousand balls
+  have lower-case hands and styles, day/session are 0 before 2002.
+- Fours and sixes include overthrows (~1.3% of innings differ from Cricsheet), as our T20 and ODI numbers do.
+
+**First load:** `load_delivery_details_full.py --copy` (5 min, against most of an hour by INSERT) fills the crease columns
+first: the usual four UPDATEs would rewrite 2.2M rows each on a database with a 10 GB cap. Size: 1.75 GB.
+
+**Phases:** new ball 1-20, old ball 21-80, second new ball 81+; the query builder returns `new_ball`, `old_ball`,
+`second_new_ball`. A chase is the fourth innings.
+
+**Also fixed:** maidens were always 0 on every scorecard; the ODI filter's label read "T20I".
+
+**Next:** C4 previews, then player pages, search for Test-only players, and ratings (Elo is computed but shown nowhere).
+
 ### 2026-09-26 — Games v2: Higher or Lower plays all 10; Player Journeys daily across both tables — Claude
 
 * **Higher or Lower**: a wrong call no longer ends the run -- all 10 are played, score N/10,
