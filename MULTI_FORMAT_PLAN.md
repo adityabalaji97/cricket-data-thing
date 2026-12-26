@@ -44,7 +44,7 @@ explicit promotion steps.
 | **C1** | Test config + load | [x] 2026-12-26 (local; not promoted) |
 | **C2** | Query builder Tests | [x] 2026-12-26 (local; not promoted) |
 | **C3** | Scorecard Tests | [x] 2026-12-26 (local; not promoted) |
-| **C4** | Test match preview variant | [ ] |
+| **C4** | Test match preview variant | [x] 2026-12-26 (local; not promoted) |
 | **C5** | Tests ELO + final sweep | [ ] |
 
 ---

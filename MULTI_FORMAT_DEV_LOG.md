@@ -565,6 +565,29 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-26 — Chunk C4 and the profile pages — Claude — Tests across the site (local only)
+
+The audit first: 60 days of use put the query builder (102 people), scorecards (76), profiles (44), previews and venue pages
+(41), team pages (35) and Compare (9) in that order. None of 384 plain-English questions mentioned Tests.
+
+- **Previews**: `services/preview_cards/red_ball.py`, 13 cards with `formats=("TEST",)`, shown by `TestPreviewPage.jsx` (no
+  classic page: it is built on two innings). Ground cards cover 20 years, country records 10, sides 3.
+- **Fixtures**: `fetch_upcoming_fixtures(tests=True)`; off by default, so drafts and social posts never see one. A Test
+  stays listed until ESPN's end date.
+- **Venue page, player profile, Compare (both tabs)**: `format=TEST`. The average leads; no Impact, par or wins added.
+  Career starts in 1999. **Team pages are still T20 and ODI** (its win-loss record reads 0 for Tests), as are the
+  connector's `preview_match` and `player_profile`.
+- **Second new ball = overs 81-100** (and 161-180), then old ball again: the feed doesn't say when a new ball is taken.
+  Overs 101-160 play like the old ball (30.4 runs a wicket, pace 49%, v 26.9 and 71% in 81-100). `phase_case_sql`.
+- **Short names**: `scripts/link_short_names.py --tests` links "SK Warne" to "Shane Warne" by ESPNcricinfo id. Joins 21
+  players' T20 records that were split in two; 131 more show their full name. Run once, after the Tests are loaded.
+- **Fixed**: the load made its own empty `tests.player_aliases`, which hid every short name; `sync_tests.py` now stops if
+  the schema holds a table it shouldn't. A query that names no format still means T20s and ODIs; only `ALL` by name adds Tests.
+
+**Going live, in order**: migration 050; deploy; first load with `PGOPTIONS` (`load_delivery_details_full.py --copy`, then the
+pipeline with `--skip-load --skip-backfill --skip-columns`, `sync_tests.py --results --all`, `build_partnership_stands.py`);
+`link_short_names.py --tests --write` without `PGOPTIONS`; `warm_verdict.py`, or career profiles say "still being built".
+
 ### 2026-12-26 — Chunks C0-C3 — Claude — Tests: data, scorecards, query builder, connector (local only)
 
 For India v Australia, first Test 21 January 2027 (Nagpur).
