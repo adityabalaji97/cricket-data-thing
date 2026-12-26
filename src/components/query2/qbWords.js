@@ -29,7 +29,7 @@ export const GROUP_WORDS = {
   year: 'year', season: 'season', phase: 'phase', bowl_kind: 'pace or spin', bowl_style: 'bowling type', line: 'line', length: 'length',
   wagon_zone: 'scoring zone', venue: 'venue', batter: 'batter', bowler: 'bowler', batting_team: 'batting team', bowling_team: 'bowling team',
   competition: 'competition', country: 'country', shot: 'shot', bat_hand: 'batting hand', innings: 'innings', match_id: 'match',
-  dismissal: 'dismissal', partnership: 'partnership', non_striker: 'partner', match_outcome: 'result', batting_position: 'batting position',
+  format: 'format', dismissal: 'dismissal', partnership: 'partnership', non_striker: 'partner', match_outcome: 'result', batting_position: 'batting position',
   over: 'over', crease_combo: 'batting pair', toss_decision: 'toss',
 };
 
@@ -53,6 +53,7 @@ export const valueWords = (key, v) => {
   if (key === 'phase') return PHASE_WORDS[v] || v;
   if (key === 'wagon_zone') return ZONE_WORDS[v] || `zone ${v}`;
   if (key === 'shot') return SHOT(v);
+  if (key === 'format') return { T20: 'T20s', ODI: 'ODIs', TEST: 'Tests' }[v] || v;
   if (key === 'innings') return `${['1st', '2nd', '3rd', '4th'][Number(v) - 1] || v} innings`;
   if (key === 'bat_hand') return v === 'LHB' ? 'left-handers' : 'right-handers';
   return String(v);

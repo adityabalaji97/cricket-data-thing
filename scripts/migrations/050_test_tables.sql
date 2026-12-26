@@ -3,7 +3,7 @@
 -- saying which format they want; in a shared table they picked Tests up (IPL predictions, team form, ratings) and some
 -- queries ran several times slower. A session reads these by putting `tests` first on its search_path
 -- (database.format_tables, or PGOPTIONS for the scripts). Row ids come from the public sequences, so they stay unique.
--- Undo: DROP VIEW every_match; DROP SCHEMA tests CASCADE;
+-- Undo: DROP VIEW every_match; DROP SCHEMA every_format CASCADE; DROP SCHEMA tests CASCADE;
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS tests;
@@ -31,5 +31,18 @@ CREATE OR REPLACE VIEW public.every_match AS
     UNION ALL
     SELECT id, date, venue, city, event_name, team1, team2, toss_winner, toss_decision, winner, outcome, player_of_match,
            overs, match_type, competition, format, gender, data_source FROM tests.matches;
+
+-- The same table names over both, for a query-builder question across every format: a session reads these with
+-- every_format first on its search_path. A column added to a public table later must be added to its Test twin and here.
+CREATE SCHEMA IF NOT EXISTS every_format;
+CREATE OR REPLACE VIEW every_format.matches AS SELECT * FROM public.matches UNION ALL SELECT * FROM tests.matches;
+CREATE OR REPLACE VIEW every_format.delivery_details AS
+    SELECT * FROM public.delivery_details UNION ALL SELECT * FROM tests.delivery_details;
+CREATE OR REPLACE VIEW every_format.batting_stats AS
+    SELECT * FROM public.batting_stats UNION ALL SELECT * FROM tests.batting_stats;
+CREATE OR REPLACE VIEW every_format.bowling_stats AS
+    SELECT * FROM public.bowling_stats UNION ALL SELECT * FROM tests.bowling_stats;
+CREATE OR REPLACE VIEW every_format.partnership_stands AS
+    SELECT * FROM public.partnership_stands UNION ALL SELECT * FROM tests.partnership_stands;
 
 COMMIT;

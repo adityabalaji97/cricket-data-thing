@@ -100,7 +100,9 @@ def query_team_innings(
         include_international=include_international, top_teams=top_teams, group_by=[], base_params={},
         db=db, day_or_night=day_or_night, fmt=fmt, gender=gender, match_ids=match_ids,
     )
-    if spec.balls_per_innings:
+    if fmt == "ALL":
+        where += " AND (dd.inns <= 2 OR dd.format = 'TEST')"
+    elif spec.balls_per_innings:
         where += " AND dd.inns <= 2"
 
     team = sql_defs.delivery_details_defs(sql_defs.TEAM, "dd")

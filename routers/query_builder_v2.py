@@ -411,8 +411,6 @@ def get_available_columns(
                 for meta_key, entry in metadata.items():
                     if meta_key != key and not meta_key.startswith(f"{key}:"):
                         continue
-                    if ":TEST:" in meta_key:  # a cross-format query holds no Tests (migration 050)
-                        continue
                     raw = entry.get("values")
                     # Not every metadata entry is a list -- some hold a scalar count, and
                     # iterating one raised "'int' object is not iterable" for the whole
@@ -448,7 +446,6 @@ def get_available_columns(
                 entry["values"]
                 for meta_key, entry in metadata.items()
                 if (meta_key == "total_deliveries" or meta_key.startswith("total_deliveries:"))
-                and ":TEST:" not in meta_key
                 and isinstance(entry.get("values"), (int, float))
             )
         else:
@@ -491,7 +488,7 @@ def get_available_columns(
             "team_innings_filter_columns": list(_TEAM_INNINGS_FILTERS),
 
             "query_mode_options": ["delivery", "batting_stats", "bowling_stats"],
-            "match_outcome_options": ["win", "loss", "draw", "tie", "no_result"] if format == "TEST" else ["win", "loss", "tie", "no_result"],
+            "match_outcome_options": ["win", "loss", "draw", "tie", "no_result"] if format in ("TEST", "ALL") else ["win", "loss", "tie", "no_result"],
             "chase_outcome_options": ["win", "loss", "tie", "no_result"],
             "toss_decision_options": get_values("toss_decision") or ["bat", "field"],
             

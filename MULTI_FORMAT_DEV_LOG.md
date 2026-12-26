@@ -574,7 +574,11 @@ planned. With them loaded into the shared tables, every GET endpoint was compare
 form, ratings and match lists picked Tests up, and some queries ran up to 6x slower. About 200 functions name no format.
 Now only a request for Tests reads them (`database.format_tables`, a `SET LOCAL search_path`); scripts use
 `PGOPTIONS='-c search_path=tests,public'`, and the loader refuses a Test file anywhere else. `every_match` is a view over
-both for lists that mix formats. `format=ALL` still means T20 and ODI. Undo: drop the view and the schema.
+both for lists that mix formats. **`format=ALL` in the query builder covers all three**: `format_tables(db, "ALL")` reads
+`every_format`, views over both sets of tables, checked equal to the three formats queried separately in 13 kinds of query.
+Phases and chases follow each ball's own format, and rows that add formats together carry a warning. The query page has an
+All button (always split by format), and "Kohli by format" now switches to it. Nothing outside the query builder sees
+Tests through ALL. Undo: drop the view and both schemas.
 
 **The feed** (`test_bbb.csv`: 1,143 Tests from July 1999, 2.21M balls), checked against Cricsheet's 909: every result the
 same, all 3,377 innings totals within 5 runs (3,330 exact). What it gets wrong, all handled:

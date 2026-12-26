@@ -578,7 +578,7 @@ How to use the tools:
 3. query_cricket_data answers the question. group_by is required (results are aggregated).
    For leaderboards, group by batter or bowler, set
    min_balls (e.g. 120) to drop small samples, and sort_by the metric. Group by "phase" for
-   powerplay/middle/death, "year" for trends, "format" when mixing T20 and ODI.
+   powerplay/middle/death, "year" for trends, "format" when comparing formats.
    The text shows the first 25 rows; every row up to `limit` (max 10,000, page with `offset`)
    follows as CSV (or JSON via result_format). Do arithmetic and statistics on that full block.
    Player names are canonical in every output (one name per player); any spelling works as input.
@@ -597,11 +597,12 @@ How to use the tools:
    rates, pct_200_plus/pct_250_plus, win %): "how often do IPL teams pass 200" = leagues=['IPL'],
    group_by=['season'], dimension_filters=['full_length:eq:1'].
 Overs are 0-indexed (over_min=0, over_max=5 is the powerplay). Default format is ALL, which
-mixes T20 and ODI: ALWAYS pin format="ODI" for ODI questions and format="T20" for T20 ones.
+mixes every format: ALWAYS pin format="ODI" for ODI questions, "TEST" for Tests and "T20" for T20 ones.
 ODIs are all internationals -- for format="ODI" leave include_international, top_teams and
 leagues unset (a T20 league filter on an ODI query returns nothing). The result renders as an interactive table/chart and
 includes a link to open the same query on the Hindsight website — mention it to the user.
-Tests are only returned with format="TEST"; ALL never includes them. Innings run 1-4, "phase" is the new ball
+format="ALL" adds T20s, ODIs and Tests together: put 'format' in group_by to compare them. For Tests, pin
+format="TEST": leave include_international, top_teams and leagues unset. Innings run 1-4, "phase" is the new ball
 (overs 0-19), old ball (20-79) and second new ball (80+), is_chase means the fourth innings, and match_outcome
 has "draw". Career totals start in mid-1999: say so for anyone who played before then.
 4. preview_match gives a fixture preview (venue record, leaders, head-to-head, form, standout
@@ -770,7 +771,7 @@ def query_cricket_data(
     top_teams: Annotated[Optional[int], Field(ge=1, le=30, description="With include_international (T20), only T20Is between the top N national teams.")] = None,
     start_date: Annotated[Optional[date], Field(description="YYYY-MM-DD inclusive.")] = None,
     end_date: Annotated[Optional[date], Field(description="YYYY-MM-DD inclusive.")] = None,
-    format: Annotated[Literal["T20", "ODI", "TEST", "ALL"], Field(description="Cricket format. Set format='ODI' for any ODI question, 'TEST' for Tests and 'T20' for T20 ones; ALL mixes T20 and ODI rows, never Tests (add 'format' to group_by if you really want both).")] = "ALL",
+    format: Annotated[Literal["T20", "ODI", "TEST", "ALL"], Field(description="Cricket format. Set format='ODI' for any ODI question, 'TEST' for Tests and 'T20' for T20 ones; ALL covers all three: add 'format' to group_by so each stays on its own row.")] = "ALL",
     gender: Annotated[Literal["male", "female"], Field(description="Men's or women's cricket.")] = "male",
     query_mode: Annotated[Literal["delivery", "batting_stats", "bowling_stats", "team_innings"], Field(description="delivery = ball-by-ball aggregates (supports line/length/shot filters and the match-context dimensions); batting_stats / bowling_stats = per-innings scorecard aggregates; team_innings = one record per team innings (total, wickets, run rate, runs by phase, result) aggregated by group_by -- e.g. group_by=['season'] gives pct_200_plus / pct_250_plus per season.")] = "delivery",
     innings: Annotated[Optional[int], Field(ge=1, le=4, description="1 = batting first, 2 = chasing; 1-4 in Tests.")] = None,

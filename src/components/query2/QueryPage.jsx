@@ -106,7 +106,7 @@ const ErrorCard = ({ message, onRetry }) => (
 );
 
 // The page's formats and what their buttons say.
-const PAGE_FORMATS = { T20: 'T20', ODI: 'ODI', TEST: 'Test' };
+const PAGE_FORMATS = { ALL: 'All', T20: 'T20', ODI: 'ODI', TEST: 'Test' };
 
 const QueryPage = ({ isMobile }) => {
   const location = useLocation();
@@ -139,18 +139,25 @@ const QueryPage = ({ isMobile }) => {
   useEffect(() => { setText(question || params.get('nl') || ''); }, [question]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.title = 'Query · Hindsight'; }, []);
 
-  // One format at a time: "All formats" mixes T20s and ODIs and reads wrong, so the page pins T20 unless another is chosen.
-  const fmt = PAGE_FORMATS[formatParams.format] ? formatParams.format : 'T20';
+  // "All" is also the site's default before anyone picks a format, so it only counts here when chosen: from the button, a
+  // question that compares formats, or a link with fmt=all. Otherwise the page starts on T20.
+  const [allChosen, setAllChosen] = useState(params.get('fmt') === 'all');
+  useEffect(() => { if (params.get('fmt')) setAllChosen(params.get('fmt') === 'all'); }, [params]);
+  const fmt = formatParams.format === 'ALL' && !allChosen ? 'T20' : formatParams.format;
   useEffect(() => {
-    if (!PAGE_FORMATS[formatParams.format]) selectFormat('mens-t20');
-  }, [formatParams.format, selectFormat]);
+    if (formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
+  }, [formatParams.format, allChosen, selectFormat]);
   // Tests show once their data is loaded (GET /formats).
   const shownFormats = Object.keys(PAGE_FORMATS).filter((f) => f !== 'TEST' || (formats || []).some((x) => x.format === f && x.available));
-  const slugFor = (f) => (formats || []).find((x) => x.format === f && (x.gender || 'male') === 'male')?.slug || `mens-${f.toLowerCase()}`;
+  const slugFor = (f) => (f === 'ALL' ? 'all' : (formats || []).find((x) => x.format === f && (x.gender || 'male') === 'male')?.slug || `mens-${f.toLowerCase()}`);
   const setFmt = (f) => {
+    setAllChosen(f === 'ALL');
     const slug = slugFor(f);
     if (slug !== active?.slug) selectFormat(slug);
   };
+
+  // Across formats every row says which one it is: a T20 strike rate and a Test one are never added together.
+  const runGroups = useMemo(() => (fmt === 'ALL' && !groupBy.includes('format') ? [...groupBy, 'format'] : groupBy), [fmt, groupBy]);
 
   // The filter sheet's options (players, teams, venues, lines, lengths...).
   useEffect(() => {
@@ -182,14 +189,14 @@ const QueryPage = ({ isMobile }) => {
     Object.entries(filters).forEach(([k, v]) => {
       if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
       if (k === 'query_mode' && v === 'delivery') return;
-      if (fmt !== 'T20' && (k === 'include_international' || k === 'top_teams')) return;
+      if (['ODI', 'TEST'].includes(fmt) && (k === 'include_international' || k === 'top_teams')) return;
       if (k === 'top_teams' && !filters.include_international) return;
       if (Array.isArray(v)) v.forEach((x) => p.append(k, x)); else p.append(k, v);
     });
-    groupBy.forEach((g) => p.append('group_by', g));
+    runGroups.forEach((g) => p.append('group_by', g));
     // No grouping returns raw balls, which the answer can't read ("Nothing matched" for /query?batters=Sanju+Samson,
     // where site search lands; 14 Nov 2026): one group by format is the totals row. The URL stays ungrouped.
-    if (!groupBy.length) p.append('group_by', 'format');
+    if (!runGroups.length) p.append('group_by', 'format');
     if (nlRef.current) p.set('nl_ref', nlRef.current);
     const qs = p.toString();
     setRun({ status: 'loading', data: null, qs });
@@ -278,7 +285,7 @@ const QueryPage = ({ isMobile }) => {
         if (rows[0]) setHand(rows[0].bat_hand);
       }).catch(() => {});
   }, [wantsHand, oneBatter, fmt]);
-  const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, groupBy, measure, hand) : null), [run, filters, groupBy, measure, hand]);
+  const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, runGroups, measure, hand, fmt) : null), [run, filters, runGroups, measure, hand, fmt]);
   const groupKey = groupBy.join(',');
 
   return (
@@ -291,14 +298,15 @@ const QueryPage = ({ isMobile }) => {
         <Box component="input" value={text} onChange={(e) => setText(e.target.value)} aria-label="Ask a question"
           placeholder="Ask anything about any ball"
           sx={{ all: 'unset', flex: 1, minWidth: 0, fontSize: 15.5, py: 0.75, color: colors.textHi, '&::placeholder': { color: colors.textLo } }} />
-        <Box role="tablist" aria-label="Format" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px', flexShrink: 0 }}>
+      </Box>
+      {/* Which format the question is about. */}
+      <Box role="tablist" aria-label="Format" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px', alignSelf: 'flex-start' }}>
           {shownFormats.map((f) => (
             <Box key={f} component="button" type="button" role="tab" aria-selected={f === fmt} onClick={() => setFmt(f)}
-              sx={{ all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 12.5, px: 1.1, py: '2px', borderRadius: '999px',
+              sx={{ all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13.5, px: 1.75, py: '5px', borderRadius: '999px',
                 bgcolor: f === fmt ? colors.accent : 'transparent', color: f === fmt ? colors.bg : colors.textLo }}>{PAGE_FORMATS[f]}</Box>
           ))}
         </Box>
-      </Box>
       {parseError && <ErrorCard message={parseError} onRetry={() => ask(text || nlParam || '')} />}
 
       {live && (

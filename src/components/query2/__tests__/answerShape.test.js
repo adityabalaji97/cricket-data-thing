@@ -119,3 +119,12 @@ test('Impact ranks with signs, lists the whole ranking in order, and is picked f
   expect(measureAsked('win probability added by Bumrah')).toBe('wpa');
   expect(measureAsked('strike rate in the impact player era')).toBeNull();
 });
+
+test('a Test or cross-format batting answer leads with the average', () => {
+  const rows = [{ format: 'TEST', balls: 16608, runs: 9230, wickets: 197, average: 46.85, strike_rate: 55.6 },
+    { format: 'T20', balls: 2554, runs: 3665, wickets: 78, average: 46.99, strike_rate: 143.5 }];
+  const f = { batters: ['Virat Kohli'] };
+  expect(shapeAnswer(rows, f, ['format'], null, null, 'ALL').measure).toBe('average');
+  expect(shapeAnswer(rows, f, ['format'], null, null, 'T20').measure).toBe('strike_rate');
+  expect(JSON.stringify(shapeAnswer(rows, f, ['format'], null, null, 'ALL'))).toContain('Tests');
+});

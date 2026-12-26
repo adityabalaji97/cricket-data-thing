@@ -741,9 +741,16 @@ def _question_names_venue(query: str, raw: str, canonical: str, teams: Optional[
     return any(w in q for w in words)
 
 
+_EVERY_FORMAT = re.compile(r"\b(?:by|each|every|per|across|all|between|in\s+all)\s+(?:the\s+)?(?:three\s+|3\s+|different\s+)?formats?\b"
+                           r"|\bformat[-\s]?wise\b")
+
+
 def _question_format(q_lower: str, filters: Dict[str, Any]) -> Optional[str]:
-    """The one format the question pins ("ODI", "IPL", "in Tests"), or None for none or several."""
+    """The format the question pins ("ODI", "IPL", "in Tests"); "ALL" when it compares formats ("by format", "T20s v
+    Tests"); None when it names none."""
     found = {fmt for fmt, pattern in _FORMAT_PATTERNS.items() if pattern.search(q_lower)}
+    if len(found) > 1 or (not found and _EVERY_FORMAT.search(q_lower)):
+        return "ALL"
     if not found and filters.get("leagues"):
         found = {"T20"}  # every league in VALID_LEAGUES is a T20 competition
     return found.pop() if len(found) == 1 else None
@@ -1504,6 +1511,10 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
     question_format = _question_format(q_lower, filters)
     result["format"] = question_format
     run_format = question_format or (page_format if page_format in _PAGE_FORMATS else None)
+    if run_format == "ALL":  # one row a format, never added together
+        run_format = None
+        if "format" not in group_by:
+            group_by = [*group_by, "format"]
     spec = get_format(run_format) if run_format else get_format("T20")
     phases_named = [key for key, pattern in _PHASE_PATTERNS.items() if pattern.search(q_lower)]
     if len(phases_named) == 1 and not _EXPLICIT_OVERS.search(q_lower) and "phase" not in group_by:

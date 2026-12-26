@@ -122,12 +122,15 @@ def get_match_outcome_sql(
     )"""
 
 
-def chase_innings(fmt: Optional[str]) -> int:
-    """The innings that chases: the second, or a Test's fourth. A cross-format query holds no Tests."""
-    return 4 if (fmt or "").upper() == "TEST" else 2
+def chase_innings(fmt: Optional[str], alias: str = "dd") -> str:
+    """The innings that chases, as SQL: the second, or a Test's fourth; by each row's own format across formats."""
+    fmt = (fmt or "").upper()
+    if fmt == "ALL":
+        return f"(CASE WHEN {alias}.format = 'TEST' THEN 4 ELSE 2 END)"
+    return "4" if fmt == "TEST" else "2"
 
 
-def get_chase_outcome_sql(innings_expr: str, match_outcome_sql: str, chase: int = 2) -> str:
+def get_chase_outcome_sql(innings_expr: str, match_outcome_sql: str, chase: str = "2") -> str:
     return f"(CASE WHEN {innings_expr} = {chase} THEN {match_outcome_sql} ELSE NULL END)"
 
 
@@ -1410,7 +1413,7 @@ def _validate_chase_filter_consistency(
     chase_outcome: List[str],
     is_chase: Optional[bool],
     innings: Optional[int],
-    chase: int = 2,
+    fmt: Optional[str] = None,
 ) -> None:
     if not chase_outcome:
         return
@@ -1419,10 +1422,11 @@ def _validate_chase_filter_consistency(
             status_code=400,
             detail="chase_outcome cannot be used when is_chase=false",
         )
-    if innings is not None and innings != chase:
+    chases = {"TEST": (4,), "ALL": (2, 4)}.get((fmt or "").upper(), (2,))
+    if innings is not None and innings not in chases:
         raise HTTPException(
             status_code=400,
-            detail=f"chase_outcome requires innings={chase} (or omit innings)",
+            detail=f"chase_outcome requires innings={' or '.join(map(str, chases))} (or omit innings)",
         )
 
 
@@ -1476,7 +1480,7 @@ def query_batting_stats_service(
     if invalid_group_by:
         raise HTTPException(status_code=400, detail=f"Invalid group_by columns for batting_stats: {invalid_group_by}")
 
-    _validate_chase_filter_consistency(chase_outcome, is_chase, innings, chase_innings(fmt))
+    _validate_chase_filter_consistency(chase_outcome, is_chase, innings, fmt)
     match_outcome = _validate_enum_list(match_outcome, VALID_MATCH_OUTCOMES, "match_outcome")
     chase_outcome = _validate_enum_list(chase_outcome, VALID_MATCH_OUTCOMES, "chase_outcome")
     toss_decision = _validate_enum_list(toss_decision, VALID_TOSS_DECISIONS, "toss_decision")
@@ -1495,7 +1499,7 @@ def query_batting_stats_service(
         winner_expr="m.winner",
         outcome_json_expr="m.outcome",
     )
-    chase_outcome_sql = get_chase_outcome_sql("bs.innings", match_outcome_sql, chase_innings(fmt))
+    chase_outcome_sql = get_chase_outcome_sql("bs.innings", match_outcome_sql, chase_innings(fmt, "bs"))
 
     conditions = ["1=1"]
     params = {"limit": min(limit, 10000), "offset": offset}
@@ -1556,14 +1560,14 @@ def query_batting_stats_service(
         conditions.append("bs.innings = :innings")
         params["innings"] = innings
     if is_chase is True:
-        conditions.append(f"bs.innings = {chase_innings(fmt)}")
+        conditions.append(f"bs.innings = {chase_innings(fmt, 'bs')}")
     elif is_chase is False:
-        conditions.append(f"bs.innings != {chase_innings(fmt)}")
+        conditions.append(f"bs.innings != {chase_innings(fmt, 'bs')}")
     if match_outcome:
         conditions.append(f"{match_outcome_sql} = ANY(:match_outcome)")
         params["match_outcome"] = match_outcome
     if chase_outcome:
-        conditions.append(f"bs.innings = {chase_innings(fmt)}")
+        conditions.append(f"bs.innings = {chase_innings(fmt, 'bs')}")
         conditions.append(f"{chase_outcome_sql} = ANY(:chase_outcome)")
         params["chase_outcome"] = chase_outcome
     if toss_decision:
@@ -1849,7 +1853,7 @@ def query_bowling_stats_service(
     if invalid_group_by:
         raise HTTPException(status_code=400, detail=f"Invalid group_by columns for bowling_stats: {invalid_group_by}")
 
-    _validate_chase_filter_consistency(chase_outcome, is_chase, innings, chase_innings(fmt))
+    _validate_chase_filter_consistency(chase_outcome, is_chase, innings, fmt)
     match_outcome = _validate_enum_list(match_outcome, VALID_MATCH_OUTCOMES, "match_outcome")
     chase_outcome = _validate_enum_list(chase_outcome, VALID_MATCH_OUTCOMES, "chase_outcome")
     toss_decision = _validate_enum_list(toss_decision, VALID_TOSS_DECISIONS, "toss_decision")
@@ -1868,7 +1872,7 @@ def query_bowling_stats_service(
         winner_expr="m.winner",
         outcome_json_expr="m.outcome",
     )
-    chase_outcome_sql = get_chase_outcome_sql("bs.innings", match_outcome_sql, chase_innings(fmt))
+    chase_outcome_sql = get_chase_outcome_sql("bs.innings", match_outcome_sql, chase_innings(fmt, "bs"))
 
     conditions = ["1=1"]
     params = {"limit": min(limit, 10000), "offset": offset}
@@ -1929,14 +1933,14 @@ def query_bowling_stats_service(
         conditions.append("bs.innings = :innings")
         params["innings"] = innings
     if is_chase is True:
-        conditions.append(f"bs.innings = {chase_innings(fmt)}")
+        conditions.append(f"bs.innings = {chase_innings(fmt, 'bs')}")
     elif is_chase is False:
-        conditions.append(f"bs.innings != {chase_innings(fmt)}")
+        conditions.append(f"bs.innings != {chase_innings(fmt, 'bs')}")
     if match_outcome:
         conditions.append(f"{match_outcome_sql} = ANY(:match_outcome)")
         params["match_outcome"] = match_outcome
     if chase_outcome:
-        conditions.append(f"bs.innings = {chase_innings(fmt)}")
+        conditions.append(f"bs.innings = {chase_innings(fmt, 'bs')}")
         conditions.append(f"{chase_outcome_sql} = ANY(:chase_outcome)")
         params["chase_outcome"] = chase_outcome
     if toss_decision:
@@ -2286,7 +2290,7 @@ def query_deliveries_service(
         match_outcome = _validate_enum_list(match_outcome, VALID_MATCH_OUTCOMES, "match_outcome")
         chase_outcome = _validate_enum_list(chase_outcome, VALID_MATCH_OUTCOMES, "chase_outcome")
         toss_decision = _validate_enum_list(toss_decision, VALID_TOSS_DECISIONS, "toss_decision")
-        _validate_chase_filter_consistency(chase_outcome, is_chase, innings, chase_innings(fmt))
+        _validate_chase_filter_consistency(chase_outcome, is_chase, innings, fmt)
         validate_mode_filters(
             query_mode=query_mode,
             bat_hand=bat_hand,
@@ -3484,10 +3488,15 @@ def get_grouping_columns_map(fmt: str = "T20", gender: str = "male"):
     )
     chase_outcome_sql = get_chase_outcome_sql("dd.inns", match_outcome_sql, chase_innings(fmt))
     phase_sql = phase_case_sql(fmt, gender, over_column="dd.over")
+    # format_config shares its keys across formats for the stats columns; an answer that says "death" for a Test would be
+    # read as the end of an innings.
+    test_phase = (phase_case_sql("TEST", "male", over_column="dd.over")
+                  .replace("'middle'", "'old_ball'").replace("'death'", "'second_new_ball'"))
     if (fmt or "").upper() == "TEST":
-        # format_config shares its keys across formats for the stats columns; an answer that says "death" for a Test
-        # would be read as the end of an innings.
-        phase_sql = phase_sql.replace("'middle'", "'old_ball'").replace("'death'", "'second_new_ball'")
+        phase_sql = test_phase
+    elif (fmt or "").upper() == "ALL":  # each ball by its own format: over 8 is a powerplay in an ODI, not in a T20
+        phase_sql = (f"CASE dd.format WHEN 'TEST' THEN ({test_phase}) "
+                     f"WHEN 'ODI' THEN ({phase_case_sql('ODI', 'male', over_column='dd.over')}) ELSE ({phase_sql}) END")
 
     return {
         # Location
@@ -4469,6 +4478,8 @@ def _run_deliveries_query_uncached(
         partnership_players, batters = list(batters), []
         notes.append("Grouped by partnership, the batters filter means partnerships involving those players: "
                       "both batters' balls are counted (use partnership_players to say so explicitly).")
+    if fmt == "ALL" and "format" not in (group_by or []) and not leagues and not match_ids:
+        notes.append("These rows add T20s, ODIs and Tests together. Group by format to split them, or pin one format.")
     if query_mode == "team_innings":
         from services.team_innings import query_team_innings
         return query_team_innings(

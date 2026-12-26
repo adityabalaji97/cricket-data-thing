@@ -55,33 +55,35 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-# Tests have tables of their own, the same shape as everyone else's (migration 050). SET LOCAL lasts one transaction, so
-# a pooled connection never carries it into another request; after_begin puts it back if the work spans several.
-TEST_TABLES = "SET LOCAL search_path TO tests, public"
+# Tests have tables of their own, the same shape as everyone else's, so nothing reads them without asking (migration 050).
+# SET LOCAL lasts one transaction, so a pooled connection never carries it into another request; after_begin puts it back
+# if the work spans several.
+FORMAT_PATHS = {"TEST": "tests, public", "ALL": "every_format, public"}
 
 
 @event.listens_for(Session, "after_begin")  # every session: the connector makes its own
-def _keep_test_tables(session, transaction, connection):
-    if session.info.get("test_tables"):
-        connection.execute(text(TEST_TABLES))
+def _keep_format_tables(session, transaction, connection):
+    if session.info.get("format_path"):
+        connection.execute(text(f"SET LOCAL search_path TO {session.info['format_path']}"))
 
 
 @contextmanager
 def format_tables(session, fmt):
     """Inside this, plain table names (matches, delivery_details, batting_stats...) in `session` mean the tables holding
-    `fmt`. Only TEST has its own; anything else, "ALL" included, is the shared tables, which hold no Tests."""
-    if (fmt or "").upper() != "TEST" or session.info.get("test_tables"):
+    `fmt`: Tests' own for TEST, views over both sets for ALL, the shared ones (T20s and ODIs) for anything else."""
+    path = FORMAT_PATHS.get((fmt or "").upper())
+    if path is None or session.info.get("format_path") == path:
         yield session
         return
-    session.info["test_tables"] = True
+    session.info["format_path"] = path
     try:
-        session.execute(text(TEST_TABLES))
+        session.execute(text(f"SET LOCAL search_path TO {path}"))
         yield session
     except Exception:
-        session.info.pop("test_tables", None)
+        session.info.pop("format_path", None)
         session.rollback()  # which drops the SET LOCAL too
         raise
-    session.info.pop("test_tables", None)
+    session.info.pop("format_path", None)
     session.execute(text("SET LOCAL search_path TO DEFAULT"))
 
 

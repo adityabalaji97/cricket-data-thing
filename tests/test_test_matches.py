@@ -105,7 +105,9 @@ def test_the_scorecard_keeps_each_sides_best_of_the_match():
 def test_the_query_builder_knows_a_tests_shape():
     from services.query_builder_v2 import chase_innings, get_grouping_columns_map
 
-    assert (chase_innings("TEST"), chase_innings("T20"), chase_innings("ALL"), chase_innings(None)) == (4, 2, 2, 2)
+    assert (chase_innings("TEST"), chase_innings("T20"), chase_innings(None)) == ("4", "2", "2")
+    assert chase_innings("ALL", "bs") == "(CASE WHEN bs.format = 'TEST' THEN 4 ELSE 2 END)"
+    assert "'powerplay'" in get_grouping_columns_map("ALL")["phase"] and "'new_ball'" in get_grouping_columns_map("ALL")["phase"]
     test, t20 = get_grouping_columns_map("TEST"), get_grouping_columns_map("T20")
     assert "'second_new_ball'" in test["phase"] and "death" not in test["phase"]
     assert "'death'" in t20["phase"] and "inns = 4" in test["chase_outcome"] and "inns = 2" in t20["chase_outcome"]
@@ -126,17 +128,35 @@ class _Session:
 def test_only_a_test_request_reads_the_test_tables():
     from database import format_tables
 
-    for fmt in ("T20", "ODI", "ALL", None):
+    for fmt in ("T20", "ODI", None):
         db = _Session()
         with format_tables(db, fmt):
-            assert "test_tables" not in db.info
+            assert not db.info
         assert db.ran == []
     db = _Session()
     with format_tables(db, "TEST"):
-        assert db.info["test_tables"]
+        assert db.info["format_path"] == "tests, public"
     assert db.ran == ["SET LOCAL search_path TO tests, public", "SET LOCAL search_path TO DEFAULT"] and not db.info
     db = _Session()
     with pytest.raises(ValueError):
         with format_tables(db, "TEST"):
             raise ValueError
     assert db.ran[-1] == "ROLLBACK" and not db.info
+
+
+def test_every_format_reads_all_the_tables():
+    from database import format_tables
+
+    db = _Session()
+    with format_tables(db, "ALL"):
+        pass
+    assert db.ran[0] == "SET LOCAL search_path TO every_format, public"
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("kohli by format", "ALL"), ("kohli average across formats", "ALL"), ("bumrah in t20s v tests", "ALL"),
+    ("kohli in tests", "TEST"), ("kohli in odis", "ODI"), ("kohli since 2023", None)])
+def test_a_question_that_compares_formats_gets_them_all(question, expected):
+    from services.nl2query import _question_format
+
+    assert _question_format(question, {}) == expected

@@ -88,7 +88,7 @@ const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
       onChange={(v) => set({ include_international: v === 'true' })} />;
   }
   if (item.type === 'choice') {
-    return <Choice choices={(fmt === 'TEST' && item.testChoices) || item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
+    return <Choice choices={(['TEST', 'ALL'].includes(fmt) && item.testChoices) || item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
   }
   if (item.type === 'number') {
     return <TextField type="number" size="small" value={draft.min_balls || ''} placeholder="e.g. 60" onChange={(e) => set({ min_balls: e.target.value ? Number(e.target.value) : null })} />;
