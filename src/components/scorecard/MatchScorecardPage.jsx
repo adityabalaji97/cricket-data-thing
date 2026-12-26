@@ -199,6 +199,11 @@ const ScorecardTopNav = ({ data, screen, setScreen }) => (
   </header>
 );
 
+// "1st", "2nd": which of a side's innings, in a Test. Nothing for one-innings games.
+const whichInnings = (score) => (score.team_innings ? ['1st', '2nd'][score.team_innings - 1] : null);
+// "487/6d": a declared innings.
+const wicketsText = (score) => `/${score.wickets}${score.declared ? 'd' : ''}`;
+
 const InningsPicker = ({ innings, active, onChange }) => (
   <div className="innings-picker">
     {innings.map((item) => (
@@ -208,8 +213,8 @@ const InningsPicker = ({ innings, active, onChange }) => (
         className={active === item.innings ? 'active' : ''}
         onClick={() => onChange(item.innings)}
       >
-        <span>{item.batting_team}</span>
-        <b>{item.score.runs}/{item.score.wickets}</b>
+        <span>{whichInnings(item.score) ? `${shortTeam(item.batting_team)} ${whichInnings(item.score)}` : item.batting_team}</span>
+        <b>{item.score.runs}{wicketsText(item.score)}</b>
       </button>
     ))}
   </div>
@@ -261,8 +266,11 @@ const ScorecardSummaryScreen = ({ data, searchParams, setSearchParams }) => {
               onClick={() => openBattingInnings(score.innings)}
             >
               <span className="team-dot" />
-              <span>{score.team}</span>
-              <b>{score.runs}<small>/{score.wickets}</small></b>
+              <span>
+                {score.team}
+                {whichInnings(score) && <small className="which-innings"> {whichInnings(score)}{score.follow_on ? ' (follow-on)' : ''}</small>}
+              </span>
+              <b>{score.runs}<small>{wicketsText(score)}</small></b>
               <em>{score.overs}</em>
             </button>
           ))}
@@ -443,13 +451,16 @@ const WormAxis = ({ ticks }) => {
   );
 };
 
+const isSecondInnings = (line, i, all) => all.findIndex((l) => l.team === line.team) !== i;
+
 const MomentumWorm = ({ data }) => (
   <section className="worm-card">
     <div className="card-heading-row">
       <span>Momentum</span>
       <div>
-        {data.summary.worm.map((line) => (
-          <em key={line.innings} style={{ color: getAccent(data, line.team) }}>{line.team}</em>
+        {data.summary.worm.map((line, i, all) => (
+          all.findIndex((l) => l.team === line.team) === i
+          && <em key={line.innings} style={{ color: getAccent(data, line.team) }}>{line.team}</em>
         ))}
       </div>
     </div>
@@ -457,8 +468,9 @@ const MomentumWorm = ({ data }) => (
       <line x1="0" y1="4" x2="100" y2="4" />
       <line x1="0" y1="32" x2="100" y2="32" />
       <line x1="0" y1="60" x2="100" y2="60" className="base" />
-      {data.summary.worm.map((line) => (
+      {data.summary.worm.map((line, i, all) => (
         <polyline
+          strokeDasharray={isSecondInnings(line, i, all) ? '5 4' : undefined}
           key={line.innings}
           points={line.points}
           fill="none"
@@ -471,6 +483,7 @@ const MomentumWorm = ({ data }) => (
       ))}
     </svg>
     <WormAxis ticks={data.summary.worm_axis || [5, 10, 15, 20]} />
+    {data.summary.worm.some(isSecondInnings) && <p className="impact-note">Dashed: second innings.</p>}
   </section>
 );
 
@@ -493,7 +506,7 @@ const TopPerformers = ({ data, onSelect }) => (
         <button
           type="button"
           className="performer-card"
-          key={`${item.kind}-${item.team}-${item.player}`}
+          key={`${item.kind}-${item.innings}-${item.player}`}
           style={{ '--team-accent': getAccent(data, item.team, index % 2 ? '#5b8def' : '#f0b429') }}
           onClick={() => onSelect(item)}
         >
@@ -512,7 +525,10 @@ const impactClass = (value) => (value == null ? '' : value >= 0 ? 'impact-pos' :
 const FullInnings = ({ data, innings }) => (
   <section className="full-innings">
     <div className="full-innings-title">
-      <b>{innings.batting_team} <span style={{ color: getAccent(data, innings.batting_team) }}>{innings.score.runs}/{innings.score.wickets}</span></b>
+      <b>
+        {innings.batting_team}{whichInnings(innings.score) ? ` ${whichInnings(innings.score)}` : ''}{' '}
+        <span style={{ color: getAccent(data, innings.batting_team) }}>{innings.score.runs}{wicketsText(innings.score)}</span>
+      </b>
       <span>RR {innings.score.run_rate}</span>
     </div>
     <div className={`mini-table header${hasImpact(innings) ? ' with-impact' : ''}`}>

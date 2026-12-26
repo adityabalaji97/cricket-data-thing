@@ -13,7 +13,7 @@ import { colors, fonts } from '../../theme/hindsightDark';
  */
 
 const PAGE = 24;
-const FIRST_YEAR = 2005;
+const FIRST_YEAR = 1999;
 const FILTER_KEYS = ['competition', 'team', 'opponent', 'year', 'on'];
 
 const todayMonthDay = () => {
@@ -39,7 +39,8 @@ const fieldSx = {
 
 const MatchRow = ({ match }) => {
   const scores = match.innings_scores || [];
-  const line = (i) => scores[i] ? `${scores[i].runs}/${scores[i].wickets}` : null;
+  // `line` is a Test side's innings together: "395 & 231/4d".
+  const line = (i) => scores[i] ? (scores[i].line || `${scores[i].runs}/${scores[i].wickets}`) : null;
   return (
     <Box component={Link} to={`/scorecard/${match.match_id}`} sx={{
       display: 'block', textDecoration: 'none', color: 'inherit', p: 1.75, borderRadius: '14px',
@@ -63,7 +64,7 @@ const MatchRow = ({ match }) => {
             <Typography noWrap sx={{ fontSize: 15, fontWeight: won ? 700 : 500, color: won ? colors.textHi : colors.textMed }}>{name}</Typography>
             <Typography sx={{ fontFamily: fonts.mono, fontSize: 14, color: won ? colors.textHi : colors.textMed, whiteSpace: 'nowrap' }}>
               {line(i) || ''}
-              {scores[i] && <Box component="span" sx={{ color: colors.textLo, fontSize: 12 }}>{` (${scores[i].overs})`}</Box>}
+              {scores[i] && !scores[i].line && <Box component="span" sx={{ color: colors.textLo, fontSize: 12 }}>{` (${scores[i].overs})`}</Box>}
             </Typography>
           </Box>
         );

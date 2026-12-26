@@ -76,6 +76,8 @@ def _balls_to_overs(balls: int) -> str:
 
 
 def _score_label(score: Optional[Dict[str, Any]]) -> Optional[str]:
+    if score and score.get("line"):  # a Test: the side's innings together
+        return score["line"]
     if not score:
         return None
     return f"{score['runs']}/{score['wickets']} ({score['overs']})"
@@ -304,6 +306,13 @@ def _score_row_payload(row: Dict[str, Any]) -> Dict[str, Any]:
 def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
     if not rows:
         return {}
+
+    tests = [row for row in rows if getattr(row, "format", None) == "TEST"]
+    if tests:
+        from services.test_matches import card_summaries
+
+        others = [row for row in rows if getattr(row, "format", None) != "TEST"]
+        return {**_score_summaries_for_rows(db, others), **card_summaries(db, tests)}
 
     details_ids = [row.id for row in rows if row.date and row.date >= DETAILS_START_DATE]
     legacy_ids = [row.id for row in rows if not row.date or row.date < DETAILS_START_DATE]

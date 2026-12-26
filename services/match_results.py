@@ -33,6 +33,7 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; CricketDataThing/1.0)", "Accept": 
 # "(KKR won the Super Over)", "(Oman won the one-over eliminator)", and the 2019 World Cup final's
 # "(England won the boundary count)" after a tied Super Over.
 ELIMINATOR = re.compile(r"\((.+?) won (?:the |on )?(?:super over|one-over eliminator|eliminator|bowl-?out|boundary count)", re.I)
+DRAWN = re.compile(r"\bmatch drawn\b", re.I)
 TIED = re.compile(r"\b(match tied|tied)\b", re.I)
 NO_RESULT = re.compile(r"\b(no result|abandoned|cancelled|called off)\b", re.I)
 
@@ -78,6 +79,8 @@ def parse_result(summary: Dict[str, Any], team1: str, team2: str) -> Optional[Di
         winner = to_ours(tied.group(1))
         method = {"method": "boundary count"} if re.search(r"boundary count", tied.group(0), re.I) else {}
         return {"result": "tie", "eliminator": winner, **method, "text": text_} if winner else None
+    if DRAWN.search(text_):
+        return {"result": "draw", "text": text_}
     if TIED.search(text_):
         return {"result": "tie", "text": text_}
     if NO_RESULT.search(text_):
@@ -90,7 +93,7 @@ def parse_result(summary: Dict[str, Any], team1: str, team2: str) -> Optional[Di
 
 def unresolved(db: Session, days: Optional[int] = None, match_ids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     """Ball-by-ball matches with no winner and no recorded outcome."""
-    where, params = ["m.winner IS NULL", "(m.outcome IS NULL OR m.outcome::text IN ('null', '{}'))",
+    where, params = ["m.winner IS NULL", "(m.outcome IS NULL OR m.outcome::text = 'null' OR m.outcome->>'result' IS NULL)",
                      "EXISTS (SELECT 1 FROM delivery_details d WHERE d.p_match = m.id)"], {}
     if match_ids:
         where.append("m.id = ANY(:ids)")
@@ -106,7 +109,7 @@ def unresolved(db: Session, days: Optional[int] = None, match_ids: Optional[List
 def resolve(db: Session, days: Optional[int] = None, match_ids: Optional[List[str]] = None,
             dry_run: bool = False) -> Dict[str, Any]:
     """Look up each unresolved match on ESPN and record ties, Super Over winners and no-results."""
-    summary: Dict[str, Any] = {"checked": 0, "tie_eliminator": [], "tie": [], "no_result": [], "unclear": [], "won": []}
+    summary: Dict[str, Any] = {"checked": 0, "tie_eliminator": [], "tie": [], "no_result": [], "draw": [], "unclear": [], "won": []}
     from concurrent.futures import ThreadPoolExecutor
 
     updates = []
@@ -125,13 +128,13 @@ def resolve(db: Session, days: Optional[int] = None, match_ids: Optional[List[st
             summary["won"].append(f"{label}: {parsed['text']}")
             continue
         outcome = {"result": parsed["result"], **{k: parsed[k] for k in ("eliminator", "method") if parsed.get(k)}}
-        key = "tie_eliminator" if "eliminator" in outcome else "tie" if outcome["result"] == "tie" else "no_result"
+        key = "tie_eliminator" if "eliminator" in outcome else {"tie": "tie", "draw": "draw"}.get(outcome["result"], "no_result")
         summary[key].append(f"{label}: {parsed['text']}")
         updates.append({"id": str(m["id"]), "outcome": json.dumps(outcome)})
     if updates and not dry_run:
         from database import engine
 
         with engine.begin() as conn:
-            conn.execute(text("UPDATE matches SET outcome = CAST(:outcome AS json) WHERE id = :id AND winner IS NULL"), updates)
+            conn.execute(text("UPDATE matches SET outcome = (COALESCE(NULLIF(outcome::text, 'null'), '{}')::jsonb || CAST(:outcome AS jsonb))::json WHERE id = :id AND winner IS NULL"), updates)
     summary["updated"] = 0 if dry_run else len(updates)
     return summary

@@ -91,7 +91,7 @@ def step_load(csv_path, db_url, dry_run=False, fmt="T20", gender="male"):
     engine = get_engine(db_url)
     
     # Get existing keys for duplicate detection
-    existing_keys = get_existing_keys(engine)
+    existing_keys = get_existing_keys(engine, fmt, gender)
     
     # Load new data
     # fmt/gender must be passed explicitly: load_csv defaults to men's T20, so omitting them
@@ -177,11 +177,14 @@ def step_fix_extras(db_url, dry_run=False):
         print("[DRY RUN] would correct byes and leg-byes on no-balls")
         return
     from sqlalchemy import create_engine
-    from services.delivery_fixes import byes_on_noballs
+    from services.delivery_fixes import byes_on_noballs, name_missing_players
 
     with create_engine(db_url).begin() as conn:
         touched = byes_on_noballs(conn)
+        named = name_missing_players(conn)
     print(f"byes/leg-byes on no-balls corrected in {len(touched)} matches" + (f": {touched[:10]}" if touched else ""))
+    if named:
+        print(f"players the feed doesn't name: filled in for {named}")
 
 
 def step_populate_columns(db_url, dry_run=False):

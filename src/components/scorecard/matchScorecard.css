@@ -320,6 +320,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.score-line small.which-innings {
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .score-line small {
   color: #9aa1ac;
   font-size: 16px;

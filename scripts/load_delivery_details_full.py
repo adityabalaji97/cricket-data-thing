@@ -15,9 +15,12 @@ Usage:
 The database URL comes from --db-url or $DATABASE_URL.
 """
 
+import csv
+import io
 import os
 import sys
 import argparse
+import numpy as np
 import pandas as pd
 from sqlalchemy import create_engine, text
 
@@ -115,14 +118,18 @@ def get_engine(db_url):
     return create_engine(db_url)
 
 
-def get_existing_keys(engine):
-    """Fetch existing (p_match, inns, over, ball) combinations."""
+def get_existing_keys(engine, fmt=None, gender=None):
+    """Fetch existing (p_match, inns, over, ball) combinations, for one format when given: a match is in one format, and
+    every ball of every format is millions of keys held in memory for nothing."""
     print("Fetching existing delivery keys from database...")
     
-    query = text("SELECT p_match, inns, over, ball FROM delivery_details")
+    query, params = "SELECT p_match, inns, over, ball FROM delivery_details", {}
+    if fmt:
+        query += " WHERE format = :fmt AND gender = :gender"
+        params = {"fmt": fmt, "gender": gender or "male"}
     
     with engine.connect() as conn:
-        result = conn.execute(query)
+        result = conn.execute(text(query), params)
         existing = set()
         count = 0
         for row in result:
@@ -136,8 +143,71 @@ def get_existing_keys(engine):
         return existing
 
 
+def copy_value(value):
+    """One value as COPY should read it: the feed's booleans lowercase, as the table holds them, and whole numbers without
+    the ".0" pandas gives a column with gaps, which an integer column would refuse."""
+    if isinstance(value, (bool, np.bool_)):
+        return 'true' if value else 'false'
+    if isinstance(value, (float, np.floating)) and float(value).is_integer():
+        return int(value)
+    return value
+
+
+def copy_rows(table, conn, keys, data_iter):
+    """A pandas to_sql method that uses COPY, for a first load of millions of balls (INSERT takes most of an hour)."""
+    buffer = io.StringIO()
+    csv.writer(buffer).writerows([copy_value(v) for v in row] for row in data_iter)
+    buffer.seek(0)
+    columns = ', '.join(f'"{k}"' for k in keys)
+    with conn.connection.cursor() as cursor:
+        cursor.copy_expert(f'COPY {table.name} ({columns}) FROM STDIN WITH CSV', buffer)
+
+
+def crease_columns(csv_path):
+    """The non-striker and both hands for every ball of a file, by the rules of scripts/add_left_right_columns.py, one row
+    per CSV row. That script fills them with four UPDATEs after the load, which on a first load of millions of balls
+    rewrites every row four times: hours of work, and several GB of dead rows on a database with a 10 GB cap."""
+    df = pd.read_csv(csv_path, usecols=['p_match', 'inns', 'over', 'ball', 'bat', 'bat_hand'], low_memory=False)
+    df['bat'] = df['bat'].map(clean_name)
+    df['bat_hand'] = df['bat_hand'].str.upper()
+    df['bat_hand'] = df['bat_hand'].where(df['bat_hand'].isin(['RHB', 'LHB']))
+    df = df.sort_values(['p_match', 'inns', 'over', 'ball'])
+    innings = [df['p_match'], df['inns']]
+    before, after = df.groupby(innings)['bat'].shift(1), df.groupby(innings)['bat'].shift(-1)
+    # Whoever faced the ball before, or failing that the ball after, when it was someone else.
+    partner = before.where(before.notna() & (before != df['bat']))
+    partner = partner.fillna(after.where(after.notna() & (after != df['bat'])))
+    for fill in ('ffill', 'bfill'):  # then the last one known in the innings, then the next
+        carried = getattr(partner.groupby(innings), fill)()
+        partner = partner.fillna(carried.where(carried != df['bat']))
+    hands = df.dropna(subset=['bat_hand']).groupby('bat')['bat_hand'].agg(lambda h: h.mode().iat[0])
+    out = pd.DataFrame({'non_striker': partner, 'striker_batter_type': df['bat_hand'],
+                        'non_striker_batter_type': partner.map(hands)}, index=df.index)
+    out['crease_combo'] = out['striker_batter_type'] + '_' + out['non_striker_batter_type']
+    return out.sort_index()
+
+
+#: Only the batter facing can be out these ways.
+STRIKER_ONLY = {'bowled', 'caught', 'leg before wicket', 'lbw', 'stumped', 'hit wicket'}
+
+
+def striker_out(df):
+    """bat_out (whether the batter who fell was the one facing) for the Test feed, whose own column says no on nine
+    wickets in ten: Joe Root averaged 412. p_out names the batter out and is right in every format."""
+    wicket = df['out'].astype(str).str.lower() == 'true'
+    same = df['p_out'].notna() & (pd.to_numeric(df['p_out'], errors='coerce') == pd.to_numeric(df['p_bat'], errors='coerce'))
+    striker = same | df['dismissal'].astype(str).str.lower().isin(STRIKER_ONLY)
+    return df['bat_out'].where(~wicket, striker)
+
+
+def clean_name(value):
+    """A player's name with single plain spaces: the feed sometimes sends a non-breaking or a double space ("Raj Bawa"
+    with U+00A0), which no typed search matches (migration 039 cleaned the rows already stored)."""
+    return ' '.join(value.replace('\u00a0', ' ').split()) if isinstance(value, str) else value
+
+
 def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=None,
-             fmt="T20", gender="male"):
+             fmt="T20", gender="male", use_copy=False):
     """Load CSV into delivery_details, skipping duplicates.
 
     Every row is stamped with `fmt`/`gender` from the caller's flags rather than anything
@@ -151,6 +221,7 @@ def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=No
     over_cap = effective_over_max(spec)
 
     print(f"\nLoading from {csv_path} as {spec.label} (format={spec.format}, gender={spec.gender})...")
+    crease = crease_columns(csv_path) if use_copy else None
     total_in_csv = 0
     total_skipped = 0
     total_inserted = 0
@@ -171,12 +242,12 @@ def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=No
         # Convert p_match to string
         df['p_match'] = df['p_match'].astype(str)
 
-        # Player names with single plain spaces: the feed sometimes sends a non-breaking or a double space ("Raj Bawa"
-        # with U+00A0), which no typed search matches (migration 039 cleaned the rows already stored).
         for name_col in ('bat', 'bowl', 'non_striker'):
             if name_col in df.columns:
-                df[name_col] = df[name_col].map(
-                    lambda v: ' '.join(v.replace(' ', ' ').split()) if isinstance(v, str) else v)
+                df[name_col] = df[name_col].map(clean_name)
+
+        if crease is not None:
+            df = df.join(crease)  # by row number in the file, which chunks keep
 
         # Fix over numbering: new dataset is 1-indexed, existing is 0-indexed
         df['over'] = df['over'] - 1
@@ -204,6 +275,19 @@ def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=No
                 f"the source before loading."
             )
 
+        # The Test feed writes day and session as 0 where it doesn't know them (most Tests before 2002).
+        for column in ('day', 'session'):
+            if column in df.columns:
+                df[column] = df[column].where(df[column] != 0)
+
+        # The Test feed has a few thousand balls with "lhb" and "ob", which no filter on LHB or OB would find.
+        for column in ('bat_hand', 'bowl_style'):
+            if column in df.columns:
+                df[column] = df[column].map(lambda v: v.upper() if isinstance(v, str) else v)
+
+        if spec.format == 'TEST':
+            df['bat_out'] = striker_out(df)
+
         # Stamp the format from the flags, not from the data.
         df['format'] = spec.format
         df['gender'] = spec.gender
@@ -215,7 +299,9 @@ def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=No
         # The raw series name is not lost: it stays in the `tournament` column.
         if 'competition' in df.columns:
             source_cols = [c for c in ('competition', 'tournament', 'trophy_name') if c in df.columns]
-            triples = df[source_cols].drop_duplicates()
+            # Blanks as '': NaN is not equal to itself, so a blank competition (half the Test file) couldn't be looked up.
+            named = df[source_cols].fillna('')
+            triples = named.drop_duplicates()
             mapping = {}
             for row in triples.itertuples(index=False):
                 values = dict(zip(source_cols, row))
@@ -226,7 +312,7 @@ def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=No
                     spec.format,
                 )
             df['competition'] = [
-                mapping[tuple(r)] for r in df[source_cols].itertuples(index=False)
+                mapping[tuple(r)] for r in named.itertuples(index=False)
             ]
         
         # Filter out existing records if we have existing keys
@@ -280,7 +366,8 @@ def load_csv(csv_path, engine, chunk_size=50000, dry_run=False, existing_keys=No
             print(f"  [DRY RUN] Chunk {i+1}: Would insert {len(df):,} new rows", end='\r')
         else:
             # Insert
-            df.to_sql('delivery_details', engine, if_exists='append', index=False, method='multi')
+            df.to_sql('delivery_details', engine, if_exists='append', index=False,
+                      method=copy_rows if use_copy else 'multi')
             total_inserted += len(df)
             print(f"  Chunk {i+1}: Inserted {len(df):,} new rows (total: {total_inserted:,})", end='\r')
     
@@ -306,6 +393,7 @@ def main():
                         help='Gender held in this file')
     parser.add_argument('--db-url', help='Database URL (or set DATABASE_URL env var)')
     parser.add_argument('--dry-run', action='store_true', help='Show what would be inserted without making changes')
+    parser.add_argument('--copy', action='store_true', help='Load with COPY: for the first load of a whole format')
     parser.add_argument('--force', action='store_true', help='Skip duplicate checking (faster but may create duplicates)')
     args = parser.parse_args()
     
@@ -325,13 +413,13 @@ def main():
     # Get existing keys unless --force is used
     existing_keys = None
     if not args.force:
-        existing_keys = get_existing_keys(engine)
+        existing_keys = get_existing_keys(engine, args.fmt, args.gender)
     else:
         print("WARNING: --force mode - skipping duplicate check!")
     
     # Load CSV
     results = load_csv(args.csv, engine, dry_run=args.dry_run, existing_keys=existing_keys,
-                       fmt=args.fmt, gender=args.gender)
+                       fmt=args.fmt, gender=args.gender, use_copy=args.copy)
     
     # Print summary
     print("=" * 60)

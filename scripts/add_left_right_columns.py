@@ -90,7 +90,8 @@ def populate_non_striker(engine):
 
 
 def infer_non_striker(engine):
-    """Infer non_striker from ball sequence for any still missing."""
+    """Infer non_striker from ball sequence for any still missing. Only the matches with a gap are read: the sequence is
+    within an innings, and sorting every ball we hold each night to fix a few matches is most of this step's time."""
     print("\n" + "=" * 60)
     print("STEP 3: Inferring non_striker from sequence...")
     print("=" * 60)
@@ -109,6 +110,7 @@ def infer_non_striker(engine):
                     LAG(bat) OVER (PARTITION BY p_match, inns ORDER BY over, ball) as prev_bat,
                     LEAD(bat) OVER (PARTITION BY p_match, inns ORDER BY over, ball) as next_bat
                 FROM delivery_details
+                WHERE p_match IN (SELECT p_match FROM delivery_details WHERE non_striker IS NULL)
             ),
             inferred AS (
                 SELECT id,
@@ -148,6 +150,7 @@ def infer_non_striker(engine):
                                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                             ) as grp
                         FROM delivery_details
+                        WHERE p_match IN (SELECT p_match FROM delivery_details WHERE non_striker IS NULL)
                     ) grouped
                 )
                 UPDATE delivery_details dd
@@ -181,6 +184,7 @@ def infer_non_striker(engine):
                                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                             ) as grp_back
                         FROM delivery_details
+                        WHERE p_match IN (SELECT p_match FROM delivery_details WHERE non_striker IS NULL)
                     ) grouped
                 )
                 UPDATE delivery_details dd
