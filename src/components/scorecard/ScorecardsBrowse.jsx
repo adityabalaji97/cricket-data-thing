@@ -136,7 +136,7 @@ const ScorecardsBrowse = () => {
     <Box sx={{ maxWidth: 760, mx: 'auto', px: { xs: 2, sm: 3 }, py: 2.5 }}>
       <Typography component="h1" sx={{ fontSize: 26, fontWeight: 800, color: colors.textHi }}>Scorecards</Typography>
       <Typography sx={{ fontSize: 14, color: colors.textLo, mt: 0.5, mb: 2 }}>
-        Every match we have, with Impact and win probability from 2015 on. Filter by competition, team, year or date.
+        Every match we have. T20s since 2015 come with Impact and win probability. Filter by competition, team, year or date.
       </Typography>
 
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>

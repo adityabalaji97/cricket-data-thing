@@ -40,10 +40,10 @@ explicit promotion steps.
 | **A11** | Landing page multi-format | [~] 2026-07-26 (ELO + breakpoint done; recent-matches and featured-innings endpoints still T20-shaped) |
 | **B1** | WT20 load + player name collisions | [ ] |
 | **B2** | WT20 pipeline leg + UI enable | [ ] |
-| **C0** | Test data recon (read-only) | [ ] |
-| **C1** | Test config + load | [ ] |
-| **C2** | Query builder Tests | [ ] |
-| **C3** | Scorecard Tests | [ ] |
+| **C0** | Test data recon (read-only) | [x] 2026-12-26 (local; not promoted) |
+| **C1** | Test config + load | [x] 2026-12-26 (local; not promoted) |
+| **C2** | Query builder Tests | [x] 2026-12-26 (local; not promoted) |
+| **C3** | Scorecard Tests | [x] 2026-12-26 (local; not promoted) |
 | **C4** | Test match preview variant | [ ] |
 | **C5** | Tests ELO + final sweep | [ ] |
 
@@ -116,6 +116,9 @@ the two legitimately differ, because the local DB holds less data.
 ## Core design decisions
 
 ### D1 — Single `delivery_details` table, explicit `format` + `gender` columns
+
+**Amended 2026-12-26: Tests have tables of their own** (schema `tests`, migration 050), the same shape as the
+public ones; `database.format_tables` points a request at them. See the dev log entry of that date.
 
 `'T20' | 'ODI' | 'TEST'` and `'male' | 'female'`, added to `matches`, `delivery_details`,
 `batting_stats`, `bowling_stats`, plus `gender` on `players`. All default to `'T20'`/`'male'`, which

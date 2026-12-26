@@ -179,7 +179,7 @@ def _competition_stats_from_rows(rows: List[Any]) -> Dict[str, Dict[str, Any]]:
         stats[key] = {
             "competition": key,
             "competition_key": key,
-            "competition_display": _display_competition(key, is_t20i=is_t20i),
+            "competition_display": key if is_t20i else _display_competition(key),
             "match_type": row.match_type,
             "match_count": match_count,
             "earliest_date": _iso_date(earliest_date),

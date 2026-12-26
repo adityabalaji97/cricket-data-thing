@@ -9,7 +9,7 @@ export const LENGTH_WORDS = {
   YORKER: 'Yorker', FULL: 'Full', GOOD_LENGTH: 'Good length', SHORT_OF_A_GOOD_LENGTH: 'Back of length', SHORT: 'Short', FULL_TOSS: 'Full toss',
 };
 export const KIND_WORDS = { 'pace bowler': 'pace', 'spin bowler': 'spin', 'mixture/unknown': 'unknown' };
-export const PHASE_WORDS = { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death overs', new_ball: 'New ball (overs 1-20)', old_ball: 'Old ball (21-80)', second_new_ball: 'Second new ball (81+)' };
+export const PHASE_WORDS = { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death overs', new_ball: 'New ball', old_ball: 'Old ball', second_new_ball: 'Second new ball' };
 export const ZONE_WORDS = { 1: 'Fine leg', 2: 'Square leg', 3: 'Midwicket', 4: 'Long on', 5: 'Long off', 6: 'Cover', 7: 'Point', 8: 'Third man' };
 const SHOT = (s) => (s || '').toLowerCase().replace(/_/g, ' ');
 
@@ -53,6 +53,7 @@ export const valueWords = (key, v) => {
   if (key === 'phase') return PHASE_WORDS[v] || v;
   if (key === 'wagon_zone') return ZONE_WORDS[v] || `zone ${v}`;
   if (key === 'shot') return SHOT(v);
+  if (key === 'innings') return `${['1st', '2nd', '3rd', '4th'][Number(v) - 1] || v} innings`;
   if (key === 'bat_hand') return v === 'LHB' ? 'left-handers' : 'right-handers';
   return String(v);
 };
@@ -80,7 +81,7 @@ export const queryChips = (filters, groupBy) => {
     const a = f.over_min != null ? Number(f.over_min) + 1 : 1; const b = f.over_max != null ? Number(f.over_max) + 1 : null;
     out.push({ key: 'overs', label: b ? `overs ${a}-${b}` : `from over ${a}` });
   }
-  if (f.innings) out.push({ key: 'innings', label: `${['1st', '2nd', '3rd', '4th'][Number(f.innings) - 1] || f.innings} innings` });
+  if (f.innings) out.push({ key: 'innings', label: valueWords('innings', f.innings) });
   if (f.is_chase != null && f.is_chase !== '') out.push({ key: 'is_chase', label: f.is_chase === true || f.is_chase === 'true' ? 'chasing' : 'setting a target' });
   list('match_outcome', (v) => (v === 'win' ? 'in wins' : v === 'loss' ? 'in defeats' : v === 'draw' ? 'in draws' : v));
   list('toss_decision', (v) => `chose to ${v}`);

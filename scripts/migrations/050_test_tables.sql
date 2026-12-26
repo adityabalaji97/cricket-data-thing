@@ -19,6 +19,11 @@ ALTER TABLE tests.delivery_details ADD CONSTRAINT balls_are_tests CHECK (format 
 ALTER TABLE tests.batting_stats ADD CONSTRAINT batting_stats_match_id_fkey FOREIGN KEY (match_id) REFERENCES tests.matches (id);
 ALTER TABLE tests.bowling_stats ADD CONSTRAINT bowling_stats_match_id_fkey FOREIGN KEY (match_id) REFERENCES tests.matches (id);
 
+-- Wickets at the non-striker's end, about 1,000 rows: every batter query looks for his own (services/nonstriker_outs.py)
+-- and read the whole table to find them.
+CREATE INDEX IF NOT EXISTS idx_test_nonstriker_outs ON tests.delivery_details (p_out)
+    WHERE LOWER("out") = 'true' AND LOWER(COALESCE(bat_out, '')) = 'false';
+
 -- Every format's matches, for the lists that show them side by side (services/recent_matches.py, match_browse.py).
 CREATE OR REPLACE VIEW public.every_match AS
     SELECT id, date, venue, city, event_name, team1, team2, toss_winner, toss_decision, winner, outcome, player_of_match,

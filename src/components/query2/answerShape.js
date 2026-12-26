@@ -265,7 +265,8 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null)
   // A few categories (phase, pace or spin, length...): bars.
   if (g.length === 1 && all.length <= 12) {
     const order = { powerplay: 0, middle: 1, death: 2, new_ball: 0, old_ball: 1, second_new_ball: 2 };
-    const rows = [...all].sort((a, b) => (g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9) : b.balls - a.balls));
+    const rows = [...all].sort((a, b) => (g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9)
+      : g[0] === 'innings' ? a.innings - b.innings : b.balls - a.balls));
     const best = rows.reduce((p, r) => ((lowerBetter ? metricOf(r, mKey) < metricOf(p, mKey) : metricOf(r, mKey) > metricOf(p, mKey)) ? r : p), rows[0]);
     const worst = rows.reduce((p, r) => ((lowerBetter ? metricOf(r, mKey) > metricOf(p, mKey) : metricOf(r, mKey) < metricOf(p, mKey)) ? r : p), rows[0]);
     const lab = (r) => rowLabel(r, g);

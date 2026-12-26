@@ -311,6 +311,7 @@
 
 .score-line span:nth-child(2) {
   flex: 1;
+  text-align: left;
   font-weight: 600;
 }
 

@@ -369,7 +369,7 @@ const QueryPage = ({ isMobile }) => {
           <Box component="form" onSubmit={(e) => { e.preventDefault(); ask(follow, 'follow'); }}
             sx={{ display: 'flex', alignItems: 'center', gap: 1, border: `1px dashed ${colors.borderStrong}`, borderRadius: '14px', px: 1.5, py: 0.5 }}>
             <Box component="input" value={follow} onChange={(e) => setFollow(e.target.value)} aria-label="Refine this answer"
-              placeholder="…and in the powerplay? only since 2024?"
+              placeholder={fmt === 'TEST' ? '…and with the new ball? only since 2024?' : '…and in the powerplay? only since 2024?'}
               sx={{ all: 'unset', flex: 1, minWidth: 0, fontSize: 14.5, py: 0.9, color: colors.textHi, '&::placeholder': { color: colors.textLo } }} />
             <Box component="button" type="submit" disabled={!follow.trim() || Boolean(parsing)}
               sx={{ all: 'unset', cursor: 'pointer', color: follow.trim() ? colors.accent : colors.textLo, fontWeight: 600, fontSize: 14 }}>

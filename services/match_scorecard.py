@@ -510,6 +510,15 @@ def _details_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str
         ),
         {"match_id": match_id},
     ).mappings().all()
+    # A maiden: six legal balls or more by one bowler in the over, and nothing off them that counts against him.
+    maidens = {(int(r.inns), r.name): int(r.maidens) for r in db.execute(text(f"""
+        SELECT inns, name, COUNT(*) AS maidens FROM (
+            SELECT dd.inns, dd.over, COALESCE(pa.canonical_name, dd.bowl) AS name
+            FROM delivery_details dd LEFT JOIN player_alias_map pa ON LOWER(dd.bowl) = pa.name_key
+            WHERE dd.p_match = :match_id AND dd.bowl IS NOT NULL
+            GROUP BY 1, 2, 3 HAVING {bowl.balls_sum} >= 6 AND {bowl.runs_sum} = 0
+        ) overs GROUP BY 1, 2"""), {"match_id": match_id})}
+    rows = [{**row, "maidens": maidens.get((int(row["innings"]), row["name"]), 0)} for row in rows]
     return _group_bowling_rows(rows)
 
 
@@ -1155,7 +1164,7 @@ def _group_bowling_rows(rows: Iterable[Dict[str, Any]]) -> Dict[int, List[Dict[s
             "name": row["name"],
             "team": row.get("team"),
             "style": row.get("style"),
-            "figures": f"{overs}-0-{runs}",
+            "figures": f"{overs}-{int(row.get('maidens') or 0)}-{runs}",
             "overs": overs,
             "runs": runs,
             "balls": balls,
