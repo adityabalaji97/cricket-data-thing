@@ -25,6 +25,7 @@ from sqlalchemy import text  # noqa: E402
 
 CRICSHEET = "https://cricsheet.org/downloads/tests_male_json.zip"
 RECENT_DAYS = 45
+TABLES = ["matches", "delivery_details", "batting_stats", "bowling_stats", "partnership_stands"]
 RESULT_COLS = ("winner", "toss_winner", "toss_decision", "bat_first", "bowl_first", "win_toss_win_match",
                "won_batting_first", "won_fielding_first", "overs")
 
@@ -125,6 +126,12 @@ def main() -> int:
     with engine.connect() as conn:
         if conn.execute(text("SELECT current_schema()")).scalar() != "tests":
             raise SystemExit("set PGOPTIONS='-c search_path=tests,public' first")
+        extra = conn.execute(text("""SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'tests' AND c.relkind IN ('r', 'v', 'm') AND c.relname <> ALL(:ours)"""), {"ours": TABLES}).scalars().all()
+        if extra:
+            # A script run on the Test tables made its own copy of a shared table ("CREATE TABLE IF NOT EXISTS"): it hides
+            # the real one from every Test query. An empty player_aliases did, and "V Kohli" had no Tests (26 Dec 2026).
+            raise SystemExit(f"unexpected tables in the tests schema: {extra}. Make the script name public.<table>, then drop them.")
     if args.grown:
         grown(engine, args.dry_run)
     if args.results:

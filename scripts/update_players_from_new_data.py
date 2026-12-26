@@ -27,7 +27,7 @@ def get_engine(db_url):
 def create_aliases_table(engine):
     """Create player_aliases table if not exists."""
     sql = """
-    CREATE TABLE IF NOT EXISTS player_aliases (
+    CREATE TABLE IF NOT EXISTS public.player_aliases (
         id SERIAL PRIMARY KEY,
         player_name VARCHAR NOT NULL,
         alias_name VARCHAR NOT NULL,
