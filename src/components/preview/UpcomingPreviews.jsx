@@ -41,7 +41,7 @@ const UpcomingPreviews = () => {
                 </Typography>
                 <Typography sx={{ fontSize: 12.5, color: colors.textLo, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   <Box component="span" sx={{ color: m.isLive ? colors.red : colors.textMed, fontFamily: fonts.mono, fontSize: 12 }}>{when}</Box>
-                  {` · ${m.format === 'ODI' ? 'ODI' : 'T20'}, ${String(m.venue || '').split(',')[0]}`}
+                  {` · ${{ ODI: 'ODI', TEST: 'Test' }[m.format] || 'T20'}, ${String(m.venue || '').split(',')[0]}`}
                 </Typography>
               </Box>
               <Box aria-hidden sx={{ color: colors.textFaint, fontSize: 16, flexShrink: 0 }}>›</Box>

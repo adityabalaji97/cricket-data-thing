@@ -28,7 +28,7 @@ from services.query_cache import cached_run
 # Peer pools carry their own version, so a change to the summary's wording doesn't throw away the pools (career pools
 # take minutes to build and are only built nightly).
 POOL_VERSION = "v5"
-SUMMARY_VERSION = "v8"  # v2: dynamic peer floors, identity, verdict line; v3: floors per season, 2+ seasons;
+SUMMARY_VERSION = "v9"  # v2: dynamic peer floors, identity, verdict line; v3: floors per season, 2+ seasons;
 # v4: all-rounders must qualify in both roles, the verdict claims from the main role; v5: identity from indexed lookups; v6: finer verdict ranks
 
 STRONG_T20_LEAGUES = [
@@ -37,7 +37,7 @@ STRONG_T20_LEAGUES = [
 TOP_TEAMS = 12
 
 # Years of data the first screen covers when no dates are given (from 1 January).
-DEFAULT_YEARS = {"T20": 2, "ODI": 3}
+DEFAULT_YEARS = {"T20": 2, "ODI": 3, "TEST": 4}
 # The peer pool's floor follows each season (services/qualification.py): 40% of the median balls of that season's
 # regulars, never below 120, cleared in at least two seasons of the window. Players under PREFILTER_BALLS in a season
 # can't move that median much and would make the pool query too big, so they're dropped first.
@@ -66,6 +66,11 @@ STRIPS = {
                  ("economy", "Economy", True)],
         "bat": [("strike_rate", "Strike rate", False), ("average", "Average", False)],
     },
+    # The first of a Test role's measures is the one the verdict leads with (verdict_line).
+    "TEST": {
+        "bowl": [("average", "Average", True), ("balls_per_dismissal", "Balls per wicket", True), ("economy", "Economy", True)],
+        "bat": [("average", "Average", False), ("balls_per_dismissal", "Balls per dismissal", False), ("strike_rate", "Strike rate", False)],
+    },
 }
 
 ROW_FIELDS = [
@@ -81,13 +86,14 @@ ROLES = {
 
 # "Career": everything since 2015, when Impact, win probability and ball tracking start (VERDICT_SCREEN_PLAN.md V10).
 CAREER_START = date(2015, 1, 1)
+TEST_CAREER_START = date(1999, 1, 1)  # the Tests we hold: average and balls per wicket need no tracking
 PERIODS = ("recent", "career")
 
 
 def default_window(fmt: str, today: Optional[date] = None, period: str = "recent") -> tuple[date, date]:
     today = today or date.today()
     if period == "career":
-        return CAREER_START, today
+        return (TEST_CAREER_START if fmt == "TEST" else CAREER_START), today
     return date(today.year - DEFAULT_YEARS[fmt], 1, 1), today
 
 
@@ -110,6 +116,8 @@ def scope_params(fmt: str, scope: str) -> Dict[str, Any]:
 
 
 def scope_label(fmt: str, scope: str) -> str:
+    if fmt == "TEST":
+        return "All Tests"
     if scope != "strong":
         return "All T20s" if fmt == "T20" else "All ODIs"
     if fmt == "T20":
@@ -178,7 +186,12 @@ def classify_roles(overall: Dict[str, Dict[str, Any]]) -> tuple[Optional[str], b
 
 def _query(db, fmt: str, **params) -> List[Dict[str, Any]]:
     result = run_deliveries_query(db, fmt=fmt, limit=10000, **params)
-    return list((result or {}).get("data") or [])
+    rows = list((result or {}).get("data") or [])
+    if fmt == "TEST":  # the bowling average, which bowling rows leave out
+        for row in rows:
+            if row.get("average") is None and row.get("wickets"):
+                row["average"] = round((row.get("runs") or 0) / row["wickets"], 2)
+    return rows
 
 
 def _peer_pool(db, fmt: str, role: str, window: Dict[str, Any], scope: Dict[str, Any],
@@ -260,7 +273,7 @@ def _role_block(db, fmt: str, role: str, player: str, window: Dict[str, Any],
     split_pool = _split_pool(db, fmt, role, window, scope, pool_names, build_pools)
     return {
         "name": me.get(r["group"]),
-        "standouts": standouts(split_pool, role, me.get(r["group"])) if peers["qualified"] else [],
+        "standouts": standouts(split_pool, role, me.get(r["group"]), fmt) if peers["qualified"] else [],
         "overall": _slim(me, []),
         "seasons": [_slim(row, ["year"]) for row in years],
         "phases": [_slim(row, ["phase"]) for row in phases],
@@ -358,11 +371,12 @@ def _identity(db, fmt: str, player: str, name: str, roles: Dict[str, Any], windo
 # Only stable, skill-like measures (strike rate and boundary % for batters; economy, dot % and false shots forced for
 # bowlers; balls per wicket only on big samples): wins added and Impact barely repeat from one half of a season to
 # the other (3 Nov 2026 test), so they describe value, not skill, and stay in the headline only.
-SPLIT_VERSION = "s1"
+SPLIT_VERSION = "s2"
 SPLIT_DIMS = {"bat": ["phase", "bowl_kind"], "bowl": ["phase", "bat_hand"]}
 SPLIT_WORDS = {"powerplay": "in the powerplay", "middle": "in the middle overs", "death": "at the death",
                "pace bowler": "against pace", "spin bowler": "against spin",
-               "RHB": "to right-handers", "LHB": "to left-handers"}
+               "RHB": "to right-handers", "LHB": "to left-handers",
+               "new_ball": "with the new ball", "old_ball": "with the old ball", "second_new_ball": "with the second new ball"}
 # (key, words, lower_is_better, min balls in the split, format)
 SPLIT_METRICS = {
     "bat": [("strike_rate", "strike rate", False, 120, "int"), ("boundary_percentage", "boundary %", False, 120, "pct")],
@@ -370,6 +384,9 @@ SPLIT_METRICS = {
              ("false_shot_percentage", "false shots forced", False, 120, "pct"),
              ("balls_per_dismissal", "balls per wicket", True, 300, "int")],
 }
+# Tests: the average, on enough balls for it to hold still.
+TEST_SPLIT_METRICS = {"bat": [("average", "average", False, 500, "int")],
+                      "bowl": [("average", "average", True, 600, "int"), ("balls_per_dismissal", "balls per wicket", True, 600, "int")]}
 STANDOUT_TOP = 0.10   # a split counts only in the top 10% of its pool
 STANDOUT_MIN_POOL = 20
 STANDOUTS_MAX = 2
@@ -381,6 +398,7 @@ def _split_rows(row: Dict[str, Any]) -> Dict[str, Any]:
         out[key] = _num(row.get(key))
     runs, balls = _num(row.get("runs")), _num(row.get("balls"))
     out["economy"] = 6 * runs / balls if runs is not None and balls else None
+    out["average"] = _num(row.get("average"))
     ctl, cov = _num(row.get("control_percentage")), _num(row.get("control_coverage_pct"))
     out["false_shot_percentage"] = 100 - ctl if ctl is not None and (cov or 0) >= 80 else None
     return out
@@ -390,7 +408,7 @@ def _split_pool(db, fmt: str, role: str, window: Dict[str, Any], scope: Dict[str
                 build: bool = True) -> Optional[Dict[str, Any]]:
     """Every qualified player's rows by phase and by the second split (pace/spin, or right/left-handed batters).
     Cached on its own key; None when it isn't built yet and building isn't allowed (the line then has no standouts)."""
-    if fmt != "T20":
+    if fmt not in ("T20", "TEST"):
         return None
     r = ROLES[role]
     key = {"kind": "verdict_split_pool", "v": SPLIT_VERSION, "fmt": fmt, "role": role, **window, **scope}
@@ -412,7 +430,7 @@ def _split_pool(db, fmt: str, role: str, window: Dict[str, Any], scope: Dict[str
     return cached_run(db, key, run)
 
 
-def standouts(pool: Optional[Dict[str, Any]], role: str, name: str) -> List[Dict[str, Any]]:
+def standouts(pool: Optional[Dict[str, Any]], role: str, name: str, fmt: str = "T20") -> List[Dict[str, Any]]:
     """The player's best splits: top 10% of a pool of 20+, ranked by how high he sits, at most one per split."""
     if not pool:
         return []
@@ -421,7 +439,7 @@ def standouts(pool: Optional[Dict[str, Any]], role: str, name: str) -> List[Dict
         me = rows.get(name)
         if not me:
             continue
-        for key, words, lower, min_balls, fmt_ in SPLIT_METRICS[role]:
+        for key, words, lower, min_balls, fmt_ in (TEST_SPLIT_METRICS if fmt == "TEST" else SPLIT_METRICS)[role]:
             value = me.get(key)
             if value is None or me["balls"] < min_balls:
                 continue
@@ -467,7 +485,8 @@ def verdict_line(summary: Dict[str, Any], with_standouts: bool = True) -> Option
     for role, block in roles.items():
         if not block["peers"]["qualified"] or (role != primary and not summary.get("allrounder")):
             continue
-        for m in block["peers"]["metrics"]:
+        # A Test verdict is the average: "12th of 60 for strike rate" isn't what makes a Test batter.
+        for m in block["peers"]["metrics"][:1 if summary.get("format") == "TEST" else None]:
             cands.append((m["rank"] / m["n"], m["rank"], role, m))
     if not cands:
         return None
@@ -505,7 +524,8 @@ def verdict_line(summary: Dict[str, Any], with_standouts: bool = True) -> Option
 # fitting one line at phone width. Short words for the splits keep "Boundary %, middle overs · 30%" on one line.
 SHORT_WHERE = {"in the powerplay": "powerplay", "in the middle overs": "middle overs", "at the death": "death",
                "against pace": "v pace", "against spin": "v spin", "to right-handers": "v right-handers",
-               "to left-handers": "v left-handers"}
+               "to left-handers": "v left-handers",
+               "with the new ball": "new ball", "with the old ball": "old ball", "with the second new ball": "second new ball"}
 SHORT_WORDS = {"false shots forced": "false shots"}
 
 
@@ -545,6 +565,14 @@ def verdict_rows(summary: Dict[str, Any]) -> List[Dict[str, Any]]:
 def build_summary(db, player: str, fmt: str = "T20", scope: str = "strong",
                   start_date: Optional[date] = None, end_date: Optional[date] = None,
                   period: str = "recent", build_pools: bool = True) -> Dict[str, Any]:
+    from database import format_tables
+
+    with format_tables(db, fmt):  # Tests have tables of their own
+        return _build_summary(db, player, fmt, scope, start_date, end_date, period, build_pools)
+
+
+def _build_summary(db, player: str, fmt: str, scope: str, start_date: Optional[date], end_date: Optional[date],
+                   period: str, build_pools: bool) -> Dict[str, Any]:
     default_start, default_end = default_window(fmt, period=period)
     start, end = start_date or default_start, end_date or default_end
     window = {"start_date": start, "end_date": end}

@@ -603,7 +603,8 @@ leagues unset (a T20 league filter on an ODI query returns nothing). The result 
 includes a link to open the same query on the Hindsight website — mention it to the user.
 format="ALL" adds T20s, ODIs and Tests together: put 'format' in group_by to compare them. For Tests, pin
 format="TEST": leave include_international, top_teams and leagues unset. Innings run 1-4, "phase" is the new ball
-(overs 0-19), old ball (20-79) and second new ball (80+), is_chase means the fourth innings, and match_outcome
+(overs 0-19), second new ball (80-99, and 160-179) and old ball (the rest; the feed does not say when a new
+ball was taken, so these go by over), is_chase means the fourth innings, and match_outcome
 has "draw". Career totals start in mid-1999: say so for anyone who played before then.
 4. preview_match gives a fixture preview (venue record, leaders, head-to-head, form, standout
    batter-vs-bowler matchups) for two teams at a venue in T20 or ODI — use it for "preview X v Y
@@ -1085,7 +1086,7 @@ def get_query_options(
     )
 
 
-PREVIEW_WINDOW_YEARS = {"ODI": 8, "T20": 4}
+PREVIEW_WINDOW_YEARS = {"ODI": 8, "T20": 4, "TEST": 20}
 
 
 def _default_window(fmt: str) -> tuple:

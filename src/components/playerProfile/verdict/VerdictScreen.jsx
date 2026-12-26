@@ -14,11 +14,12 @@ import { ROLE_COLOURS, ROLE_NAMES, signed } from './verdictFormat';
 // every match) is the page's (PROFILE_SIMPLIFY_PLAN.md P1): the pills here and the filters icon set it for everything
 // below too. The verdict is one stat per row; no link or credit here (the page foot carries the credit).
 
-const FORMATS = ['T20', 'ODI'];
-const PHASES = ['powerplay', 'middle', 'death'];
+const FORMATS = [['T20', 'T20'], ['ODI', 'ODI'], ['TEST', 'Test']];
+const PHASES = ['powerplay', 'middle', 'death', 'new_ball', 'old_ball', 'second_new_ball'];
 const PHASE_LABELS = {
   T20: { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death' },
   ODI: { powerplay: 'Overs 1–10', middle: 'Overs 11–40', death: 'Overs 41–50' },
+  TEST: { new_ball: 'New ball', old_ball: 'Old ball', second_new_ball: '2nd new ball' },
 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -64,7 +65,7 @@ const scopeChip = (s) => {
   const now = new Date();
   const ended = end && (end.getFullYear() < now.getFullYear() || (end.getFullYear() === now.getFullYear() && end.getMonth() < now.getMonth()));
   const span = ended ? `${month(s.window.start_date)} to ${month(s.window.end_date)}` : `Since ${month(s.window.start_date)}`;
-  return { short: `${span} · ${s.scope === 'strong' ? 'strong sides' : 'every match'}`, long: `${span}. ${s.scope_label}.` };
+  return { short: `${span} · ${s.format === 'TEST' ? 'all Tests' : s.scope === 'strong' ? 'strong sides' : 'every match'}`, long: `${span}. ${s.scope_label}.` };
 };
 
 const PhaseCells = ({ block, role, fmt }) => {
@@ -75,6 +76,7 @@ const PhaseCells = ({ block, role, fmt }) => {
     if (role === 'bowl') {
       return { n: PHASE_LABELS[fmt][p], v: r.economy?.toFixed(2), s: [`${Math.round(r.dot_percentage)}% dots`, `${r.wickets} wkts`] };
     }
+    if (fmt === 'TEST') return { n: PHASE_LABELS[fmt][p], v: r.average == null ? '–' : r.average.toFixed(1), s: [`${Number(r.runs).toLocaleString('en-US')} runs`, `out ${r.wickets}`] };
     const second = r.balls < 60 ? 'small sample'
       : fmt === 'T20' && r.raa_per_100 !== null ? `${signed(r.raa_per_100, 0)} v par /100` : null;
     return { n: PHASE_LABELS[fmt][p], v: Math.round(r.strike_rate), s: [`${r.balls} balls`, second].filter(Boolean) };
@@ -157,7 +159,7 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
   const { status, data: s } = useSummary(player, win);
 
   useEffect(() => {
-    if (status === 'empty' && fmt === 'T20' && period === 'recent' && !autoCareer.current) {
+    if (status === 'empty' && fmt !== 'ODI' && period === 'recent' && !autoCareer.current) {
       autoCareer.current = true;
       setPeriod('career');
       return;
@@ -186,7 +188,7 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
   const formatSwitch = (chip) => (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
       <Box role="tablist" aria-label="Format" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px' }}>
-        {FORMATS.map((f) => (
+        {FORMATS.map(([f, label]) => (
           <Box key={f} component="button" role="tab" aria-selected={f === fmt} onClick={() => setFmt(f)}
             sx={{
               all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13, 
@@ -194,7 +196,7 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
               bgcolor: f === fmt ? colors.accent : 'transparent', color: f === fmt ? colors.bg : colors.textLo,
               '&:focus-visible': { outline: `2px solid ${colors.accent}`, outlineOffset: 2 },
             }}>
-            {f}
+            {label}
           </Box>
         ))}
       </Box>
@@ -237,8 +239,8 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
     );
   }
   if (status !== 'ready') {
-    const when = period === 'career' ? 'since 2015' : `in the last ${fmt === 'ODI' ? 'three' : 'two'} years`;
-    const message = status === 'empty' ? `No ${fmt}s for ${player} ${when} against strong sides.`
+    const when = period === 'career' ? `since ${fmt === 'TEST' ? 1999 : 2015}` : `in the last ${{ ODI: 'three', TEST: 'four' }[fmt] || 'two'} years`;
+    const message = status === 'empty' ? (fmt === 'TEST' ? `No Tests for ${player} ${when}.` : `No ${fmt}s for ${player} ${when} against strong sides.`)
       : status === 'busy' ? (period === 'career' ? 'Career numbers are still being built. Try again in a minute.'
         : 'Busy building another player. Try again in a few seconds.')
         : "This couldn't load just now. Try again shortly.";
@@ -256,7 +258,9 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
   const shown = s.allrounder ? order : order.slice(0, 1);
   const main = shown[0];
   const mainStrip = (key) => roles[main].peers.metrics.find((m) => m.key === key);
-  const rateKey = main === 'bowl' ? 'economy' : 'strike_rate';
+  const test = fmt === 'TEST';
+  const rateKey = test ? 'average' : main === 'bowl' ? 'economy' : 'strike_rate';
+  const rateName = test ? 'Average' : main === 'bowl' ? 'Economy' : 'Strike rate';
   const chip = scopeChip(s);
 
   return wrap(
@@ -291,8 +295,8 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
           </>
         ) : mainStrip(rateKey) && (
           <>
-            <Eyebrow>{main === 'bowl' ? 'Economy' : 'Strike rate'} by year</Eyebrow>
-            <SeasonRateChart rows={roles[main].seasons} metricKey={rateKey} label={main === 'bowl' ? 'Economy' : 'Strike rate'}
+            <Eyebrow>{rateName} by year</Eyebrow>
+            <SeasonRateChart rows={roles[main].seasons} metricKey={rateKey} label={rateName}
               median={mainStrip(rateKey).median} />
           </>
         )}
@@ -307,14 +311,14 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
           phase" (economy, dots and false shots), so they aren't repeated here (Hardik's first screen, 13 Nov audit). */}
       {shown.filter((role) => role !== 'bowl').map((role) => (
         <Box key={`ph-${role}`} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Eyebrow>{role === 'bowl' ? 'Economy' : 'Strike rate'} by phase</Eyebrow>
+          <Eyebrow>{test ? 'Average' : role === 'bowl' ? 'Economy' : 'Strike rate'} by phase</Eyebrow>
           <PhaseCells block={roles[role]} role={role} fmt={fmt} />
         </Box>
       ))}
 
       {s.form?.length > 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Eyebrow>{`Last ${s.form.length} · ${s.has_wins_added ? 'coloured by runs above par' : 'no par in ODIs yet'}`}</Eyebrow>
+          <Eyebrow>{`Last ${s.form.length} · ${s.has_wins_added ? 'coloured by runs above par' : test ? 'both innings together' : 'no par in ODIs yet'}`}</Eyebrow>
           <FormChips games={s.form} />
         </Box>
       )}

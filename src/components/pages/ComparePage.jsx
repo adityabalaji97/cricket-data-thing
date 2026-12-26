@@ -190,7 +190,7 @@ const PlayersTab = ({ a, b, fmt, setParams, players }) => {
       {c.status === 'ready' && (
         !shown ? (
           <Box sx={{ color: colors.textLo, fontSize: 14 }}>
-            {`They don't share a role with enough ${fmt}s against strong sides since Jan ${c.data.window?.start_date?.slice(0, 4)}. If one bats and the other bowls, try the batter v bowler tab.`}
+            {`They don't share a role with enough ${fmt === 'TEST' ? 'Tests' : `${fmt}s against strong sides`} since Jan ${c.data.window?.start_date?.slice(0, 4)}. If one bats and the other bowls, try the batter v bowler tab.`}
           </Box>
         ) : (
           <ProfileCard id="compare" title={`${ROLE_NAMES[shown]}, side by side`} player={`${a} v ${b}`}
@@ -219,7 +219,7 @@ const PlayersTab = ({ a, b, fmt, setParams, players }) => {
               <span>← worse</span><span>│ median</span><span>better →</span>
             </Box>
             {sec.title !== 'Overall' && (
-              <Box sx={{ fontSize: 11.5, color: colors.textLo }}>Phases and opponents need 60 balls each; a missing row means one of them has fewer there.</Box>
+              <Box sx={{ fontSize: 11.5, color: colors.textLo }}>Phases and opponents need {fmt === 'TEST' ? 300 : 60} balls each; a missing row means one of them has fewer there.</Box>
             )}
           </ProfileCard>
         )
@@ -238,7 +238,7 @@ const MatchupTab = ({ bat, bowl, fmt, setParams, players }) => {
       </Box>
       {(!bat || !bowl) && <Box sx={{ color: colors.textLo, fontSize: 14 }}>Pick a batter and a bowler: every ball between them.</Box>}
       {bat && bowl && (m.status === 'loading' || m.status === 'building') && <PageSkeleton note={m.status === 'building' ? 'Gathering every ball between them…' : null} />}
-      {bat && bowl && m.status === 'empty' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>{`They haven't met in a ${fmt} in the data.`}</Box>}
+      {bat && bowl && m.status === 'empty' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>{`They haven't met in a ${fmt === 'TEST' ? 'Test' : fmt} in the data.`}</Box>}
       {bat && bowl && m.status === 'error' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>This couldn't load just now. Try again shortly.</Box>}
       {m.status === 'ready' && <MatchupView d={m.data} A={A_COL} B={B_COL} />}
     </>
@@ -250,7 +250,7 @@ const ComparePage = () => {
   const navigate = useNavigate();
   const q = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const tab = q.get('tab') === 'matchup' ? 'matchup' : 'players';
-  const fmt = q.get('format') === 'ODI' ? 'ODI' : 'T20';
+  const fmt = ['ODI', 'TEST'].includes(q.get('format')) ? q.get('format') : 'T20';
   const players = usePlayers();
   const setParams = (patch) => {
     const next = new URLSearchParams(location.search);
@@ -264,12 +264,12 @@ const ComparePage = () => {
       <Box component="h1" sx={{ m: 0, fontFamily: fonts.display, fontWeight: 700, fontSize: 27 }}>Compare</Box>
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
         <Pills label="Compare" items={[['players', 'Two players'], ['matchup', 'Batter v bowler']]} value={tab} onChange={(t) => setParams({ tab: t === 'players' ? '' : t })} />
-        <Pills label="Format" items={[['T20', 'T20'], ['ODI', 'ODI']]} value={fmt} onChange={(f) => setParams({ format: f === 'T20' ? '' : f })} />
+        <Pills label="Format" items={[['T20', 'T20'], ['ODI', 'ODI'], ['TEST', 'Test']]} value={fmt} onChange={(f) => setParams({ format: f === 'T20' ? '' : f })} />
       </Box>
       {tab === 'players'
         ? <PlayersTab a={q.get('a')} b={q.get('b')} fmt={fmt} setParams={setParams} players={players} />
         : <MatchupTab bat={q.get('bat')} bowl={q.get('bowl')} fmt={fmt} setParams={setParams} players={players} />}
-      <PageFooter queryLink={tab === 'matchup' && q.get('bat') && q.get('bowl') ? matchupQuery(q.get('bat'), q.get('bowl')) : '/query'} />
+      <PageFooter queryLink={tab === 'matchup' && q.get('bat') && q.get('bowl') ? matchupQuery(q.get('bat'), q.get('bowl'), fmt) : '/query'} primer={fmt === 'T20'} />
     </Box>
   );
 };

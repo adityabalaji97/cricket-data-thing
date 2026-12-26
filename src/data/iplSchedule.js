@@ -2,7 +2,7 @@ import config from '../config';
 
 // Throws on a failed request, so the caller can tell "no fixtures" from "couldn't load them".
 export const fetchUpcomingMatches = async (count = 3) => {
-  const response = await fetch(`${config.API_URL}/fixtures/upcoming?count=${count}`);
+  const response = await fetch(`${config.API_URL}/fixtures/upcoming?count=${count}&tests=true`);
   if (!response.ok) {
     throw new Error(`Failed to fetch fixtures: ${response.status}`);
   }
@@ -44,7 +44,7 @@ export const routePreview = (match) => (
   `&team2=${encodeURIComponent(match.team2 || match.team2Abbr || '')}` +
   `&includeInternational=true&topTeams=20&autoload=true&story=1` +
   // The preview is one format's record; ODI fixtures must open in ODI, not the global default.
-  `&fmt=${match.format === 'ODI' ? 'mens-odi' : 'mens-t20'}` +
+  `&fmt=${{ ODI: 'mens-odi', TEST: 'mens-test' }[match.format] || 'mens-t20'}` +
   `${match.matchId ? `&matchId=${encodeURIComponent(match.matchId)}` : ''}`
 );
 

@@ -380,7 +380,7 @@ const TodaySection = ({ matches, loading, error, onRetry, isMobile }) => {
         // Only once the fixtures are in: while they load, "No match today" was a guess.
         // A blank line while loading keeps the header's height, so the cards below don't jump.
         subtitle={loading ? '\u00a0' : error || !displayMatches.length ? null
-          : hasToday ? 'Live, today and the next day and a half: T20 and ODI' : 'No match today, showing the next fixtures'}
+          : hasToday ? 'Live, today and the next day and a half' : 'No match today, showing the next fixtures'}
         action={<CarouselButtons trackRef={trackRef} hide={isMobile || loading || displayMatches.length < 2} />}
       />
       {loading ? (
@@ -407,7 +407,7 @@ const FIXTURE_ROW_HEIGHT = 56;
 const FixtureRow = ({ match }) => {
   const live = Boolean(match.isLive);
   const when = live ? 'LIVE' : (localStart(match).label || '');
-  const format = match.format === 'ODI' ? 'ODI' : 'T20';
+  const format = { ODI: 'ODI', TEST: 'Test' }[match.format] || 'T20';
   const place = String(match.venue || '').split(',').slice(-1)[0].trim();
   return (
     <Box component={Link} to={routePreview(match)} aria-label={`${match.team1} v ${match.team2}: match preview`}
@@ -485,7 +485,7 @@ const TodayMatchCard = ({ match }) => {
       }}
     >
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.2, mb: 1 }}>
-        <Typography sx={seriesChipSx} title={match.series || ''}>{match.format === 'ODI' ? `ODI · ${shortSeries(match.series)}` : (shortSeries(match.series) || 'T20')}</Typography>
+        <Typography sx={seriesChipSx} title={match.series || ''}>{['ODI', 'TEST'].includes(match.format) ? `${match.format === 'ODI' ? 'ODI' : 'Test'} · ${shortSeries(match.series)}` : (shortSeries(match.series) || 'T20')}</Typography>
         <Typography sx={{ ...monoSx, color: live ? C.red : C.soft, flexShrink: 0, maxWidth: '62%', overflow: 'hidden', textOverflow: 'ellipsis' }} title={status}>{status}</Typography>
       </Box>
       <TeamFixtureRow color={team1Color} abbr={match.team1Abbr || match.team1} name={match.team1} />

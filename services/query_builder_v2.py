@@ -4461,6 +4461,8 @@ def _run_deliveries_query_uncached(
     With group_by=partnership, a `batters` filter is read this way too (it used to count only the
     named batter's balls of each stand), and the response says so.
     """
+    from database import FORMAT_PATHS
+
     validate_format_bounds(fmt, gender, over_min, over_max, innings)
     if metrics_perspective not in (None, "", "auto", "bowling", "batting"):
         raise QueryValidationError("metrics_perspective must be 'bowling' or 'batting' (or omitted to infer it).")
@@ -4478,7 +4480,7 @@ def _run_deliveries_query_uncached(
         partnership_players, batters = list(batters), []
         notes.append("Grouped by partnership, the batters filter means partnerships involving those players: "
                       "both batters' balls are counted (use partnership_players to say so explicitly).")
-    if fmt == "ALL" and "format" not in (group_by or []) and not leagues and not match_ids:
+    if (getattr(db, "info", None) or {}).get("format_path") == FORMAT_PATHS["ALL"] and "format" not in (group_by or []) and not leagues and not match_ids:
         notes.append("These rows add T20s, ODIs and Tests together. Group by format to split them, or pin one format.")
     if query_mode == "team_innings":
         from services.team_innings import query_team_innings
@@ -4647,4 +4649,7 @@ def run_deliveries_query(db, **kwargs):
         with format_tables(db, kwargs.get("fmt")):
             return _run_deliveries_query_uncached(db, **kwargs)
 
-    return cached_run(db, kwargs, run)
+    # "ALL" asked for by name is T20s, ODIs and Tests; a caller that leaves the format out gets T20s and ODIs, as it always
+    # has. The marker keeps answers cached before "ALL" held Tests from being served.
+    key = {**kwargs, "tests_in_all": 1} if kwargs.get("fmt") == "ALL" else kwargs
+    return cached_run(db, key, run)

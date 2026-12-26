@@ -106,8 +106,12 @@ def batting_cards(db, fmt: str, player: str, base: Dict[str, Any]) -> Optional[D
     sr = _n(me.get("strike_rate")) or 0
     for f in fam_rows:  # against his own: "−36% v his 145"
         f["vs_own"] = round(100 * (f["strike_rate"] / sr - 1), 1) if sr else None
+    if fmt == "TEST":  # who gets him out, not who slows him down
+        for f in fam_rows:
+            f["average"] = round(f["runs"] / f["outs"], 1) if f["outs"] else None
     return {
         "balls": me.get("balls"), "runs": me.get("runs"), "strike_rate": sr,
+        "average": round((me.get("runs") or 0) / me["wickets"], 1) if me.get("wickets") else None,
         "start": start,
         "zones": zones,
         "families": fam_rows,
@@ -239,10 +243,10 @@ def bowling_cards(db, fmt: str, player: str, base: Dict[str, Any]) -> Optional[D
         return round(100 - ctl, 1) if ctl is not None and (cov or 0) >= 80 else None
 
     phases = [{"phase": r["phase"], "balls": r.get("balls") or 0, "economy": round(_econ(r), 2),
-               "dot_percentage": _n(r.get("dot_percentage")), "false_shots": false_shots(r), "wickets": r.get("wickets") or 0}
+               "dot_percentage": _n(r.get("dot_percentage")), "false_shots": false_shots(r), "runs": r.get("runs") or 0, "wickets": r.get("wickets") or 0}
               for r in _q(db, fmt, group_by=["phase"], **who) if r.get("phase") and r.get("balls")]
     hands = [{"hand": r["bat_hand"], "balls": r.get("balls") or 0, "economy": round(_econ(r), 2),
-              "dot_percentage": _n(r.get("dot_percentage")), "wickets": r.get("wickets") or 0}
+              "dot_percentage": _n(r.get("dot_percentage")), "runs": r.get("runs") or 0, "wickets": r.get("wickets") or 0}
              for r in _q(db, fmt, group_by=["bat_hand"], **who) if r.get("bat_hand") in ("RHB", "LHB") and r.get("balls")]
     wkts = [{"how": r["dismissal"], "count": r.get("wickets") or 0}
             for r in _q(db, fmt, group_by=["dismissal"], **who)
@@ -271,8 +275,7 @@ def bowling_cards(db, fmt: str, player: str, base: Dict[str, Any]) -> Optional[D
         "catches_by_hand": catch_points(db, fmt, who, by_hand=True),
         "shots_against": sorted(shots_against, key=lambda r: -r["vs_all"]),
         "cells": cells,
-        "phases": sorted(phases, key=lambda r: ["powerplay", "middle", "death"].index(r["phase"])
-                         if r["phase"] in ("powerplay", "middle", "death") else 9),
+        "phases": sorted(phases, key=lambda r: PHASE_ORDER.get(r["phase"], 9)),
         "hands": hands,
         "wickets": sorted(wkts, key=lambda r: -r["count"]),
         "wicket_style": wicket_style(db, fmt, player, base),
@@ -281,6 +284,7 @@ def bowling_cards(db, fmt: str, player: str, base: Dict[str, Any]) -> Optional[D
 
 # ---- the wheel's own filters (the gear on "Where he scores" / "Where batters score off him") ------------------------
 
+PHASE_ORDER = {"powerplay": 0, "middle": 1, "death": 2, "new_ball": 0, "old_ball": 1, "second_new_ball": 2}
 KIND_CODES = {"pace": ["pace bowler"], "spin": ["spin bowler"]}
 
 
@@ -289,7 +293,9 @@ def _filters(fmt: str, phase: Optional[str], kind: Optional[str], family: Option
     from services.analytics_common import phase_bounds
 
     f: Dict[str, Any] = {}
-    if phase:
+    if phase and fmt == "TEST":
+        f["dimension_filters"] = [f"test_phase:eq:{phase}"]
+    elif phase:
         ph = next((p for p in phase_bounds(fmt, "male") if p.key == phase), None)
         if ph:
             f["over_min"] = ph.start_over

@@ -50,7 +50,7 @@ def main() -> int:
     args = parser.parse_args()
 
     import main as app
-    from database import get_session
+    from database import format_tables, get_session
     from services.fixture_scraper import fetch_upcoming_fixtures
     from services.player_cards import get_cards
     from services.player_verdict import _peer_pool, _split_pool, default_window, get_summary, scope_params
@@ -65,7 +65,10 @@ def main() -> int:
         # SMAT batter has no "strong" data), and a cold recent "all" pool outruns Heroku's 30 s limit (H12,
         # Yash Dhull, 12 Dec 2026) while a cold career one is never built at all.
         for scope in ("strong", "all"):
-            for fmt, period in (("T20", "recent"), ("ODI", "recent"), ("T20", "career"), ("ODI", "career")):
+            for fmt, period in (("T20", "recent"), ("ODI", "recent"), ("T20", "career"), ("ODI", "career"),
+                                ("TEST", "recent"), ("TEST", "career")):
+                if fmt == "TEST" and scope == "all":
+                    continue  # every Test is between strong sides: the two scopes are the same matches
                 start, end = default_window(fmt, period=period)
                 window, params = {"start_date": start, "end_date": end}, scope_params(fmt, scope)
                 for role in ("bowl", "bat"):
@@ -73,7 +76,7 @@ def main() -> int:
                     pool = _peer_pool(db, fmt, role, window, params)
                     log.info("pool %s %s %s %s: %d players (%s), %.1fs", scope, fmt, period, role,
                              len(pool["players"]), pool["floor_label"], time.time() - t)
-                    # The splits behind the verdict's standouts (T20 only), from the same window and players.
+                    # The splits behind the verdict's standouts (T20s and Tests), from the same window and players.
                     splits = _split_pool(db, fmt, role, window, params, [p["name"] for p in pool["players"]])
                     if splits:
                         log.info("splits %s %s %s %s: %d", scope, fmt, period, role, len(splits["splits"]))
@@ -83,16 +86,19 @@ def main() -> int:
     teams = app.get_teams(db=db)
     now = datetime.now(timezone.utc)
     wanted = {}
-    for f in fetch_upcoming_fixtures(30):
+    for f in fetch_upcoming_fixtures(30, tests=True):
         start = f.get("start_utc")
-        if not start or f.get("format") not in ("T20", "ODI"):
+        if not start or f.get("format") not in ("T20", "ODI", "TEST"):
             continue
-        if not now < datetime.fromisoformat(start) <= now + timedelta(hours=args.hours):
+        playing = f["format"] == "TEST" and f.get("is_live")
+        if not playing and not now < datetime.fromisoformat(start) <= now + timedelta(hours=args.hours):
             continue
         for side in ("team1", "team2"):
             t = site_team(f.get(f"{side}_abbr") or f.get(side), teams) or site_team(f.get(side), teams)
             if t:
-                for name in squad(db, t["full_name"], f["format"]):
+                with format_tables(db, f["format"]):
+                    names = squad(db, t["full_name"], f["format"])
+                for name in names:
                     wanted.setdefault((name, f["format"]), t["full_name"])
 
     built = failed = 0

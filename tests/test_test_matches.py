@@ -160,3 +160,27 @@ def test_a_question_that_compares_formats_gets_them_all(question, expected):
     from services.nl2query import _question_format
 
     assert _question_format(question, {}) == expected
+
+
+def test_the_second_new_ball_gets_old():
+    """Overs 101-160 play like the old ball, not the new one (the feed doesn't say when a new ball is taken)."""
+    from services.analytics_common import phase_case_sql
+
+    import sqlite3
+    sql = phase_case_sql("TEST", "male", over_column="o")
+    run = lambda o: sqlite3.connect(":memory:").execute(f"SELECT {sql} FROM (SELECT {o} AS o)").fetchone()[0]  # noqa: E731
+    assert [run(o) for o in (0, 19, 20, 79, 80, 99, 100, 159, 160, 179, 180)] == [
+        "new_ball", "new_ball", "middle", "middle", "death", "death", "middle", "middle", "death", "death", "middle"]
+
+
+def test_a_caller_that_names_no_format_never_gets_tests(monkeypatch):
+    import services.query_builder_v2 as qb
+    import services.query_cache as qc
+
+    keys = []
+    monkeypatch.setattr(qc, "cached_run", lambda db, key, run: (keys.append(key), run())[1])
+    monkeypatch.setattr(qb, "_run_deliveries_query_uncached", lambda db, **k: db.info.get("format_path"))
+    assert qb.run_deliveries_query(_Session(), batters=["X"]) is None
+    assert qb.run_deliveries_query(_Session(), batters=["X"], fmt="ALL") == "every_format, public"
+    assert qb.run_deliveries_query(_Session(), batters=["X"], fmt="TEST") == "tests, public"
+    assert keys[0] != keys[1] and "tests_in_all" not in keys[0] and "tests_in_all" not in keys[2]

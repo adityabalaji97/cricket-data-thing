@@ -189,6 +189,10 @@ def _event_is_upcoming_or_live(event: Dict[str, Any], now_utc: datetime) -> bool
         return False
 
     event_dt = _parse_event_datetime(event.get("date"))
+    # A Test is on for five days: live, or between days' play, until ESPN's end date.
+    if _event_format(event) == "TEST" and state == "in":
+        end = _parse_event_datetime(event.get("endDate"))
+        return end is None or now_utc <= end
     if event_dt and event_dt < now_utc - timedelta(hours=6):
         return False
 
@@ -263,7 +267,15 @@ def _is_odi_event(event: Dict[str, Any], competitors: List[Dict[str, Any]]) -> b
     return len(team_names) >= 2 and all(name in TOP_T20I_TEAMS for name in team_names[:2])
 
 
+def _is_test_event(event: Dict[str, Any], competitors: List[Dict[str, Any]]) -> bool:
+    """Men's Tests: internationalClassId 1. First-class domestic matches have the same eventType ("Test") with class 0."""
+    return (str((event.get("class") or {}).get("internationalClassId") or "") == "1"
+            and all(bool(c.get("isNational", True)) for c in competitors if isinstance(c, dict)))
+
+
 def _event_format(event: Dict[str, Any]) -> str:
+    if str((event.get("class") or {}).get("internationalClassId") or "") == "1":
+        return "TEST"
     return "ODI" if str(event.get("eventType") or "").upper() == "ODI" else "T20"
 
 
@@ -272,6 +284,7 @@ def _is_allowed_event(event: Dict[str, Any], competitors: List[Dict[str, Any]], 
         _is_t20i_event(event, competitors)
         or _is_top_t20_league_event(series_name, event, competitors)
         or _is_odi_event(event, competitors)
+        or _is_test_event(event, competitors)
     )
 
 
@@ -417,8 +430,14 @@ def _fetch_from_espn() -> List[Dict[str, Any]]:
     return fixtures
 
 
-def fetch_upcoming_fixtures(count: int = 5) -> List[Dict[str, Any]]:
+def _pick(fixtures: List[Dict[str, Any]], count: int, tests: bool) -> List[Dict[str, Any]]:
+    return [f for f in fixtures if tests or f.get("format") != "TEST"][:count]
+
+
+def fetch_upcoming_fixtures(count: int = 5, tests: bool = False) -> List[Dict[str, Any]]:
     """
+    `tests`: include Tests. Off by default: note drafts, social posts and squads read this list and don't know them.
+
     Return normalized upcoming fixtures, cached for 1 hour.
     Falls back to [] on error.
     """
@@ -426,12 +445,12 @@ def fetch_upcoming_fixtures(count: int = 5) -> List[Dict[str, Any]]:
 
     try:
         if _cached_fixtures_valid():
-            return (_fixture_cache.get("fixtures") or [])[:count]
+            return _pick(_fixture_cache.get("fixtures") or [], count, tests)
 
         fixtures = _fetch_from_espn()
         _fixture_cache["timestamp"] = datetime.now(timezone.utc)
         _fixture_cache["fixtures"] = fixtures
-        return fixtures[:count]
+        return _pick(fixtures, count, tests)
     except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as e:
         logger.warning(f"Fixture scraper failed; returning empty list: {e}")
         return []

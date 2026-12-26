@@ -58,11 +58,13 @@ def main() -> int:
     teams = app.get_teams(db=db)
     now = datetime.now(timezone.utc)
     built = skipped = 0
-    for f in fetch_upcoming_fixtures(30):
+    for f in fetch_upcoming_fixtures(30, tests=True):
         start = f.get("start_utc")
-        if not start or f.get("format") not in ("T20", "ODI") or not f.get("venue"):
+        if not start or f.get("format") not in ("T20", "ODI", "TEST") or not f.get("venue"):
             continue
-        if not now < datetime.fromisoformat(start) <= now + timedelta(hours=args.hours):
+        # A Test is on for five days, so its preview is still being opened after it starts.
+        playing = f["format"] == "TEST" and f.get("is_live")
+        if not playing and not now < datetime.fromisoformat(start) <= now + timedelta(hours=args.hours):
             continue
         t1 = site_team(f.get("team1_abbr") or f.get("team1"), teams) or site_team(f.get("team1"), teams)
         t2 = site_team(f.get("team2_abbr") or f.get("team2"), teams) or site_team(f.get("team2"), teams)
@@ -71,7 +73,7 @@ def main() -> int:
             skipped += 1
             continue
         window_start, _ = _default_window(f["format"])
-        for intl, top in VARIANTS:
+        for intl, top in (VARIANTS[:1] if f["format"] == "TEST" else VARIANTS):  # a Test preview has no such filters
             label = f"{t1['abbreviated_name']} v {t2['abbreviated_name']} at {f['venue']} ({f['format']}, intl={intl}, top={top})"
             if args.dry_run:
                 log.info("would build %s", label)

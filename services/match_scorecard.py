@@ -28,10 +28,13 @@ def phase_meta_for(fmt: str = "T20", gender: str = "male") -> Dict[str, Dict[str
     """
     from services.analytics_common import phase_bounds
 
-    return {
+    meta = {
         phase.key: {"label": phase.label, "overs": phase.display_overs}
         for phase in phase_bounds(fmt, gender)
     }
+    if fmt == "TEST":  # the old ball comes back after over 100 (analytics_common.phase_case_sql)
+        meta["middle"]["overs"], meta["death"]["overs"] = "21-80, 101+", "81-100"
+    return meta
 
 
 PHASE_META = phase_meta_for()

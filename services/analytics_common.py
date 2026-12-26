@@ -62,6 +62,13 @@ def phase_case_sql(
     """
     phases = phase_bounds(fmt, gender, n_phases=n_phases)
 
+    if (fmt or "").upper() == "TEST" and n_phases == 3:
+        # A new ball can be taken every 80 overs. The feed doesn't say when it was, but pace goes from 31% of the balls in
+        # over 80 to 65% in over 81, so it's nearly always at once. Its phase is the 20 overs after that: overs 101-160 play
+        # like the old ball (30.4 runs a wicket, pace 49%), not like 81-100 (26.9, 71%). Measured on 1,143 Tests, 26 Dec 2026.
+        new, old, again = (phase.key for phase in phases)
+        return (f"CASE WHEN {over_column} < 20 THEN '{new}' WHEN {over_column} % 80 < 20 THEN '{again}' ELSE '{old}' END")
+
     clauses = []
     for phase in phases[:-1]:
         # Phases are inclusive bounds, so the exclusive cut-off is end_over + 1.

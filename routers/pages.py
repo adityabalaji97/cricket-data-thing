@@ -61,7 +61,7 @@ def lineup_lab_data(request: Request, comp: str = "ipl", db: Session = Depends(g
 def venue_page(
     response: Response,
     venue: str = Query(..., description="The ground, as the venue list names it"),
-    format: Literal["T20", "ODI"] = Query(default="T20"),
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"),
     period: Literal["recent", "career"] = Query(default="recent"),
     start_date: Optional[date] = Query(default=None),
     end_date: Optional[date] = Query(default=None),
@@ -76,7 +76,7 @@ def venue_page(
     except PageBuilding:
         raise HTTPException(status_code=503, detail="Building this page; try again in a few seconds", headers=BUSY)
     if not page.get("matches"):
-        raise HTTPException(status_code=404, detail=f"No {format} matches at {venue} in this window")
+        raise HTTPException(status_code=404, detail=f"No {'Test' if format == 'TEST' else format} matches at {venue} in this window")
     response.headers["Cache-Control"] = CACHE
     return page
 
@@ -216,7 +216,7 @@ def matchup(
     response: Response,
     batter: str = Query(..., description="Batter"),
     bowler: str = Query(..., description="Bowler"),
-    format: Literal["T20", "ODI"] = Query(default="T20"),
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"),
     db: Session = Depends(get_session),
 ):
     """Batter v bowler: every ball between them, where it pitched, where he scored, how he got out, against their usual."""
@@ -224,6 +224,6 @@ def matchup(
 
     page = get_matchup(db, batter, bowler, format)
     if not page.get("balls"):
-        raise HTTPException(status_code=404, detail=f"{batter} and {bowler} haven't met in a {format}")
+        raise HTTPException(status_code=404, detail=f"{batter} and {bowler} haven't met in a {'Test' if format == 'TEST' else format}")
     response.headers["Cache-Control"] = CACHE
     return page

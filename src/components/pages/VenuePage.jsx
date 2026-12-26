@@ -12,7 +12,7 @@ import StoryCard from '../story/StoryCard';
 import { toStoryChapters } from '../story/visuals';
 import {
   Eyebrow, PageFooter, PageHeader, PageSkeleton, SummaryRows, ValueList, ordinal, readWindow, signed, usePageData, windowChip,
-  windowQuery, writeSearch,
+  windowQuery, writeSearch, FORMAT_WORDS, WITH_TESTS,
 } from '../pageKit/pageKit';
 
 // The venue page (TEAM_VENUE_PLAN.md G2): the match preview with no teams picked. A summary ranked against the grounds
@@ -78,27 +78,27 @@ const TeamsPicker = ({ venue, onClose }) => {
   );
 };
 
-const NextHere = ({ venue }) => {
+const NextHere = ({ venue, test }) => {
   const [next, setNext] = useState(undefined);
   useEffect(() => {
     let cancelled = false;
-    fetch(`${config.API_URL}/fixtures/upcoming?count=20`).then((r) => r.json())
+    fetch(`${config.API_URL}/fixtures/upcoming?count=20${test ? '&tests=true' : ''}`).then((r) => r.json())
       .then((list) => {
         if (cancelled) return;
         const v = norm(venue);
         setNext((Array.isArray(list) ? list : []).find((f) => {
           const fv = norm(f.venue);
-          return fv && v && (fv === v || fv.includes(v) || v.includes(fv));
+          return (!test || f.format === 'TEST') && fv && v && (fv === v || fv.includes(v) || v.includes(fv));
         }) || null);
       })
       .catch(() => { if (!cancelled) setNext(null); });
     return () => { cancelled = true; };
-  }, [venue]);
+  }, [venue, test]);
   if (next === undefined) return null;
   if (!next) return <Box sx={{ color: colors.textLo, fontSize: 12.5, whiteSpace: 'nowrap' }}>Next here: none scheduled</Box>;
   const d = new Date(`${next.date}T00:00:00`);
   const to = `/venue?venue=${encodeURIComponent(venue)}&team1=${encodeURIComponent(next.team1_abbr || next.team1)}`
-    + `&team2=${encodeURIComponent(next.team2_abbr || next.team2)}&autoload=true${next.match_id ? `&matchId=${next.match_id}` : ''}`;
+    + `&team2=${encodeURIComponent(next.team2_abbr || next.team2)}&autoload=true${{ TEST: '&fmt=mens-test', ODI: '&fmt=mens-odi' }[next.format] || ''}${next.match_id ? `&matchId=${next.match_id}` : ''}`;
   return (
     <Box component={Link} to={to} sx={{ color: colors.accent, fontSize: 13, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
       Next here: {next.team1_abbr || next.team1} v {next.team2_abbr || next.team2}, {d.getDate()} {d.toLocaleString('en', { month: 'short' })} · preview →
@@ -124,11 +124,28 @@ const LeadersCard = ({ venue, leaders }) => {
   );
 };
 
+const TestLeadersCard = ({ venue, leaders }) => {
+  const bat = (leaders?.bat || []).slice(0, 4).map((r) => ({ name: r.name, detail: `average ${r.average == null ? '–' : r.average.toFixed(1)}, out ${r.outs}`, value: r.runs.toLocaleString('en-US') }));
+  const bowl = (leaders?.bowl || []).slice(0, 4).map((r) => ({ name: r.name, detail: `average ${r.average.toFixed(1)}`, value: `${r.wickets}` }));
+  if (!bat.length && !bowl.length) return null;
+  return (
+    <ProfileCard id="leaders" title="Who does well here" player={venue} note={`${leaders.min_balls.bat}+ balls faced, ${leaders.min_balls.bowl}+ bowled`}>
+      {bat.length > 0 && <><Eyebrow>Batting · runs</Eyebrow><ValueList rows={bat} label="Batters" /></>}
+      {bowl.length > 0 && <Box sx={{ mt: 1 }}><Eyebrow>Bowling · wickets</Eyebrow><ValueList rows={bowl} label="Bowlers" /></Box>}
+    </ProfileCard>
+  );
+};
+
 const summaryRows = (p) => {
   const rows = [];
   if (p.par?.value) rows.push({ rank: `${p.par.value}`, what: 'Par, first innings', lead: true });
   const r = p.ranks;
-  if (r) {
+  if (r && p.format === 'TEST') {
+    const of = (x) => `${ordinal(x.rank)} of ${x.of}`;
+    rows.push({ rank: `${r.won} of ${r.matches}`, what: 'Tests with a winner', lead: true });
+    rows.push({ rank: of(r.average), what: `Runs a wicket · ${r.average.value.toFixed(1)}` });
+    rows.push({ rank: of(r.spin), what: `Spin's share of wickets · ${Math.round(r.spin.value)}%` });
+  } else if (r) {
     const of = (x) => `${ordinal(x.rank)} of ${x.of}`;
     if (r.rate) rows.push({ rank: of(r.rate), what: `Runs an over · ${r.rate.value.toFixed(2)}` });
     if (r.chase) rows.push({ rank: of(r.chase), what: `Chases won · ${r.chased} of ${r.decided}` });
@@ -141,7 +158,7 @@ const VenuePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const venue = new URLSearchParams(location.search).get('venue');
-  const win = useMemo(() => readWindow(location.search), [location.search]);
+  const win = useMemo(() => readWindow(location.search, WITH_TESTS), [location.search]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [picking, setPicking] = useState(false);
 
@@ -169,13 +186,13 @@ const VenuePage = () => {
 
   const meta = data ? [data.identity?.city, data.identity?.home && `home of ${data.identity.home}`].filter(Boolean).join(' · ') : null;
   const chip = data ? windowChip(data.window, `${data.matches} matches`) : null;
-  const qb = `/query?venue=${encodeURIComponent(venue || '')}`;
+  const qb = `/query?venue=${encodeURIComponent(venue || '')}${win.fmt === 'TEST' ? '&fmt=mens-test' : ''}`;
 
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', pb: 3, color: colors.textHi }}>
       <Box sx={{ px: 2, pt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <PageHeader name={venue} meta={meta} win={win} onWindow={changeWindow} onFilters={() => setFiltersOpen(true)} chip={chip}
-          shareKind="venue" shareTitle={`${venue} on Hindsight`} />
+          formats={WITH_TESTS} shareKind="venue" shareTitle={`${venue} on Hindsight`} />
         {status === 'ready' && (
           <>
             {data.ranks?.label && <Eyebrow>{`Ranked among ${data.ranks.label}`}</Eyebrow>}
@@ -190,7 +207,7 @@ const VenuePage = () => {
                 <ChevronRightRoundedIcon fontSize="small" />
               </Box>
             )}
-            <NextHere venue={venue} />
+            <NextHere venue={venue} test={win.fmt === 'TEST'} />
           </>
         )}
       </Box>
@@ -201,21 +218,21 @@ const VenuePage = () => {
         )}
         {status === 'empty' && (
           <Box sx={{ color: colors.textLo, fontSize: 14 }}>
-            No {win.fmt} matches here in this window.{win.period === 'recent' && <> Try <Box component="button" type="button" onClick={() => changeWindow({ period: 'career' })} sx={{ all: 'unset', cursor: 'pointer', color: colors.accent }}>Career</Box>.</>}
+            No {FORMAT_WORDS[win.fmt]} matches here in this window.{win.period === 'recent' && <> Try <Box component="button" type="button" onClick={() => changeWindow({ period: 'career' })} sx={{ all: 'unset', cursor: 'pointer', color: colors.accent }}>Career</Box>.</>}
           </Box>
         )}
         {status === 'error' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>This page couldn't load just now. Try again shortly.</Box>}
         {status === 'ready' && (
           <>
             <GroundCards cards={cards} />
-            <LeadersCard venue={venue} leaders={data.leaders} />
+            {win.fmt === 'TEST' ? <TestLeadersCard venue={venue} leaders={data.leaders} /> : <LeadersCard venue={venue} leaders={data.leaders} />}
           </>
         )}
-        <PageFooter queryLink={qb} />
+        <PageFooter queryLink={qb} primer={win.fmt === 'T20'} />
       </Box>
 
       <ProfileFilters open={filtersOpen} onClose={() => setFiltersOpen(false)} value={{ ...win, scope: 'strong' }}
-        onApply={({ fmt, period, start, end }) => changeWindow({ fmt, period, start, end })} showScope={false} />
+        onApply={({ fmt, period, start, end }) => changeWindow({ fmt, period, start, end })} showScope={false} tests />
     </Box>
   );
 };

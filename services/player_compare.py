@@ -21,7 +21,7 @@ from services.player_verdict import (
 from services.player_aliases import expand_name_group
 from services.query_cache import cached_run
 
-COMPARE_VERSION = "c1"
+COMPARE_VERSION = "c2"
 
 # (key, label, lower is better, format)
 OVERALL = {
@@ -38,7 +38,21 @@ SPLIT = {
     "bowl": [("economy", "Economy", True, "dec2"), ("dot_percentage", "Dot %", False, "pct"),
              ("false_shot_percentage", "False shots forced", False, "pct")],
 }
-SPLIT_LABELS = {"phase:powerplay": "Powerplay", "phase:middle": "Middle overs", "phase:death": "Death",
+#: Tests: no win probability or par; the average first.
+TEST_OVERALL = {
+    "bat": [("average", "Average", False, "dec1"), ("balls_per_dismissal", "Balls per dismissal", False, "int"), ("strike_rate", "Strike rate", False, "int"),
+            ("boundary_percentage", "Boundary %", False, "pct"), ("false_shot_percentage", "False shots", True, "pct")],
+    "bowl": [("average", "Average", True, "dec1"), ("balls_per_dismissal", "Balls per wicket", True, "int"), ("economy", "Economy", True, "dec2"),
+             ("dot_percentage", "Dot %", False, "pct"), ("false_shot_percentage", "False shots forced", False, "pct")],
+}
+TEST_SPLIT = {
+    "bat": [("average", "Average", False, "dec1"), ("strike_rate", "Strike rate", False, "int")],
+    "bowl": [("average", "Average", True, "dec1"), ("economy", "Economy", True, "dec2")],
+}
+TEST_SPLIT_MIN_BALLS = 300
+TEST_PHASES = ["phase:new_ball", "phase:old_ball", "phase:second_new_ball"]
+SPLIT_LABELS = {"phase:new_ball": "New ball", "phase:old_ball": "Old ball", "phase:second_new_ball": "Second new ball",
+                "phase:powerplay": "Powerplay", "phase:middle": "Middle overs", "phase:death": "Death",
                 "bowl_kind:pace bowler": "v pace", "bowl_kind:spin bowler": "v spin",
                 "bat_hand:RHB": "v right-handers", "bat_hand:LHB": "v left-handers"}
 SECTIONS = {"bat": [("By phase", ["phase:powerplay", "phase:middle", "phase:death"]),
@@ -48,9 +62,13 @@ SECTIONS = {"bat": [("By phase", ["phase:powerplay", "phase:middle", "phase:deat
 SPLIT_MIN_BALLS = 60
 
 
+def _measures(fmt: str):
+    return (TEST_OVERALL, TEST_SPLIT, TEST_SPLIT_MIN_BALLS) if fmt == "TEST" else (OVERALL, SPLIT, SPLIT_MIN_BALLS)
+
+
 def _compare_pool(db, fmt: str, role: str, window: Dict[str, Any], scope: Dict[str, Any], names: List[str]) -> Dict[str, Any]:
     r = ROLES[role]
-    keys = [k for k, *_ in OVERALL[role]]
+    keys = [k for k, *_ in _measures(fmt)[0][role]]
 
     def run():
         base = dict(metrics_perspective=r["perspective"], min_balls=PREFILTER_BALLS, **window, **scope)
@@ -92,6 +110,7 @@ def build_compare(db, a: str, b: str, fmt: str = "T20", period: str = "recent", 
     window = {"start_date": start, "end_date": end}
     sc = scope_params(fmt, scope)
     roles = {}
+    whole, parts, part_balls = _measures(fmt)
     for role in ("bat", "bowl"):
         peers = _peer_pool(db, fmt, role, window, sc, build=period != "career")
         names = [p["name"] for p in peers["players"]]
@@ -100,14 +119,14 @@ def build_compare(db, a: str, b: str, fmt: str = "T20", period: str = "recent", 
             continue
         a_, b_ = pa, pb
         overall = [m for m in (_metric(k, l, lo, f, _compare_pool(db, fmt, role, window, sc, names)["players"], a_, b_)
-                               for k, l, lo, f in OVERALL[role]) if m]
+                               for k, l, lo, f in whole[role]) if m]
         sections = [{"title": "Overall", "groups": [{"label": None, "metrics": overall}]}]
         split = _split_pool(db, fmt, role, window, sc, names, build=period != "career")
         for title, splits in SECTIONS[role]:
             groups = []
-            for s in splits:
+            for s in (TEST_PHASES if fmt == "TEST" and title == "By phase" else splits):
                 rows = (split or {}).get("splits", {}).get(s, {})
-                ms = [m for m in (_metric(k, l, lo, f, rows, a_, b_, SPLIT_MIN_BALLS) for k, l, lo, f in SPLIT[role]) if m]
+                ms = [m for m in (_metric(k, l, lo, f, rows, a_, b_, part_balls) for k, l, lo, f in parts[role]) if m]
                 if ms:
                     groups.append({"label": SPLIT_LABELS[s], "metrics": ms})
             if groups:
