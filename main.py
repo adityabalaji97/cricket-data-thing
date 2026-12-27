@@ -36,6 +36,7 @@ from routers.player_summary import router as player_summary_router
 from routers.player_verdict import router as player_verdict_router
 from routers.pages import router as pages_router
 from routers.twins import router as twins_router
+from routers.fielding import router as fielding_router
 from routers.wrapped import router as wrapped_router
 from routers.search import router as search_router
 from routers.visualizations import router as visualizations_router
@@ -244,6 +245,7 @@ app.include_router(player_summary_router)
 app.include_router(player_verdict_router)
 app.include_router(pages_router)
 app.include_router(twins_router)
+app.include_router(fielding_router)
 app.include_router(wrapped_router)
 app.include_router(search_router)
 app.include_router(visualizations_router)

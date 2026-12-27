@@ -25,6 +25,7 @@ export const NAV_ITEMS = [
   { path: '/team', label: 'Teams', title: 'Teams', group: 'explore' },
   { path: '/team-builder', label: 'Lineup Lab', title: 'Lineup Lab', group: 'explore' },
   { path: '/venues', label: 'Venues', title: 'Venues', group: 'explore' },
+  { path: '/fielding', label: 'Fielding', title: 'Fielding', group: 'explore' },
   { path: '/scorecards', label: 'Scorecards', title: 'Scorecards', group: 'explore' },
   { path: '/notes', label: 'Notes', title: 'Notes', group: 'explore' },
   { path: '/compare', label: 'Compare', title: 'Compare', group: 'compare' },

@@ -45,8 +45,8 @@ ADVANCED_COLUMNS = {
     # Match-context dimensions work on both tables (services/query_dimensions.build_legacy_ctes), except the
     # ones built on ball metrics (RAA starts in 2015).
     *query_dimensions.METRIC_DIMENSIONS,
-    # A Test's ball: the legacy table is T20s.
-    "test_phase",
+    # A Test's ball, and the state of the game: not on the legacy table.
+    "test_phase", *query_dimensions.STATE_FROM_2015,
 }
 
 # Columns available in both tables (can be queried across full date range)
@@ -987,8 +987,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     dim_ctes, dim_joins = query_dimensions.build_legacy_ctes(
         dim_families, f"FROM deliveries d JOIN matches m ON d.match_id = m.id LEFT JOIN players p ON p.name = d.bowler {where_clause}")
     
-    if "home_side" in dim_families:
-        dim_joins.append(query_dimensions.home_side_join("d.match_id", competition_canonical_sql("m.competition")))
+    dim_joins.extend(query_dimensions.context_joins(dim_families, competition_canonical_sql("m.competition"), legacy=True))
 
     # Build GROUP BY clause
     group_columns = []
@@ -1017,7 +1016,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
             query_dimensions.filter_sql(dimension_filters, {**ldims, **query_dimensions.FILTER_ONLY}, query_params, prefix="ldimf"))
-    for name in sorted(set(group_by) & set(query_dimensions.SIDE_DIMENSIONS)):
+    for name in sorted(set(group_by) & set(query_dimensions.MATCH_DIMENSIONS)):
         where_clause = f"{where_clause} AND {ldims[name].expr} IS NOT NULL"
     dim_cte_prefix = (",\n        ".join(dim_ctes) + ",\n        ") if dim_ctes else ""
     dim_join = " ".join(dim_joins)
@@ -1032,7 +1031,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
         parent_partition_sql = "NULL::bigint"
     final_select_groups = ", ".join(f"g.{col} as {col}" for col in group_by)
 
-    needs_bat_pos = "batting_position" in group_by or any(f[0] == "batting_position" for f in dimension_filters)
+    needs_bat_pos = "batting_position" in group_by or any(f[0] in ("batting_position", "batting_order") for f in dimension_filters)
     bat_pos_cte = ""
     bat_pos_join = ""
     if needs_bat_pos:
@@ -2503,7 +2502,9 @@ def query_deliveries_service(
             cumulative=ball_aggregation == "cumulative",
         )
         ns_players = list(batters or players or [])
-        by_home = "home_away" in [*(group_by or []), *(f[0] for f in dimension_filters or [])]
+        ns_dims = {**query_dimensions.side_dimensions("bat"), **query_dimensions.state_dimensions()}
+        ns_families = query_dimensions.needed_families(
+            [*(group_by or []), *(f[0] for f in dimension_filters or [])], ns_dims)
         
         # =====================================================================
         # QUERY NEW TABLE (delivery_details) - 2015+
@@ -2633,15 +2634,15 @@ def query_deliveries_service(
                     )
                     if dimension_filters:  # only the match's or the over's (applies()): the measured side is batting
                         ns_where += " AND " + " AND ".join(query_dimensions.filter_sql(
-                            dimension_filters, {**query_dimensions.side_dimensions("bat"), **query_dimensions.FILTER_ONLY},
+                            dimension_filters, {**ns_dims, **query_dimensions.FILTER_ONLY},
                             ns_params, prefix="nsdimf"))
                     nonstriker_outs.add_to_rows(new_results, nonstriker_outs.new_counts(
                         db, ns_where, ns_params, group_by, get_grouping_columns_map(fmt, gender), join_new_matches,
                         _player_ids(ns_players, db) if ns_players else None,
                         _name_prefilter(ns_players, db) if ns_players else None,
                         _name_prefilter(exclude_batters, db) if exclude_batters else None,
-                        extra_join=(query_dimensions.home_side_join("dd.p_match", competition_canonical_sql("m.competition"))
-                                    if by_home else ""),
+                        extra_join=" ".join(query_dimensions.context_joins(
+                            ns_families, competition_canonical_sql("m.competition"))),
                     ), group_by)
             
             # An open start (no floor, see analyze_query_requirements) is "every match up to".
@@ -2733,7 +2734,7 @@ def query_deliveries_service(
                         base_params={}, db=db, day_or_night=day_or_night, match_ids=match_ids, exclude_batters=[],
                         exclude_bowlers=[], partnership_players=[],
                     )
-                    ldims = query_dimensions.side_dimensions("bat", legacy=True)
+                    ldims = {**query_dimensions.side_dimensions("bat", legacy=True), **query_dimensions.state_dimensions(legacy=True)}
                     if dimension_filters:
                         ns_lwhere += " AND " + " AND ".join(query_dimensions.filter_sql(
                             dimension_filters, ldims, ns_lparams, prefix="nsdimf"))
@@ -2742,8 +2743,8 @@ def query_deliveries_service(
                         {**get_legacy_grouping_columns_map(), **{k: d.expr for k, d in ldims.items()}},
                         get_all_player_variants([n for n in ns_players if not _SIDE_SUFFIX.search(n)], db) if ns_players else None,
                         get_all_player_variants(exclude_batters, db) if exclude_batters else None,
-                        extra_join=(query_dimensions.home_side_join("d.match_id", competition_canonical_sql("m.competition"))
-                                    if by_home else ""),
+                        extra_join=" ".join(query_dimensions.context_joins(
+                            ns_families, competition_canonical_sql("m.competition"), legacy=True)),
                     ), group_by)
             
             data_sources.append(f"deliveries ({legacy_start.year}-{legacy_end.year})")
@@ -3736,7 +3737,7 @@ def handle_grouped_query(
 
     # batting_position needs an aux CTE that ranks batters by first-ball order
     # within each innings. Compute it once over the full table and LEFT JOIN.
-    needs_bat_pos = "batting_position" in group_by or any(f[0] == "batting_position" for f in (dimension_filters or []))
+    needs_bat_pos = "batting_position" in group_by or any(f[0] in ("batting_position", "batting_order") for f in (dimension_filters or []))
     bat_pos_cte = ""
     bat_pos_join = ""
     if needs_bat_pos:
@@ -3781,11 +3782,11 @@ def handle_grouped_query(
     dim_names = list(group_by) + [f[0] for f in dimension_filters]
     side = query_dimensions.measured_side(group_by, filters_applied or {}, metrics_perspective)
     dims = query_dimensions.dimensions(competition_canonical_sql("dd.competition"), side)
-    if set(dim_names) & set(query_dimensions.SIDE_DIMENSIONS):
+    if set(dim_names) & set(query_dimensions.MATCH_DIMENSIONS):
         for name in query_dimensions.SIDE_DIMENSIONS:
             grouping_columns[name] = dims[name].expr
-        # A league game has no home country: no nameless row for it.
-        for name in set(group_by) & set(query_dimensions.SIDE_DIMENSIONS):
+        # A ball the split says nothing about (no home ground, no target) gets no nameless row.
+        for name in sorted(set(group_by) & set(query_dimensions.MATCH_DIMENSIONS)):
             where_clause = f"{where_clause} AND {dims[name].expr} IS NOT NULL"
     families = query_dimensions.needed_families(dim_names, dims)
     dim_ctes, dim_joins = query_dimensions.build_ctes(
@@ -3793,8 +3794,7 @@ def handle_grouped_query(
     )
     computed_ctes.extend(dim_ctes)
     computed_joins.extend(dim_joins)
-    if "home_side" in families:
-        computed_joins.append(query_dimensions.home_side_join("dd.p_match", competition_canonical_sql("m.competition")))
+    computed_joins.extend(query_dimensions.context_joins(families, competition_canonical_sql("m.competition")))
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
             query_dimensions.filter_sql(dimension_filters, {**dims, **query_dimensions.FILTER_ONLY}, params)

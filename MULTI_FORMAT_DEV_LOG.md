@@ -565,6 +565,22 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-27 — The audit's filters, and fielding (Claude Code) — built, not live
+
+- **Filters and splits** (`state_dimensions`, `side_dimensions` in `services/query_dimensions.py`): `required_rate` (T20/ODI chases),
+  `wickets_down(_bucket)`, `opponent_strength` (ratings 50+ apart), `series` (Ashes, Border-Gavaskar, World Cups, Champions
+  Trophy, Asia Cup); Tests: `test_day`, `test_session`, `lead`, `ball_colour`. `batting_order` is a filter only.
+  Totals, targets and wickets are stored after the ball, so the ball's own are taken off.
+- Plain joins (`context_joins`) serve both the main query and the run-out count, so averages stay right under every one of them.
+- Filter sheet also gets how out, batting pair, batting position and day or night (ODIs).
+- **Where caught:** the query builder draws every catch as a spot, under any filter and in every format (`group_by=wagon_x,wagon_y`,
+  `dismissal=caught`). **Fielding page** (`/fielding`, `services/fielding.py`) and a card on T20 profiles.
+- **Who caught it:** `deliveries` names the fielder of a T20 catch to 2025 and `delivery_details` has the spot; they pair by the
+  order of catches within the over. Check: Dhoni and de Kock come out 93% behind the bat, David Miller 80% in the deep.
+- Spots: Tests 16,605 of 22,303 catches (nearly all since 2006), ODIs 18,950 of 29,429, T20s 45,271 of 93,000. No fielder's name for
+  ODIs and Tests, or for T20 catches in 2026 (counts only).
+- The 2024 and 2026 T20 World Cups aren't named in the feed: picked out by dates and grounds (52 and 53 matches).
+
 ### 2026-12-27 — Home/away, SENA, and phase filters in the query builder; data audit (Claude Code) — built, not live
 
 - **New dimensions** (`services/query_dimensions.py`), as filters and group-bys: `home_away`, `in_sena`, `against_sena`. They follow

@@ -5,6 +5,7 @@ import config from '../config';
 import { rememberEntity } from '../utils/recentEntities';
 import { colors, fonts } from '../theme/hindsightDark';
 import VerdictScreen, { windowQuery } from './playerProfile/verdict/VerdictScreen';
+import FielderCard from './fielding/FielderCard';
 import PlaysLikeCard from './playerProfile/cards/PlaysLikeCard';
 import ProfileFilters from './playerProfile/cards/ProfileFilters';
 import { RoleCardSet } from './playerProfile/cards/RoleCards';
@@ -146,6 +147,7 @@ const UnifiedPlayerProfile = () => {
       <VerdictScreen key={name} player={name} win={win} onWindow={changeWindow} onFilters={() => setFiltersOpen(true)} onSummary={onSummary} />
 
       <Box sx={{ px: 2, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
+        {win.fmt === 'T20' && <FielderCard player={name} />}
         {win.fmt === 'T20' && <PlaysLikeCard player={name} unit={win.period === 'career' ? 'career' : 'window'} />}
 
         {shown.length > 1 && <RoleSwitch order={order} value={lead} onChange={setFirst} />}

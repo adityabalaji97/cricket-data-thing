@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Autocomplete, Box, Drawer, TextField } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { colors, fonts } from '../../theme/hindsightDark';
-import { GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, datePresetOf, datePresets, phaseOf, withCondition, withPhase } from './qbWords';
+import { CONDITION_FORMATS, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, datePresetOf, datePresets, phaseOf, seriesIn, valueWords, withCondition, withPhase } from './qbWords';
 
 // "Add filter" (QUERY_BUILDER_PLAN.md Q3): every filter the query builder has, in five plain groups, with a search
 // box. Tapping a filter opens its control in place; "Show results" applies them all and runs the query.
@@ -10,11 +10,19 @@ import { GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDat
 const multi = (key, label, optionsKey, words) => ({ key, label, type: 'multi', optionsKey, words });
 const GROUPS = [
   ['Who', [multi('batters', 'Batters', 'batters'), multi('bowlers', 'Bowlers', 'bowlers'),
-    multi('batting_teams', 'Batting team', 'batting_teams'), multi('bowling_teams', 'Bowling team', 'bowling_teams')]],
+    multi('batting_teams', 'Batting team', 'batting_teams'), multi('bowling_teams', 'Bowling team', 'bowling_teams'),
+    { key: 'batting_order', label: 'Batting position', type: 'condition',
+      choices: [['', 'Any'], ['openers', 'Openers'], ['3-4', '3 or 4'], ['5-7', '5 to 7'], ['8-11', '8 to 11']],
+      help: 'The order batters came in, that innings.' },
+    { key: 'opponent_strength', label: 'Opponent strength', type: 'condition',
+      choices: [['', 'Any'], ['stronger side', 'Stronger'], ['even side', 'Even'], ['weaker side', 'Weaker']],
+      help: 'By our ratings going into the match: 50 or more points above or below the player’s side.' }]],
   ['Where and when', [{ key: 'dates', label: 'Dates', type: 'dates' }, { key: 'venue', label: 'Venue', type: 'single', optionsKey: 'venues' },
     multi('leagues', 'Competitions', 'competitions'),
     { key: 'home_away', label: 'Home or away', type: 'condition', choices: [['', 'Any'], ['home', 'Home'], ['away', 'Away'], ['neutral', 'Neutral']],
       help: 'For the batter’s or bowler’s side. In a league, home is where a side plays most of that season’s games.' },
+    { key: 'series', label: 'Tournament', type: 'condition', choices: 'series', help: 'Every edition we have.' },
+    { key: 'day_or_night', label: 'Day or night', type: 'choice', formats: ['ODI'], choices: [['', 'Either'], ['day', 'Day'], ['night', 'Night']] },
     { key: 'in_sena', label: 'In SENA', type: 'condition', choices: [['', 'Anywhere'], ['in SENA', 'In SENA'], ['outside SENA', 'Outside SENA']],
       help: 'Internationals played in South Africa, England, New Zealand or Australia.' },
     { key: 'against_sena', label: 'Against SENA', type: 'condition', choices: [['', 'Any side'], ['v SENA', 'v SENA'], ['v others', 'v other sides']],
@@ -24,23 +32,47 @@ const GROUPS = [
     choices: [['', 'Any'], ['powerplay', 'Powerplay'], ['middle', 'Middle overs'], ['death', 'Death overs']] },
     { key: 'innings', label: 'Innings', type: 'choice', choices: [['', 'Either'], ['1', '1st'], ['2', '2nd']],
     testChoices: [['', 'Any'], ['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th']] },
+    { key: 'wickets_down_bucket', label: 'Wickets down', type: 'condition',
+      choices: [['', 'Any'], ['0-1', '0-1'], ['2-3', '2-3'], ['4-5', '4-5'], ['6-9', '6 or more']],
+      help: 'Wickets the batting side had lost before the ball.' },
+    { key: 'required_rate', label: 'Required rate', type: 'condition',
+      choices: [['', 'Any'], ['under 4', 'Under 4'], ['4-5.9', '4-6'], ['6-7.9', '6-8'], ['8-9.9', '8-10'], ['10-11.9', '10-12'], ['12+', '12 or more']],
+      help: 'Runs an over needed in a chase, before the ball.' },
+    { key: 'lead', label: 'Lead or deficit', type: 'condition', formats: ['TEST'],
+      choices: [['', 'Any'], ['behind by 100+', '100+ behind'], ['behind by 1-99', '1-99 behind'], ['level to 149 ahead', '0-149 ahead'], ['150-299 ahead', '150-299 ahead'], ['300+ ahead', '300+ ahead']],
+      help: 'How the batting side stood in the match, from the second innings on.' },
+    { key: 'test_day', label: 'Day', type: 'condition', formats: ['TEST'],
+      choices: [['', 'Any'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']],
+      help: 'Some older Tests have no reliable days and are left out.' },
+    { key: 'test_session', label: 'Session', type: 'condition', formats: ['TEST'],
+      choices: [['', 'Any'], ['1', 'First'], ['2', 'Second'], ['3', 'Last']],
+      help: 'Some older Tests have no reliable sessions and are left out.' },
     { key: 'is_chase', label: 'Chasing', type: 'choice', choices: [['', 'Either'], ['true', 'Chasing'], ['false', 'Setting']] },
     multi('match_outcome', 'Result', 'match_outcome_options', (v) => ({ win: 'Won', loss: 'Lost', tie: 'Tied', no_result: 'No result', draw: 'Drew' }[v] || v)),
     multi('toss_decision', 'Toss', 'toss_decision_options', (v) => `Chose to ${v}`)]],
   ['The ball', [{ key: 'test_phase', label: 'New or old ball', type: 'condition', formats: ['TEST'],
     choices: [['', 'Any'], ['new_ball', 'New ball'], ['old_ball', 'Old ball'], ['second_new_ball', 'Second new ball']],
     help: 'New ball: overs 1-20. Second new ball: overs 81-100. Old ball: the rest.' },
+    { key: 'ball_colour', label: 'Pink ball', type: 'condition', formats: ['TEST'],
+      choices: [['', 'Either'], ['pink ball', 'Pink ball'], ['red ball', 'Red ball']],
+      help: 'Pink-ball Tests are the day-night ones.' },
     multi('bowl_kind', 'Pace or spin', 'bowl_kind_options', (v) => KIND_WORDS[v] || v),
     multi('bowl_style', 'Bowling type', 'bowl_style_options'),
     multi('line', 'Line', 'line_options', (v) => LINE_WORDS[v] || v), multi('length', 'Length', 'length_options', (v) => LENGTH_WORDS[v] || v),
     multi('shot_family', 'Shot', 'shot_family_options'), { key: 'control', label: 'Control', type: 'choice', choices: [['', 'All balls'], ['1', 'In control'], ['0', 'False shots']] },
     multi('wagon_zone', 'Scoring zone', 'wagon_zone_all', (v) => ZONE_WORDS[v] || `Zone ${v}`),
-    { key: 'bat_hand', label: 'Batting hand', type: 'choice', choices: [['', 'Both'], ['RHB', 'Right'], ['LHB', 'Left']] }]],
+    { key: 'bat_hand', label: 'Batting hand', type: 'choice', choices: [['', 'Both'], ['RHB', 'Right'], ['LHB', 'Left']] },
+    multi('dismissal', 'How out', 'dismissal_all', (v) => ({ caught: 'Caught', bowled: 'Bowled', 'leg before wicket': 'LBW', 'run out': 'Run out', stumped: 'Stumped', 'hit wicket': 'Hit wicket' }[v] || v)),
+    multi('crease_combo', 'Batting pair', 'crease_combo_all', (v) => valueWords('crease_combo', v))]],
   ['Show', [{ key: 'group_by', label: 'Group by', type: 'groupby' }, { key: 'min_balls', label: 'Minimum balls', type: 'number' }]],
 ];
 const GROUPABLE = ['year', 'season', 'phase', 'bowl_kind', 'bowl_style', 'line', 'length', 'wagon_zone', 'shot', 'venue', 'batter', 'bowler',
   'batting_team', 'bowling_team', 'competition', 'innings', 'bat_hand', 'dismissal', 'partnership', 'match_id',
-  'home_away', 'in_sena', 'against_sena'];
+  'home_away', 'in_sena', 'against_sena', 'opponent_strength', 'series', 'wickets_down_bucket', 'required_rate', 'lead', 'test_day', 'test_session', 'ball_colour',
+  'crease_combo', 'batting_position'];
+// Lists the API doesn't send.
+const FIXED = { wagon_zone_all: [1, 2, 3, 4, 5, 6, 7, 8], dismissal_all: ['caught', 'bowled', 'leg before wicket', 'run out', 'stumped', 'hit wicket'],
+  crease_combo_all: ['RHB_RHB', 'LHB_RHB', 'LHB_LHB'] };
 
 const Choice = ({ choices, value, onChange }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
@@ -81,7 +113,7 @@ const Dates = ({ draft, set }) => {
 };
 
 const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
-  const opts = item.optionsKey === 'wagon_zone_all' ? [1, 2, 3, 4, 5, 6, 7, 8] : (options?.[item.optionsKey] || []).filter((v) => v !== '-' && v !== '');
+  const opts = FIXED[item.optionsKey] || (options?.[item.optionsKey] || []).filter((v) => v !== '-' && v !== '');
   const words = item.words || ((v) => (item.key === 'shot_family' ? options?.shot_family_definitions?.[v]?.label || v : String(v)));
   if (item.type === 'multi') {
     return (
@@ -107,7 +139,7 @@ const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
   if (item.type === 'condition') {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        <Choice choices={item.choices} value={conditionValue(draft, item.key)} onChange={(v) => set(withCondition(draft, item.key, v))} />
+        <Choice choices={item.choices === 'series' ? [['', 'Any'], ...seriesIn(fmt).map((v) => [v, v])] : item.choices} value={conditionValue(draft, item.key)} onChange={(v) => set(withCondition(draft, item.key, v))} />
         <Box sx={{ fontSize: 12.5, color: colors.textLo }}>{item.help}</Box>
       </Box>
     );
@@ -116,7 +148,7 @@ const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
     return <TextField type="number" size="small" value={draft.min_balls || ''} placeholder="e.g. 60" onChange={(e) => set({ min_balls: e.target.value ? Number(e.target.value) : null })} />;
   }
   return (
-    <Autocomplete multiple size="small" options={GROUPABLE} value={groupBy} getOptionLabel={(v) => GROUP_WORDS[v] || v}
+    <Autocomplete multiple size="small" options={GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt))} value={groupBy} getOptionLabel={(v) => GROUP_WORDS[v] || v}
       onChange={(_, v) => setGroupBy(v)} renderInput={(p) => <TextField {...p} placeholder="No grouping: one total" />} />
   );
 };
@@ -132,7 +164,7 @@ const FilterSheet = ({ fmt, open, onClose, filters, groupBy, options, focus, onA
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const groups = useMemo(() => {
     const s = search.trim().toLowerCase();
-    const shown = GROUPS.map(([g, items]) => [g, items.filter((i) => !i.formats || i.formats.includes(fmt))]);
+    const shown = GROUPS.map(([g, items]) => [g, items.filter((i) => (i.formats || CONDITION_FORMATS[i.key] || [fmt]).includes(fmt))]);
     if (!s) return shown;
     return shown.map(([g, items]) => [g, items.filter((i) => `${i.label} ${g}`.toLowerCase().includes(s))]).filter(([, items]) => items.length);
   }, [search, fmt]);
