@@ -565,7 +565,14 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-27 — One name for each ground (Claude Code) — built, not live
+### 2026-12-27 — Two data corrections on production (Claude Code) — done 27 Dec
+
+- Ratings: 4,651 matches, chain checked after (0 out of place). Ground names: 1,049 T20s and ODIs, 100 Tests.
+- Old values are on the owner's Mac in `~/cdt/undo-2026-12-27/` (`elo_before.csv`, `grounds_before.csv`); `--restore` on
+  `scripts/recompute_elo.py` / `scripts/fix_ground_names.py` puts them back. Restore the ground names only with #380's
+  `ground_names.py` reverted, or the next load applies them again.
+
+### 2026-12-27 — One name for each ground (Claude Code) — live 27 Dec (#380, v703)
 
 - `ground_names.py` holds each ground's one name, and by city where one stored name hid several (`County Ground, Bristol` was
   six county grounds; `National Stadium` was Karachi and Hamilton; `Queen's Park Oval` also held Chesterfield and Invercargill).
@@ -573,7 +580,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - 1,049 T20s and ODIs and 100 Tests. 9 left alone: the two tables name different grounds and which is right isn't known.
 - Kept apart on purpose: Nagpur's old and new grounds; Southampton's Northlands Road and the Rose Bowl.
 
-### 2026-12-27 — Ratings: a result behind, and T20 mixed with ODI (Claude Code) — built, not live
+### 2026-12-27 — Ratings: a result behind, and T20 mixed with ODI (Claude Code) — live 27 Dec (#380, v703)
 
 - **Shown a result behind:** `matches.team1_elo` is the rating going into a match. The home page, rankings, team pages and
   previews showed it as the current one. `services/elo.py` `elo_after` / `elo_after_sql` add the latest result. The models
@@ -585,7 +592,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
   file`). Rehearsed locally, undo included. **Run on production only with the owner's yes, and not during a refresh**; then
   bump the data version and warm the pages.
 
-### 2026-12-27 — The audit's filters, and fielding (Claude Code) — built, not live
+### 2026-12-27 — The audit's filters, and fielding (Claude Code) — live 27 Dec (#380, v703)
 
 - **Filters and splits** (`state_dimensions`, `side_dimensions` in `services/query_dimensions.py`): `required_rate` (T20/ODI chases),
   `wickets_down(_bucket)`, `opponent_strength` (ratings 50+ apart), `series` (Ashes, Border-Gavaskar, World Cups, Champions
@@ -601,7 +608,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
   ODIs and Tests, or for T20 catches in 2026 (counts only).
 - The 2024 and 2026 T20 World Cups aren't named in the feed: picked out by dates and grounds (52 and 53 matches).
 
-### 2026-12-27 — Home/away, SENA, and phase filters in the query builder; data audit (Claude Code) — built, not live
+### 2026-12-27 — Home/away, SENA, and phase filters in the query builder; data audit (Claude Code) — live 27 Dec (#380, v703)
 
 - **New dimensions** (`services/query_dimensions.py`), as filters and group-bys: `home_away`, `in_sena`, `against_sena`. They follow
   the side being measured (`measured_side`): the batter's, or the bowler's when the question is about bowlers.

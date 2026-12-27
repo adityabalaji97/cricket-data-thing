@@ -100,3 +100,9 @@ def test_home_side_sql_and_renamed_sides():
 def test_the_second_new_ball_means_tests_and_odis_have_no_old_ball_filter():
     assert _run("best bowlers with the second new ball", page="T20")["format"] == "TEST"
     assert "dimension_filters" not in _run("Starc with the new ball", page="ODI")["filters"]
+
+
+def test_the_format_is_not_reported_as_missing_when_it_was_applied():
+    got = _run("Kohli home v away in Tests", page="T20", not_applied=["in Tests"])
+    assert got["format"] == "TEST" and got["warnings"] == []
+    assert _run("Kohli in Tests on grassy pitches", not_applied=["on grassy pitches"])["warnings"] == ["Couldn't apply: on grassy pitches"]
