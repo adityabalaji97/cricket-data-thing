@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Autocomplete, Box, Drawer, TextField } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { colors, fonts } from '../../theme/hindsightDark';
-import { GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, datePresetOf, datePresets } from './qbWords';
+import { GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, datePresetOf, datePresets, phaseOf, withCondition, withPhase } from './qbWords';
 
 // "Add filter" (QUERY_BUILDER_PLAN.md Q3): every filter the query builder has, in five plain groups, with a search
 // box. Tapping a filter opens its control in place; "Show results" applies them all and runs the query.
@@ -12,13 +12,25 @@ const GROUPS = [
   ['Who', [multi('batters', 'Batters', 'batters'), multi('bowlers', 'Bowlers', 'bowlers'),
     multi('batting_teams', 'Batting team', 'batting_teams'), multi('bowling_teams', 'Bowling team', 'bowling_teams')]],
   ['Where and when', [{ key: 'dates', label: 'Dates', type: 'dates' }, { key: 'venue', label: 'Venue', type: 'single', optionsKey: 'venues' },
-    multi('leagues', 'Competitions', 'competitions'), { key: 'include_international', label: 'Internationals', type: 'toggle' }]],
-  ['Match situation', [{ key: 'innings', label: 'Innings', type: 'choice', choices: [['', 'Either'], ['1', '1st'], ['2', '2nd']],
+    multi('leagues', 'Competitions', 'competitions'),
+    { key: 'home_away', label: 'Home or away', type: 'condition', choices: [['', 'Any'], ['home', 'Home'], ['away', 'Away'], ['neutral', 'Neutral']],
+      help: 'For the batter’s or bowler’s side. In a league, home is where a side plays most of that season’s games.' },
+    { key: 'in_sena', label: 'In SENA', type: 'condition', choices: [['', 'Anywhere'], ['in SENA', 'In SENA'], ['outside SENA', 'Outside SENA']],
+      help: 'Internationals played in South Africa, England, New Zealand or Australia.' },
+    { key: 'against_sena', label: 'Against SENA', type: 'condition', choices: [['', 'Any side'], ['v SENA', 'v SENA'], ['v others', 'v other sides']],
+      help: 'Internationals against South Africa, England, New Zealand or Australia.' },
+    { key: 'include_international', label: 'Internationals', type: 'toggle' }]],
+  ['Match situation', [{ key: 'overs', label: 'Phase', type: 'phase', formats: ['T20', 'ODI'],
+    choices: [['', 'Any'], ['powerplay', 'Powerplay'], ['middle', 'Middle overs'], ['death', 'Death overs']] },
+    { key: 'innings', label: 'Innings', type: 'choice', choices: [['', 'Either'], ['1', '1st'], ['2', '2nd']],
     testChoices: [['', 'Any'], ['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th']] },
     { key: 'is_chase', label: 'Chasing', type: 'choice', choices: [['', 'Either'], ['true', 'Chasing'], ['false', 'Setting']] },
     multi('match_outcome', 'Result', 'match_outcome_options', (v) => ({ win: 'Won', loss: 'Lost', tie: 'Tied', no_result: 'No result', draw: 'Drew' }[v] || v)),
     multi('toss_decision', 'Toss', 'toss_decision_options', (v) => `Chose to ${v}`)]],
-  ['The ball', [multi('bowl_kind', 'Pace or spin', 'bowl_kind_options', (v) => KIND_WORDS[v] || v),
+  ['The ball', [{ key: 'test_phase', label: 'New or old ball', type: 'condition', formats: ['TEST'],
+    choices: [['', 'Any'], ['new_ball', 'New ball'], ['old_ball', 'Old ball'], ['second_new_ball', 'Second new ball']],
+    help: 'New ball: overs 1-20. Second new ball: overs 81-100. Old ball: the rest.' },
+    multi('bowl_kind', 'Pace or spin', 'bowl_kind_options', (v) => KIND_WORDS[v] || v),
     multi('bowl_style', 'Bowling type', 'bowl_style_options'),
     multi('line', 'Line', 'line_options', (v) => LINE_WORDS[v] || v), multi('length', 'Length', 'length_options', (v) => LENGTH_WORDS[v] || v),
     multi('shot_family', 'Shot', 'shot_family_options'), { key: 'control', label: 'Control', type: 'choice', choices: [['', 'All balls'], ['1', 'In control'], ['0', 'False shots']] },
@@ -27,12 +39,13 @@ const GROUPS = [
   ['Show', [{ key: 'group_by', label: 'Group by', type: 'groupby' }, { key: 'min_balls', label: 'Minimum balls', type: 'number' }]],
 ];
 const GROUPABLE = ['year', 'season', 'phase', 'bowl_kind', 'bowl_style', 'line', 'length', 'wagon_zone', 'shot', 'venue', 'batter', 'bowler',
-  'batting_team', 'bowling_team', 'competition', 'innings', 'bat_hand', 'dismissal', 'partnership', 'match_id'];
+  'batting_team', 'bowling_team', 'competition', 'innings', 'bat_hand', 'dismissal', 'partnership', 'match_id',
+  'home_away', 'in_sena', 'against_sena'];
 
 const Choice = ({ choices, value, onChange }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
     {choices.map(([v, l]) => {
-      const on = String(value ?? '') === v;
+      const on = value !== undefined && String(value ?? '') === v;
       return (
         <Box key={v} component="button" type="button" onClick={() => onChange(v)}
           sx={{ all: 'unset', cursor: 'pointer', border: `1px solid ${on ? colors.accent : colors.borderStrong}`, color: on ? colors.accent : colors.textMed,
@@ -90,6 +103,15 @@ const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
   if (item.type === 'choice') {
     return <Choice choices={(['TEST', 'ALL'].includes(fmt) && item.testChoices) || item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
   }
+  if (item.type === 'phase') return <Choice choices={item.choices} value={phaseOf(draft, fmt) ?? undefined} onChange={(v) => set(withPhase(draft, fmt, v))} />;
+  if (item.type === 'condition') {
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+        <Choice choices={item.choices} value={conditionValue(draft, item.key)} onChange={(v) => set(withCondition(draft, item.key, v))} />
+        <Box sx={{ fontSize: 12.5, color: colors.textLo }}>{item.help}</Box>
+      </Box>
+    );
+  }
   if (item.type === 'number') {
     return <TextField type="number" size="small" value={draft.min_balls || ''} placeholder="e.g. 60" onChange={(e) => set({ min_balls: e.target.value ? Number(e.target.value) : null })} />;
   }
@@ -110,12 +132,15 @@ const FilterSheet = ({ fmt, open, onClose, filters, groupBy, options, focus, onA
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const groups = useMemo(() => {
     const s = search.trim().toLowerCase();
-    if (!s) return GROUPS;
-    return GROUPS.map(([g, items]) => [g, items.filter((i) => `${i.label} ${g}`.toLowerCase().includes(s))]).filter(([, items]) => items.length);
-  }, [search]);
+    const shown = GROUPS.map(([g, items]) => [g, items.filter((i) => !i.formats || i.formats.includes(fmt))]);
+    if (!s) return shown;
+    return shown.map(([g, items]) => [g, items.filter((i) => `${i.label} ${g}`.toLowerCase().includes(s))]).filter(([, items]) => items.length);
+  }, [search, fmt]);
   const isSet = (i) => {
     if (i.key === 'dates') return Boolean(draft.start_date || draft.end_date);
     if (i.key === 'group_by') return gb.length > 0;
+    if (i.type === 'phase') return draft.over_min != null || draft.over_max != null;
+    if (i.type === 'condition') return conditionValue(draft, i.key) != null;
     const v = draft[i.key];
     return Array.isArray(v) ? v.length > 0 : v != null && v !== '' && v !== false;
   };

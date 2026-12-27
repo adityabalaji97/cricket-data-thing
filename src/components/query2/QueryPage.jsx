@@ -12,8 +12,8 @@ import { track } from '../../utils/analytics';
 import { PageFooter } from '../pageKit/pageKit';
 import AnswerCard from './AnswerCard';
 import FilterSheet from './FilterSheet';
-import { ASKABLE, measureAsked, shapeAnswer } from './answerShape';
-import { GROUP_CHIPS, followLabel, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
+import { ASKABLE, measureAsked, perspectiveOf, shapeAnswer } from './answerShape';
+import { followLabel, forFormat, groupChipsFor, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
 
 // The query builder, rebuilt for the phone (QUERY_BUILDER_PLAN.md, signed off 5 Nov 2026). The question is the way in:
 // a plain-English bar, then the answer (a sentence, the chart that fits, the rows), the query as editable chips,
@@ -113,14 +113,11 @@ const QueryPage = ({ isMobile }) => {
   const navigate = useNavigate();
   const { formats, active, selectFormat, formatParams } = useFormat();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const filters = useMemo(() => parseUrlParams(location.search), [location.search]);
   const groupBy = useMemo(() => params.getAll('group_by'), [params]);
   const question = params.get('q') || '';
   // A link without ?m= (saved before measures like Impact existed, or from "Recently asked") reads the measure
   // from its question, so "Highest aggregate batting impact…" ranks by Impact, not strike rate.
   const measure = params.get('m') || measureAsked(params.get('q'));
-  const live = hasQuery(filters, groupBy);
-
   const [text, setText] = useState(question || params.get('nl') || '');
   const [follow, setFollow] = useState('');
   const [parsing, setParsing] = useState(null);   // 'ask' | 'follow'
@@ -147,6 +144,8 @@ const QueryPage = ({ isMobile }) => {
   useEffect(() => {
     if (formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
   }, [formatParams.format, allChosen, selectFormat]);
+  const filters = useMemo(() => forFormat(parseUrlParams(location.search), fmt), [location.search, fmt]);
+  const live = hasQuery(filters, groupBy);
   // Tests show once their data is loaded (GET /formats).
   const shownFormats = Object.keys(PAGE_FORMATS).filter((f) => f !== 'TEST' || (formats || []).some((x) => x.format === f && x.available));
   const slugFor = (f) => (f === 'ALL' ? 'all' : (formats || []).find((x) => x.format === f && (x.gender || 'male') === 'male')?.slug || `mens-${f.toLowerCase()}`);
@@ -197,6 +196,9 @@ const QueryPage = ({ isMobile }) => {
     // No grouping returns raw balls, which the answer can't read ("Nothing matched" for /query?batters=Sanju+Samson,
     // where site search lands; 14 Nov 2026): one group by format is the totals row. The URL stays ungrouped.
     if (!runGroups.length) p.append('group_by', 'format');
+    // A named bowler's own figures, however they're split: without this, a split by year or by home and away counts the
+    // run-outs and byes on his balls (Bumrah's Tests at home: 63 wickets, not his 62).
+    if ((filters.bowlers || []).length && !filters.metrics_perspective && perspectiveOf(filters, runGroups) === 'bowl') p.set('metrics_perspective', 'bowling');
     if (nlRef.current) p.set('nl_ref', nlRef.current);
     const qs = p.toString();
     setRun({ status: 'loading', data: null, qs });
@@ -394,7 +396,7 @@ const QueryPage = ({ isMobile }) => {
             </Box>
           </Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-            {GROUP_CHIPS.map(([label, g]) => {
+            {groupChipsFor(fmt).map(([label, g]) => {
               const on = g.join(',') === groupKey;
               return (
                 <Box key={label} component="button" type="button" onClick={() => go(filters, on ? [] : g, question, measure)}

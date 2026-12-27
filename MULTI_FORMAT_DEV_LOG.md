@@ -565,6 +565,29 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-27 — Home/away, SENA, and phase filters in the query builder; data audit (Claude Code) — built, not live
+
+- **New dimensions** (`services/query_dimensions.py`), as filters and group-bys: `home_away`, `in_sena`, `against_sena`. They follow
+  the side being measured (`measured_side`): the batter's, or the bowler's when the question is about bowlers.
+- **Internationals:** home = the side's own country (`delivery_details.country`; `services/ground_countries.py` for T20Is before 2015).
+  Neither side's country = neutral, so Pakistan's Tests in the UAE are neutral.
+- **Leagues** (`home_side_join`): home = a ground where the side plays most of the games over this season and the last. Only leagues
+  with home games (`HOME_LEAGUES`); IPL 2009 and 2020-22 and the PSL's UAE and hub seasons are neutral (`NEUTRAL_SEASONS`).
+- **`test_phase`** (new, old, second new ball) is now in the filter sheet; T20 and ODI get Powerplay / Middle / Death.
+- Dismissals at the non-striker's end count under these filters. A named bowler's splits no longer count run-outs and byes.
+- **Fixed:** T20I asked for as a competition left out every match before 2015 (MS Dhoni: 43 innings).
+- Checked: Kohli's Tests 4,336 at 55.6 home, 4,774 at 41.5 away; his IPL split adds up to 9,341.
+
+**Audit: data we hold and hardly use** (measured on production, 27 Dec):
+- Tests: `day`/`session` (868 of 1,143 Tests usable), `trail_by`/`lead_by` (every ball), `daynight` (25 pink-ball Tests).
+- Chases: required rate (`inns_rrr`: every T20 and ODI chase). Wickets down (`inns_wkts`, counted after the ball: use the ball before).
+- Fielding: `match_fielding`, 8,933 T20s, used only for fantasy points. ODIs have 14 matches, Tests none.
+- ODI day or night (`matches.day_or_night`, every ODI). Opponent strength (`team1_elo`), series names (`tournament`, `trophy_name`).
+- In the API but not in the filter sheet: dismissal, batting pair, batting position, day or night, over ranges.
+- Not usable: `win_prob` for ODIs (6% of balls) and Tests (none).
+- **Data fault:** Chelmsford, Derby, Hove, Northampton and Taunton are stored as "County Ground, Bristol" (about 160 matches);
+  several Test grounds have two names (Kotla, Wanderers, Sammy, Marrara, Sharjah, Motera / Narendra Modi).
+
 ### 2026-12-27 — Team pages for Tests (Claude Code) — built, not live
 
 - `/team?team=India&format=TEST`: a Test tab for the 12 sides with Tests. `GET /team-page?format=TEST` builds from

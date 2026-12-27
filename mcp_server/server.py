@@ -270,6 +270,9 @@ _BUCKET_ORDER = {
     "batter_ball_number_bucket": ("1-10", "11-20", "21-30", "31+"),
     "batter_innings_strike_rate_bucket": ("under 110", "110-129", "130-149", "150+"),
     "impact_player_era": ("pre-2023", "2023+"),
+    "home_away": ("home", "away", "neutral"),
+    "in_sena": ("in SENA", "outside SENA"),
+    "against_sena": ("v SENA", "v others"),
     "total_bucket": ("<140", "140-159", "160-179", "180-199", "200-219", "220-249", "250+"),
 }
 # The first of these present is charted by default, per query mode.
@@ -593,6 +596,12 @@ How to use the tools:
    batter_ball_number(_bucket '1-10'/'11-20'/'21-30'/'31+': the batter's Nth ball of the innings, so
    "his first 10 balls" = batter_ball_number:lte:10), batter_balls_faced(_bucket) (innings LENGTH: how many balls
    that whole innings lasted -- not the ball's position), impact_player_era ('pre-2023'/'2023+'), season ('2024' or '2024/25' for BBL-style seasons).
+   home_away ('home'/'away'/'neutral', for the side being measured: the batter's, or the bowler's when the question is
+   about bowlers; every international, and leagues with home games: IPL, BBL, T20 Blast, CPL, PSL, Super Smash, Hundred,
+   SA20, ILT20). Internationals only: in_sena ('in SENA'/'outside SENA': played in South Africa,
+   England, New Zealand or Australia) and against_sena ('v SENA'/'v others': the opponent). E.g. "Kohli's Test average
+   in SENA" = format="TEST", batters=[X], group_by=['batter'], dimension_filters=['in_sena:eq:in SENA'].
+   Tests only, as a filter: test_phase ('new_ball' / 'old_ball' / 'second_new_ball'); group by phase to split.
    Example, "does a bad first over hurt him for the rest of the match": bowlers=[X],
    group_by=['match_id','bowler_first_over_runs_bucket'], dimension_filters=['bowler_over_number:gte:2'],
    metrics_perspective='bowling'. Example, "his strike rate in his first 10 balls": batters=[X],
@@ -753,7 +762,7 @@ def structure_query_result(
         "with every result. Match-context dimensions (group_by and dimension_filters): "
         "bowler_over_number, bowler_entry_over, spell_number, bowler_first_over_runs(_bucket), "
         "prev_over_runs(_bucket), prev_over_raa(_bucket), next_over_runs(_bucket), batter_ball_number(_bucket), batter_balls_faced(_bucket), match_date, "
-        "impact_player_era, season. query_mode='team_innings' returns one record per team innings "
+        "impact_player_era, season, home_away, in_sena, against_sena (SENA: internationals), test_phase (filter, Tests). query_mode='team_innings' returns one record per team innings "
         "(total, wickets, run rate, phase run rates, 200+/250+ rates, result)."
     ),
     annotations=READ_ONLY,
