@@ -565,6 +565,12 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-27 — Test and ODI query links could open as T20 (Claude Code) — built, not live
+
+- When `GET /formats` answered after the query page's code had loaded, the page settled on T20 and stayed there, so a shared Test
+  or ODI link gave T20 numbers. It now reads the link's own format until the list arrives. Test: `linkFormat.test.jsx`.
+- A fielder's map leaves out catches as a substitute, as his catch count always has (Root: 220 catches, map of 222).
+
 ### 2026-12-27 — Fielders in every format, and catches in the query builder (Claude Code) — live
 
 - `wicket_fielders` (migration 051): who took each catch, stumping and run-out, from Cricsheet, by match, innings and batter out
