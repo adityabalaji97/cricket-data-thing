@@ -288,6 +288,20 @@ def _is_allowed_event(event: Dict[str, Any], competitors: List[Dict[str, Any]], 
     )
 
 
+def _test_state(event, status: Dict[str, Any], c1, c2, team1: str, team2: str) -> Dict[str, Any]:
+    """A Test's score, day and whether play has closed for the day. Nothing for other formats or before the toss."""
+    kind = status.get("type") or {}
+    if _event_format(event) != "TEST" or str(kind.get("state") or "").lower() != "in":
+        return {}
+    ids = {str((c.get("team") or c).get("id") or c.get("id")): name for c, name in ((c1, team1), (c2, team2))}
+    return {
+        "team1_score": c1.get("score") or None, "team2_score": c2.get("score") or None, "score_source": "espn",
+        "day": int(status.get("dayNumber") or 0) or None,
+        "stumps": str(kind.get("description") or "").strip().lower() == "stumps",
+        "batting": ids.get(str(status.get("battingTeamId") or "")),
+    }
+
+
 def _extract_fixture(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     competitions = event.get("competitions") or []
     comp = competitions[0] if competitions else {}
@@ -355,6 +369,7 @@ def _extract_fixture(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "status": state or "pre",
         "status_text": (status_obj.get("summary") or event.get("summary") or ("Live" if is_live else "Scheduled")),
         "match_id": event.get("id"),
+        **_test_state(event, status_obj, c1, c2, team1, team2),
     }
 
 
