@@ -178,7 +178,7 @@ def test_a_caller_that_names_no_format_never_gets_tests(monkeypatch):
     import services.query_cache as qc
 
     keys = []
-    monkeypatch.setattr(qc, "cached_run", lambda db, key, run: (keys.append(key), run())[1])
+    monkeypatch.setattr(qc, "cached_run", lambda db, key, run, later=None: (keys.append(key), run())[1])
     monkeypatch.setattr(qb, "_run_deliveries_query_uncached", lambda db, **k: db.info.get("format_path"))
     assert qb.run_deliveries_query(_Session(), batters=["X"]) is None
     assert qb.run_deliveries_query(_Session(), batters=["X"], fmt="ALL") == "every_format, public"

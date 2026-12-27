@@ -23,12 +23,12 @@ class _SqlCaptureDb:
     def __init__(self):
         self.statements = []
 
-    def execute(self, statement, _params):
+    def execute(self, statement, _params=None):
         self.statements.append(str(statement))
-        # 1st call: combined query (return empty rows to force fallback path)
-        if len(self.statements) == 1:
+        # After the work_mem setting, the combined query (no rows, to force the fallback path)
+        if len(self.statements) <= 2:
             return _FakeExecuteResult(rows=[])
-        # 2nd call: fallback totals query
+        # Then the fallback totals query
         return _FakeExecuteResult(one=(0, 0, 0))
 
 
@@ -85,7 +85,7 @@ class TestQueryBuilderV2Contracts:
         assert a == b
         assert a == "AB de Villiers & Virat Kohli"
 
-    def test_batting_position_stage2_join_uses_stage2_source_aliases(self):
+    def test_batting_position_is_one_scan(self):
         from services.query_builder_v2 import handle_grouped_query
 
         db = _SqlCaptureDb()
@@ -108,18 +108,16 @@ class TestQueryBuilderV2Contracts:
             max_wickets=None,
         )
 
-        combined_sql = db.statements[0]
-        fallback_sql = db.statements[1]
+        assert "work_mem" in db.statements[0]
+        combined_sql = db.statements[1]
+        fallback_sql = db.statements[2]
 
-        assert "stage2_source AS MATERIALIZED (" in combined_sql
-        assert "JOIN stage2_source s ON" in combined_sql
-        # NULL-safe but hashable (IS NOT DISTINCT FROM forced a nested loop over every ball).
-        assert "COALESCE(s.batter::text, '~~null~~') = COALESCE(q.batter::text, '~~null~~')" in combined_sql
-        assert "COALESCE(s.batting_position::text, '~~null~~') = COALESCE(q.batting_position::text, '~~null~~')" in combined_sql
-        assert "IS NOT DISTINCT FROM" not in combined_sql
+        # One read of the balls: a second scan joined back by name took 34 s over every ball.
+        assert combined_sql.count("group_innings AS (") == 1
+        assert "stage2_source" not in combined_sql
         assert "LEFT JOIN bat_pos bp" in fallback_sql
 
-    def test_partnership_stage2_join_uses_stage2_source_aliases(self):
+    def test_partnership_is_one_scan(self):
         from services.query_builder_v2 import handle_grouped_query
 
         db = _SqlCaptureDb()
@@ -142,11 +140,12 @@ class TestQueryBuilderV2Contracts:
             max_wickets=None,
         )
 
-        combined_sql = db.statements[0]
-        fallback_sql = db.statements[1]
+        assert "work_mem" in db.statements[0]
+        combined_sql = db.statements[1]
+        fallback_sql = db.statements[2]
 
-        assert "stage2_source AS MATERIALIZED (" in combined_sql
-        assert "JOIN stage2_source s ON COALESCE(s.partnership::text, '~~null~~') = COALESCE(q.partnership::text, '~~null~~')" in combined_sql
+        assert combined_sql.count("group_innings AS (") == 1
+        assert "stage2_source" not in combined_sql
         # Aliases join through the de-duplicated (unambiguous) source, never the raw table.
         assert "pa_bat ON pa_bat.player_name = dd.bat" in fallback_sql
         assert "pa_ns ON pa_ns.player_name = dd.non_striker" in fallback_sql

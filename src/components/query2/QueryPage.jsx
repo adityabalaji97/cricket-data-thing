@@ -201,14 +201,23 @@ const QueryPage = ({ isMobile }) => {
     const qs = p.toString();
     setRun({ status: 'loading', data: null, qs });
     track('query_run', { group_by: groupBy.join(',') });
-    axios.get(`${config.API_URL}/query/deliveries?${qs}`)
+    // A query over every ball can outrun the request: the server finishes it in the background and answers 503 until then
+    // (services/slow_queries.py), so ask again for up to two minutes.
+    let timer = null;
+    const ask = (attempt) => axios.get(`${config.API_URL}/query/deliveries?${qs}`)
       .then((r) => { if (!cancelled) setRun({ status: 'ready', data: r.data, qs }); })
       .catch((e) => {
         if (cancelled) return;
+        if (e.response?.status === 503 && attempt < 24) {
+          setRun({ status: 'loading', data: null, qs, long: true });
+          timer = setTimeout(() => ask(attempt + 1), 5000);
+          return;
+        }
         const d = e.response?.data?.detail;
         setRun({ status: 'error', data: null, qs, error: typeof d === 'string' ? d : 'The query could not run. Try removing a filter.' });
       });
-    return () => { cancelled = true; };
+    ask(0);
+    return () => { cancelled = true; clearTimeout(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search, fmt, runAttempt]);
 
@@ -352,7 +361,7 @@ const QueryPage = ({ isMobile }) => {
         </>
       )}
 
-      {waiting && <AnswerSkeleton text={readingNl ? 'Reading the question…' : 'Counting every ball…'} />}
+      {waiting && <AnswerSkeleton text={readingNl ? 'Reading the question…' : run.long ? 'Millions of balls in this one. Still counting…' : 'Counting every ball…'} />}
       {live && run.status === 'error' && <ErrorCard message={run.error} onRetry={() => setRunAttempt((n) => n + 1)} />}
       {live && answer && notes.length > 0 && (
         <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>

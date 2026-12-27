@@ -565,6 +565,16 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-27 — Broad queries: one scan, and finish in the background — Claude (local; not deployed)
+
+**Done:** `handle_grouped_query` reads the balls once instead of twice (every sum per innings, then per group) and gets 64 MB of
+`work_mem`; a query that still hits the statement timeout is finished on a background thread and saved to `query_cache`
+(`services/slow_queries.py`: a `run:<key>` row marks it in progress for every process). The API answers 503 + Retry-After, the
+query page asks again every 5 s for up to 2 minutes, the connector says to ask again in a minute.
+**Verified:** 43 queries identical old v new on production data (read-only). From a laptop: all formats by batter 42 -> 31 s, by bowler
+40 -> 24 s, by format and year 33 -> 21 s, all ODI batters 12 -> 6 s. Forced timeout tried locally in the browser with two processes.
+**Surprises:** the page starts on T20, not All. `ball_in_spell` running totals take ~40 s even for two IPL seasons (now finished in the background).
+
 ### 2026-12-26 — Tests live — Claude — #371, v699, migration 050 on production
 
 **Done, in order:** migration 050 on production; #371 merged and deployed (v699); 1,143 Tests / 2,211,995 balls loaded; results,
