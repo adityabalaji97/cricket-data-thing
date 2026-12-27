@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
-PAGE_VERSION = "v6"  # 13 Nov 2026: batting_overs (The XI card)
+PAGE_VERSION = "v7"  # 27 Dec 2026: ratings after the latest match (services/elo.py)
 PEER_MIN_BALLS = 600          # a side needs this many balls in a phase to be ranked in it
 TOP_BAT_BALLS, TOP_BOWL_BALLS = 60, 120
 POSITIONS = 8
@@ -141,13 +141,14 @@ def results(db, team: str, scope, peers: List[str]) -> Dict[str, Any]:
 
 def rating(db, team: str, peers: List[str], start: date, end: date, fmt: str) -> Optional[Dict[str, Any]]:
     """Elo after each match in the window, and where the side's latest rating ranks among its peers' latest."""
+    from services.elo import elo_after_sql
     from services.teams import get_all_team_name_variations
 
     names = get_all_team_name_variations(team)
-    series = db.execute(text("""
-        SELECT date, CASE WHEN team1 = ANY(:t) THEN team1_elo ELSE team2_elo END AS elo FROM matches
+    series = db.execute(text(f"""
+        SELECT date, CASE WHEN team1 = ANY(:t) THEN {elo_after_sql(1)} ELSE {elo_after_sql(2)} END AS elo FROM matches m
         WHERE (team1 = ANY(:t) OR team2 = ANY(:t)) AND format = :f AND gender = 'male' AND date >= :s AND date <= :e
-        ORDER BY date"""), {"t": names, "f": fmt, "s": start, "e": end}).all()
+        ORDER BY date, id"""), {"t": names, "f": fmt, "s": start, "e": end}).all()
     series = [{"date": str(r.date), "elo": int(r.elo)} for r in series if r.elo is not None]
     if not series:
         return None
@@ -155,12 +156,12 @@ def rating(db, team: str, peers: List[str], start: date, end: date, fmt: str) ->
     # Each peer's latest rating, one per side: a renamed side (Royal Challengers Bangalore, then Bengaluru) is one side,
     # rated as of its last match under either name.
     others = {}
-    for r in db.execute(text("""
+    for r in db.execute(text(f"""
         SELECT side, elo FROM (
-          SELECT team1 AS side, team1_elo AS elo, date AS d FROM matches WHERE team1 = ANY(:p) AND format = :f AND gender = 'male' AND date <= :e
+          SELECT team1 AS side, {elo_after_sql(1)} AS elo, date AS d, id FROM matches m WHERE team1 = ANY(:p) AND format = :f AND gender = 'male' AND date <= :e
           UNION ALL
-          SELECT team2, team2_elo, date FROM matches WHERE team2 = ANY(:p) AND format = :f AND gender = 'male' AND date <= :e) x
-        WHERE elo IS NOT NULL ORDER BY d"""), {"p": pool, "f": fmt, "e": end}).mappings().all():
+          SELECT team2, {elo_after_sql(2)}, date, id FROM matches m WHERE team2 = ANY(:p) AND format = :f AND gender = 'male' AND date <= :e) x
+        WHERE elo IS NOT NULL ORDER BY d, id"""), {"p": pool, "f": fmt, "e": end}).mappings().all():
         if r["side"] not in names:
             others[_short(r["side"])] = r["elo"]
     now = series[-1]["elo"]

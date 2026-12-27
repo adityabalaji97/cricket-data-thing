@@ -195,7 +195,7 @@ def rating(ctx) -> Optional[Card]:
         sample=f"Every {comp} match for both sides · last 12 months", n=n,
         payload={"series": [{"team": t, "points": series[t]} for t in (ctx.t1, ctx.t2)]},
         info=Info(
-            what="Each side's Elo rating going into every match over the last year.",
+            what="Each side's Elo rating after every match over the last year.",
             how_to_read="Elo rises after a win and falls after a defeat, by more when the result is a surprise. "
                         "Two sides 100 points apart: the higher-rated one wins about 64% of the time.",
             definitions=[("Elo", "A strength rating built from results alone; the average side sits near 1500.")],

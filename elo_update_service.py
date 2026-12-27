@@ -127,7 +127,8 @@ class ELOUpdateService:
     
     def calculate_elo_for_chronological_matches(self, matches: List[Match], 
                                               session: Session, 
-                                              start_fresh: bool = False) -> Dict[str, int]:
+                                              start_fresh: bool = False,
+                                              fmt: Optional[str] = None, gender: str = 'male') -> Dict[str, int]:
         """
         Calculate ELO ratings for a chronologically ordered list of matches
         
@@ -135,6 +136,8 @@ class ELOUpdateService:
             matches: List of matches in chronological order
             session: Database session
             start_fresh: Whether to start with fresh ELO calculator (ignore existing ratings)
+            fmt, gender: the matches' own stream. Without it a side's starting rating was its latest in any format, and
+                India's T20 rating became its ODI one (22 Dec 2026).
             
         Returns:
             Dictionary with statistics about the calculation
@@ -151,7 +154,7 @@ class ELOUpdateService:
         
         # If not starting fresh, we need to load existing team ratings up to the start date
         if not start_fresh and matches:
-            self._load_existing_team_ratings(session, matches[0].date)
+            self._load_existing_team_ratings(session, matches[0].date, fmt, gender)
         
         for match in matches:
             try:
@@ -412,7 +415,7 @@ class ELOUpdateService:
             
             # Calculate ELO ratings
             stats = self.calculate_elo_for_chronological_matches(
-                matches_to_process, session, start_fresh=False
+                matches_to_process, session, start_fresh=False, fmt=fmt, gender=gender
             )
             
             return stats
@@ -447,22 +450,19 @@ class ELOUpdateService:
                 logger.info("No new matches found")
                 return {'processed': 0, 'updated': 0, 'errors': 0}
             
-            # Find the earliest new match date
-            earliest_new_date = min(match.date for match in new_matches)
-            logger.info(f"Earliest new match date: {earliest_new_date}")
-            
-            # Get all matches from that date forward to maintain chronological order
-            all_matches_from_date = session.query(Match).filter(
-                Match.date >= earliest_new_date
-            ).order_by(Match.date, Match.id).all()
-            
-            logger.info(f"Need to process {len(all_matches_from_date)} matches to maintain chronological order")
-            
-            # Calculate ELO ratings
-            stats = self.calculate_elo_for_chronological_matches(
-                all_matches_from_date, session, start_fresh=False
-            )
-            
+            # One rating stream per format: each with a fresh calculator, from its own earliest new match on.
+            stats = {'processed': 0, 'updated': 0, 'errors': 0}
+            for fmt, gender in sorted({(m.format, m.gender) for m in new_matches}):
+                since = min(m.date for m in new_matches if (m.format, m.gender) == (fmt, gender))
+                later = session.query(Match).filter(
+                    Match.date >= since, Match.format == fmt, Match.gender == gender
+                ).order_by(Match.date, Match.id).all()
+                logger.info(f"{fmt}/{gender}: {len(later)} matches from {since}")
+                self.elo_calculator = ELOCalculator(k_factor=self.k_factor)
+                done = self.calculate_elo_for_chronological_matches(later, session, start_fresh=False, fmt=fmt, gender=gender)
+                for key in stats:
+                    stats[key] += done.get(key, 0)
+
             return stats
             
         except Exception as e:
@@ -478,7 +478,7 @@ class ELOUpdateService:
         
         Args:
             match_ids: List of match IDs to process
-            optimize_for_recent: If True, assume matches are recent and minimize recalculation
+            optimize_for_recent: Kept for its callers; every batch is now rated from its earliest match on
             
         Returns:
             Dictionary with processing statistics
@@ -500,29 +500,8 @@ class ELOUpdateService:
                 logger.info("No matches found for batch")
                 return {'processed': 0, 'updated': 0, 'errors': 0}
             
-            if optimize_for_recent:
-                # Check if these are all recent matches (after existing ELO data)
-                latest_elo_date = session.execute(text("""
-                    SELECT MAX(date) FROM matches 
-                    WHERE team1_elo IS NOT NULL AND team2_elo IS NOT NULL
-                """)).scalar()
-                
-                earliest_batch_date = min(match.date for match in matches)
-                
-                if latest_elo_date and earliest_batch_date >= latest_elo_date:
-                    # These are all recent matches, can calculate incrementally
-                    logger.info(f"Optimized: batch contains only recent matches after {latest_elo_date}")
-                    stats = self.calculate_elo_for_chronological_matches(
-                        matches, session, start_fresh=False
-                    )
-                else:
-                    # Some matches are older, need broader recalculation
-                    logger.info(f"Need broader recalculation - earliest batch: {earliest_batch_date}, latest ELO: {latest_elo_date}")
-                    stats = self.calculate_elo_for_new_matches([m.id for m in matches])
-            else:
-                # Full chronological recalculation
-                stats = self.calculate_elo_for_new_matches([m.id for m in matches])
-            
+            stats = self.calculate_elo_for_new_matches([m.id for m in matches])
+
             return stats
             
         except Exception as e:
