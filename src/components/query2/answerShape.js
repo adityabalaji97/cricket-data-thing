@@ -94,7 +94,7 @@ export const rowLabel = (row, groupBy) => (groupBy || [])
     const v = row[g];
     if (g === 'line') return LINE_WORDS[v] || v;
     if (g === 'length') return LENGTH_WORDS[v] || v;
-    if (['bowl_kind', 'phase', 'wagon_zone', 'shot', 'bat_hand', 'innings', 'format'].includes(g)) {
+    if (['bowl_kind', 'phase', 'wagon_zone', 'shot', 'bat_hand', 'innings', 'format', 'home_away', 'in_sena'].includes(g)) {
       const w = valueWords(g, v); return g === 'bowl_kind' ? w.replace(/^v /, '') : w;
     }
     return v == null || v === '' ? '–' : String(v);
@@ -284,10 +284,14 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   // A few categories (phase, pace or spin, length...): bars.
   if (g.length === 1 && all.length <= 12) {
     const order = { powerplay: 0, middle: 1, death: 2, new_ball: 0, old_ball: 1, second_new_ball: 2 };
-    const rows = [...all].sort((a, b) => (g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9)
+    const place = { home: 0, away: 1, neutral: 2 };
+    const rows = [...all].sort((a, b) => (g[0] === 'home_away' ? place[a.home_away] - place[b.home_away] : g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9)
       : g[0] === 'innings' ? a.innings - b.innings : b.balls - a.balls));
-    const best = extreme(rows, mKey, lowerBetter) || rows[0];
-    const worst = extreme(rows, mKey, !lowerBetter) || rows[0];
+    // Home is set against away: a handful of games on neutral grounds isn't the comparison.
+    const both = g[0] === 'home_away' ? rows.filter((r) => r.home_away !== 'neutral') : [];
+    const compared = both.length === 2 ? both : rows;
+    const best = extreme(compared, mKey, lowerBetter) || rows[0];
+    const worst = extreme(compared, mKey, !lowerBetter) || rows[0];
     const lab = (r) => rowLabel(r, g);
     const sentence = mKey === 'economy'
       ? [S(`${subject ? `${subject}: ` : ''}`), S(`${lab(best)} went for ${val(best)} an over`, true), S(best !== worst ? `, ${lab(worst)} ${val(worst)}.` : '.')]

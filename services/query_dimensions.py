@@ -19,6 +19,9 @@ as `dimension_filters` ('name:op:value').
     batter_innings_strike_rate(_bucket) the batter's strike rate over that whole innings
     impact_player_era              'pre-2023' / '2023+' by the season's start year (the IPL's Impact
                                    Player rule began in 2023; BBL 2022/23 counts as pre-2023)
+    home_away                      'home' / 'away' / 'neutral' for the side being measured (NULL in a league without home games)
+    in_sena                        'in SENA' / 'outside SENA': where the match was played (South Africa, England, New Zealand, Australia)
+    against_sena                   'v SENA' / 'v others': the measured side's opponent
     season                         the year, or 'YYYY/YY' for leagues whose season straddles New Year
 
 Each comes from a CTE over every ball of the matches the query touches (scope_matches), not just
@@ -104,9 +107,131 @@ class Dimension:
     order: Tuple[str, ...] = ()   # natural order of bucket labels
 
 
-def dimensions(competition_expr: str) -> Dict[str, Dimension]:
-    """The dimension table; season needs the query's canonical competition expression."""
+SENA = ("South Africa", "England", "New Zealand", "Australia")
+HOME_AWAY = ("home", "away", "neutral")
+IN_SENA = ("in SENA", "outside SENA")
+AGAINST_SENA = ("v SENA", "v others")
+#: Dimensions about the match and the two sides.
+SIDE_DIMENSIONS = ("home_away", "in_sena", "against_sena")
+#: Filters that describe the match, innings or over, not the ball: a run-out at the other end belongs to them too
+#: (services/nonstriker_outs.py).
+CONTEXT_FILTERS = (*SIDE_DIMENSIONS, "test_phase")
+
+def measured_side(group_by: Optional[Sequence[str]], filters: Dict, metrics_perspective: Optional[str] = None) -> str:
+    """'bat' | 'bowl' | 'teams': whose home it is. The batting side, unless the question is about bowlers (by bowler,
+    or filtered to them with no batter named) or about one side whichever way round (a `teams` filter)."""
+    cols = set(group_by or ())
+    if "batter" in cols or filters.get("batters") or filters.get("players"):
+        return "bat"
+    if metrics_perspective == "bowling" or "bowler" in cols or filters.get("bowlers"):
+        return "bowl"
+    if metrics_perspective == "batting" or "batting_team" in cols or filters.get("batting_teams"):
+        return "bat"
+    if "bowling_team" in cols or filters.get("bowling_teams"):
+        return "bowl"
+    return "teams" if filters.get("teams") else "bat"
+
+
+def _side_exprs(side: str, bat: str, bowl: str) -> Tuple[str, str]:
+    """(the measured side, its opponent)."""
+    if side == "teams":  # :teams is the teams filter's own parameter
+        return (f"(CASE WHEN {bat} = ANY(:teams) THEN {bat} ELSE {bowl} END)",
+                f"(CASE WHEN {bat} = ANY(:teams) THEN {bowl} ELSE {bat} END)")
+    return (bowl, bat) if side == "bowl" else (bat, bowl)
+
+
+#: Leagues played home and away. In the others (BPL, MLC, LPL, Syed Mushtaq Ali...) every game is at a shared ground.
+HOME_LEAGUES = ("IPL", "BBL", "T20 Blast", "CPL", "PSL", "Super Smash", "Men's Hundred", "SA20", "ILT20")
+#: Seasons moved to neutral grounds: a side that happened to play most of the games at one wasn't at home.
+NEUTRAL_SEASONS = (("IPL", 2009), ("IPL", 2020), ("IPL", 2021), ("IPL", 2022), ("PSL", 2016), ("PSL", 2017), ("PSL", 2018),
+                   ("PSL", 2019), ("PSL", 2021), ("PSL", 2022))
+
+
+#: Sides renamed since: matches, delivery_details and the pre-2015 table don't always use the same one.
+RENAMED = {"Royal Challengers Bangalore": "Royal Challengers Bengaluru", "Kings XI Punjab": "Punjab Kings",
+           "Delhi Daredevils": "Delhi Capitals", "Rising Pune Supergiant": "Rising Pune Supergiants",
+           "Barbados Tridents": "Barbados Royals", "St Lucia Zouks": "St Lucia Kings", "St Lucia Stars": "St Lucia Kings",
+           "Trinidad & Tobago Red Steel": "Trinbago Knight Riders", "Birmingham Bears": "Warwickshire",
+           "Sharjah Warriors": "Sharjah Warriorz"}
+
+
+def _name_now(expr: str) -> str:
+    return f"(CASE {expr} " + " ".join(f"WHEN '{old}' THEN '{new}'" for old, new in RENAMED.items()) + f" ELSE {expr} END)"
+
+
+# Five counties' "County Ground"s (Chelmsford, Derby, Hove, Northampton, Taunton) are all stored as Bristol's; the city
+# still tells them apart.
+_GROUND = "(CASE WHEN m.venue = 'County Ground, Bristol' THEN m.venue || COALESCE(m.city, '') ELSE m.venue END)"
+
+
+def home_side_join(match_id: str, competition: str) -> str:
+    """LEFT JOIN hs(id, home, away): the league matches of HOME_LEAGUES, and whose home each is. A side is at home on a
+    ground where it plays most of the games, two or more, over that season and the last (a season's first weeks have too
+    few of their own); `home` is NULL when that is neither side. `competition` is the canonical one over matches m."""
+    year = season_start_sql(competition, "TO_CHAR(m.date, 'YYYY-MM-DD')", "EXTRACT(YEAR FROM m.date)::int")
+    leagues = ", ".join("'" + c.replace("'", "''") + "'" for c in HOME_LEAGUES)
+    neutral = ", ".join(f"('{c}', {y})" for c, y in NEUTRAL_SEASONS)
+    return f"""LEFT JOIN (
+        WITH g AS MATERIALIZED (
+            SELECT * FROM (SELECT m.id, {_GROUND} AS venue, {_name_now("m.team1")} AS team1, {_name_now("m.team2")} AS team2, {competition} AS c, {year} AS y
+                           FROM matches m WHERE m.match_type = 'league' OFFSET 0) l WHERE c IN ({leagues})
+        ), played AS (
+            SELECT c, y, venue, team, COUNT(*) AS n
+            FROM (SELECT c, y, venue, team1 AS team FROM g UNION ALL SELECT c, y, venue, team2 FROM g) x
+            WHERE (c, y) NOT IN ({neutral}) GROUP BY c, y, venue, team
+        ), two_seasons AS (
+            SELECT c, y, venue, team, SUM(n) AS n FROM (
+                SELECT c, y, venue, team, n FROM played UNION ALL SELECT c, y + 1, venue, team, n FROM played) x
+            WHERE (c, y) NOT IN ({neutral}) GROUP BY c, y, venue, team
+        ), home AS (
+            SELECT c, y, venue, team FROM (
+                SELECT *, SUM(n) OVER (PARTITION BY c, y, venue) / 2 AS games FROM two_seasons) x
+            WHERE n >= 2 AND n > games * 0.5
+        )
+        SELECT g.id, MIN(home.team) AS home, MIN(CASE WHEN home.team = g.team1 THEN g.team2 WHEN home.team = g.team2 THEN g.team1 END) AS away
+        FROM g LEFT JOIN home ON home.c = g.c AND home.y = g.y AND home.venue = g.venue AND home.team IN (g.team1, g.team2)
+        GROUP BY g.id HAVING COUNT(home.team) < 2
+    ) hs ON hs.id = {match_id}"""
+
+
+def _country_before_2015() -> str:
+    from services.ground_countries import BEFORE_2015
+
+    whens = " ".join("WHEN m.venue IN ({}) THEN '{}'".format(", ".join("'" + v.replace("'", "''") + "'" for v in venues), country)
+                     for country, venues in BEFORE_2015.items())
+    return f"(CASE {whens} END)"
+
+
+def side_dimensions(side: str = "bat", legacy: bool = False) -> Dict[str, "Dimension"]:
+    """Home/away and SENA for the measured side. An international is at home in the side's own country (national sides are
+    named as their country is); a ground that is neither side's (Pakistan's Tests in the UAE) is neutral. A league game
+    goes by home_side_join; NULL in a league without home games. SENA is internationals only."""
+    if legacy:
+        mine, other = _side_exprs(side, "d.batting_team", "d.bowling_team")
+        international, country = "m.competition = 'T20I'", _country_before_2015()
+    else:
+        mine, other = _side_exprs(side, "dd.team_bat", "dd.team_bowl")
+        international, country = "(dd.format IN ('ODI', 'TEST') OR dd.competition = 'T20I')", "dd.country"
+    sena = ", ".join(f"'{c}'" for c in SENA)
+    side_now = _name_now(mine)
     return {
+        "home_away": Dimension(
+            f"(CASE WHEN {international} THEN (CASE WHEN {country} IS NULL THEN NULL WHEN {mine} = {country} THEN 'home' "
+            f"WHEN {other} = {country} THEN 'away' ELSE 'neutral' END) "
+            f"WHEN hs.id IS NULL THEN NULL WHEN hs.home IS NULL THEN 'neutral' "
+            f"WHEN {side_now} = hs.home THEN 'home' WHEN {side_now} = hs.away THEN 'away' "
+            "ELSE 'neutral' END)", "home_side", False, order=HOME_AWAY),
+        "in_sena": Dimension(f"(CASE WHEN NOT ({international}) OR {country} IS NULL THEN NULL WHEN {country} IN ({sena}) "
+                             "THEN 'in SENA' ELSE 'outside SENA' END)", None, False, order=IN_SENA),
+        "against_sena": Dimension(f"(CASE WHEN NOT ({international}) THEN NULL WHEN {other} IN ({sena}) THEN 'v SENA' "
+                                  "ELSE 'v others' END)", None, False, order=AGAINST_SENA),
+    }
+
+
+def dimensions(competition_expr: str, side: str = "bat") -> Dict[str, Dimension]:
+    """The dimension table; season needs the query's canonical competition expression, home/away the measured side."""
+    return {
+        **side_dimensions(side),
         "bowler_over_number": Dimension("bo.bowler_over_number", "bowler_ctx", True),
         "bowler_entry_over": Dimension("bo.bowler_entry_over", "bowler_ctx", True),
         "spell_number": Dimension("bo.spell_number", "bowler_ctx", True),
@@ -148,7 +273,7 @@ DIMENSION_NAMES = (
     "bowler_first_over_runs_bucket", "prev_over_runs", "prev_over_runs_bucket", "prev_over_raa",
     "prev_over_raa_bucket", "next_over_runs", "next_over_runs_bucket", "batter_balls_faced", "batter_balls_faced_bucket",
     "batter_ball_number", "batter_ball_number_bucket", "batter_innings_strike_rate",
-    "batter_innings_strike_rate_bucket", "impact_player_era", "season",
+    "batter_innings_strike_rate_bucket", "impact_player_era", "season", *SIDE_DIMENSIONS,
 )
 
 # Filter-only names: columns the query builder already groups by through its own joins, not a dimension CTE family.
@@ -157,7 +282,7 @@ DIMENSION_NAMES = (
 FILTER_ONLY: Dict[str, "Dimension"] = {
     "batting_position": Dimension("bp.pos", None, True),
     # A Test's phase, for the profile cards' filter: the old ball is overs 21-80 and 101-160, which over_min/over_max can't say.
-    "test_phase": Dimension("CASE WHEN dd.over < 20 THEN 'new_ball' WHEN dd.over % 80 < 20 THEN 'second_new_ball' ELSE 'old_ball' END", None, False),
+    "test_phase": Dimension("CASE WHEN dd.format <> 'TEST' THEN NULL WHEN dd.over < 20 THEN 'new_ball' WHEN dd.over % 80 < 20 THEN 'second_new_ball' ELSE 'old_ball' END", None, False),
 }
 FILTER_NAMES = DIMENSION_NAMES + tuple(FILTER_ONLY)
 
@@ -223,6 +348,7 @@ def needed_families(names: Sequence[str], dims: Dict[str, Dimension]) -> List[st
 
 def build_ctes(families: Sequence[str], scope_from_where: str, metrics_enabled: bool) -> Tuple[List[str], List[str]]:
     """CTEs and joins for the requested families. scope_from_where = 'FROM delivery_details dd ... WHERE ...'."""
+    families = [f for f in families if f != "home_side"]  # home_side_join: needs no scope
     if not families:
         return [], []
     bowler_runs = sql_defs.delivery_details_defs(sql_defs.BOWLER, "d").runs
@@ -288,7 +414,7 @@ def build_ctes(families: Sequence[str], scope_from_where: str, metrics_enabled: 
 METRIC_DIMENSIONS = ("prev_over_raa", "prev_over_raa_bucket")
 
 
-def legacy_dimensions(competition_expr: str) -> Dict[str, Dimension]:
+def legacy_dimensions(competition_expr: str, side: str = "bat") -> Dict[str, Dimension]:
     """The same dimensions for the legacy `deliveries d` / `matches m` query (build_legacy_ctes): the shared CTE
     aliases keep most expressions as they are; season and era read m.date; the batter's ball number is counted
     (the legacy table has no running count); RAA doesn't exist before 2015."""
@@ -300,6 +426,7 @@ def legacy_dimensions(competition_expr: str) -> Dict[str, Dimension]:
     dims["batter_ball_number"] = Dimension("bb.n", "batter_ball", True)
     dims["batter_ball_number_bucket"] = Dimension(_int_bucket_sql("bb.n", BALL_NUMBER_BUCKETS), "batter_ball", False,
                                                   order=tuple(b[0] for b in BALL_NUMBER_BUCKETS))
+    dims.update(side_dimensions(side, legacy=True))
     dims["prev_over_raa"] = Dimension("NULL::int", None, True, filter_expr="NULL::double precision")
     dims["prev_over_raa_bucket"] = Dimension("NULL::text", None, False)
     return dims
@@ -308,6 +435,7 @@ def legacy_dimensions(competition_expr: str) -> Dict[str, Dimension]:
 def build_legacy_ctes(families: Sequence[str], scope_from_where: str) -> Tuple[List[str], List[str]]:
     """build_ctes for the legacy `deliveries` table (men's T20 before 2015): the same families and aliases, joined
     to `d`. scope_from_where = 'FROM deliveries d JOIN matches m ... WHERE ...'. Balls are ordered by over, ball."""
+    families = [f for f in families if f != "home_side"]  # home_side_join: needs no scope
     if not families:
         return [], []
     bowler_runs = sql_defs.legacy_defs(sql_defs.BOWLER, "x").runs

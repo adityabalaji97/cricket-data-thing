@@ -45,6 +45,8 @@ ADVANCED_COLUMNS = {
     # Match-context dimensions work on both tables (services/query_dimensions.build_legacy_ctes), except the
     # ones built on ball metrics (RAA starts in 2015).
     *query_dimensions.METRIC_DIMENSIONS,
+    # A Test's ball: the legacy table is T20s.
+    "test_phase",
 }
 
 # Columns available in both tables (can be queried across full date range)
@@ -667,7 +669,8 @@ def build_legacy_where_clause(
     
     if leagues:
         expanded_leagues = expand_league_abbreviations(leagues)
-        competition_conditions.append("(m.match_type = 'league' AND m.competition = ANY(:leagues))")
+        # T20I can be asked for as a competition: "MS Dhoni in T20Is" had none of his 43 innings before 2015.
+        competition_conditions.append("((m.match_type = 'league' OR m.competition = 'T20I') AND m.competition = ANY(:leagues))")
         params["leagues"] = expanded_leagues
     
     if include_international:
@@ -968,7 +971,7 @@ def query_legacy_ungrouped(where_clause, params, limit, offset, db, merge_order=
 
 
 def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=False, total_balls_override=None,
-                         dimension_filters=None):
+                         dimension_filters=None, side="bat"):
     """
     Query legacy deliveries table for grouped/aggregated results.
     Returns fully calculated results matching the new table format.
@@ -976,7 +979,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     scoped to the matches the query touches, joined per ball, filtered after the scope is taken (as on the new table).
     """
     grouping_columns = get_legacy_grouping_columns_map()
-    ldims = query_dimensions.legacy_dimensions(competition_canonical_sql("m.competition"))
+    ldims = query_dimensions.legacy_dimensions(competition_canonical_sql("m.competition"), side)
     for name, dim in ldims.items():
         grouping_columns[name] = dim.expr
     dimension_filters = dimension_filters or []
@@ -984,6 +987,9 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     dim_ctes, dim_joins = query_dimensions.build_legacy_ctes(
         dim_families, f"FROM deliveries d JOIN matches m ON d.match_id = m.id LEFT JOIN players p ON p.name = d.bowler {where_clause}")
     
+    if "home_side" in dim_families:
+        dim_joins.append(query_dimensions.home_side_join("d.match_id", competition_canonical_sql("m.competition")))
+
     # Build GROUP BY clause
     group_columns = []
     select_columns = []
@@ -1011,6 +1017,8 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
             query_dimensions.filter_sql(dimension_filters, {**ldims, **query_dimensions.FILTER_ONLY}, query_params, prefix="ldimf"))
+    for name in sorted(set(group_by) & set(query_dimensions.SIDE_DIMENSIONS)):
+        where_clause = f"{where_clause} AND {ldims[name].expr} IS NOT NULL"
     dim_cte_prefix = (",\n        ".join(dim_ctes) + ",\n        ") if dim_ctes else ""
     dim_join = " ".join(dim_joins)
 
@@ -2495,6 +2503,7 @@ def query_deliveries_service(
             cumulative=ball_aggregation == "cumulative",
         )
         ns_players = list(batters or players or [])
+        by_home = "home_away" in [*(group_by or []), *(f[0] for f in dimension_filters or [])]
         
         # =====================================================================
         # QUERY NEW TABLE (delivery_details) - 2015+
@@ -2622,11 +2631,17 @@ def query_deliveries_service(
                         base_params={}, db=db, day_or_night=day_or_night, fmt=fmt, gender=gender,
                         match_ids=match_ids, exclude_batters=[], exclude_bowlers=[], partnership_players=[],
                     )
+                    if dimension_filters:  # only the match's or the over's (applies()): the measured side is batting
+                        ns_where += " AND " + " AND ".join(query_dimensions.filter_sql(
+                            dimension_filters, {**query_dimensions.side_dimensions("bat"), **query_dimensions.FILTER_ONLY},
+                            ns_params, prefix="nsdimf"))
                     nonstriker_outs.add_to_rows(new_results, nonstriker_outs.new_counts(
                         db, ns_where, ns_params, group_by, get_grouping_columns_map(fmt, gender), join_new_matches,
                         _player_ids(ns_players, db) if ns_players else None,
                         _name_prefilter(ns_players, db) if ns_players else None,
                         _name_prefilter(exclude_batters, db) if exclude_batters else None,
+                        extra_join=(query_dimensions.home_side_join("dd.p_match", competition_canonical_sql("m.competition"))
+                                    if by_home else ""),
                     ), group_by)
             
             # An open start (no floor, see analyze_query_requirements) is "every match up to".
@@ -2703,6 +2718,7 @@ def query_deliveries_service(
                 legacy_results, legacy_total_balls = query_legacy_grouped(
                     legacy_where_clause, legacy_params, group_by, db, has_batter_filters,
                     dimension_filters=dimension_filters,
+                    side=query_dimensions.measured_side(group_by, filters_applied, metrics_perspective),
                 )
                 legacy_total_count = len(legacy_results)
                 legacy_total_innings = sum(int(r.get("innings_count") or 0) for r in legacy_results)
@@ -2717,10 +2733,17 @@ def query_deliveries_service(
                         base_params={}, db=db, day_or_night=day_or_night, match_ids=match_ids, exclude_batters=[],
                         exclude_bowlers=[], partnership_players=[],
                     )
+                    ldims = query_dimensions.side_dimensions("bat", legacy=True)
+                    if dimension_filters:
+                        ns_lwhere += " AND " + " AND ".join(query_dimensions.filter_sql(
+                            dimension_filters, ldims, ns_lparams, prefix="nsdimf"))
                     nonstriker_outs.add_to_rows(legacy_results, nonstriker_outs.legacy_counts(
-                        db, ns_lwhere, ns_lparams, group_by, get_legacy_grouping_columns_map(),
+                        db, ns_lwhere, ns_lparams, group_by,
+                        {**get_legacy_grouping_columns_map(), **{k: d.expr for k, d in ldims.items()}},
                         get_all_player_variants([n for n in ns_players if not _SIDE_SUFFIX.search(n)], db) if ns_players else None,
                         get_all_player_variants(exclude_batters, db) if exclude_batters else None,
+                        extra_join=(query_dimensions.home_side_join("d.match_id", competition_canonical_sql("m.competition"))
+                                    if by_home else ""),
                     ), group_by)
             
             data_sources.append(f"deliveries ({legacy_start.year}-{legacy_end.year})")
@@ -3754,15 +3777,24 @@ def handle_grouped_query(
     primer_enabled = (
         os.environ.get("QB_PRIMER_METRICS", "1") != "0" and fmt not in ("ODI", "TEST") and gender != "female"
     )
-    dims = query_dimensions.dimensions(competition_canonical_sql("dd.competition"))
     dimension_filters = dimension_filters or []
     dim_names = list(group_by) + [f[0] for f in dimension_filters]
+    side = query_dimensions.measured_side(group_by, filters_applied or {}, metrics_perspective)
+    dims = query_dimensions.dimensions(competition_canonical_sql("dd.competition"), side)
+    if set(dim_names) & set(query_dimensions.SIDE_DIMENSIONS):
+        for name in query_dimensions.SIDE_DIMENSIONS:
+            grouping_columns[name] = dims[name].expr
+        # A league game has no home country: no nameless row for it.
+        for name in set(group_by) & set(query_dimensions.SIDE_DIMENSIONS):
+            where_clause = f"{where_clause} AND {dims[name].expr} IS NOT NULL"
     families = query_dimensions.needed_families(dim_names, dims)
     dim_ctes, dim_joins = query_dimensions.build_ctes(
         families, f"FROM delivery_details dd {join_clause} {where_clause}", primer_enabled,
     )
     computed_ctes.extend(dim_ctes)
     computed_joins.extend(dim_joins)
+    if "home_side" in families:
+        computed_joins.append(query_dimensions.home_side_join("dd.p_match", competition_canonical_sql("m.competition")))
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
             query_dimensions.filter_sql(dimension_filters, {**dims, **query_dimensions.FILTER_ONLY}, params)
