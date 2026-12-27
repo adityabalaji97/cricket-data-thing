@@ -579,6 +579,47 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ### 2026-12-27 — Team pages for Tests (Claude Code) — live 27 Dec (#374, v702)
 
+### 2026-12-27 — The audit's filters, and fielding (Claude Code) — built, not live
+
+- **Filters and splits** (`state_dimensions`, `side_dimensions` in `services/query_dimensions.py`): `required_rate` (T20/ODI chases),
+  `wickets_down(_bucket)`, `opponent_strength` (ratings 50+ apart), `series` (Ashes, Border-Gavaskar, World Cups, Champions
+  Trophy, Asia Cup); Tests: `test_day`, `test_session`, `lead`, `ball_colour`. `batting_order` is a filter only.
+  Totals, targets and wickets are stored after the ball, so the ball's own are taken off.
+- Plain joins (`context_joins`) serve both the main query and the run-out count, so averages stay right under every one of them.
+- Filter sheet also gets how out, batting pair, batting position and day or night (ODIs).
+- **Where caught:** the query builder draws every catch as a spot, under any filter and in every format (`group_by=wagon_x,wagon_y`,
+  `dismissal=caught`). **Fielding page** (`/fielding`, `services/fielding.py`) and a card on T20 profiles.
+- **Who caught it:** `deliveries` names the fielder of a T20 catch to 2025 and `delivery_details` has the spot; they pair by the
+  order of catches within the over. Check: Dhoni and de Kock come out 93% behind the bat, David Miller 80% in the deep.
+- Spots: Tests 16,605 of 22,303 catches (nearly all since 2006), ODIs 18,950 of 29,429, T20s 45,271 of 93,000. No fielder's name for
+  ODIs and Tests, or for T20 catches in 2026 (counts only).
+- The 2024 and 2026 T20 World Cups aren't named in the feed: picked out by dates and grounds (52 and 53 matches).
+
+### 2026-12-27 — Home/away, SENA, and phase filters in the query builder; data audit (Claude Code) — built, not live
+
+- **New dimensions** (`services/query_dimensions.py`), as filters and group-bys: `home_away`, `in_sena`, `against_sena`. They follow
+  the side being measured (`measured_side`): the batter's, or the bowler's when the question is about bowlers.
+- **Internationals:** home = the side's own country (`delivery_details.country`; `services/ground_countries.py` for T20Is before 2015).
+  Neither side's country = neutral, so Pakistan's Tests in the UAE are neutral.
+- **Leagues** (`home_side_join`): home = a ground where the side plays most of the games over this season and the last. Only leagues
+  with home games (`HOME_LEAGUES`); IPL 2009 and 2020-22 and the PSL's UAE and hub seasons are neutral (`NEUTRAL_SEASONS`).
+- **`test_phase`** (new, old, second new ball) is now in the filter sheet; T20 and ODI get Powerplay / Middle / Death.
+- Dismissals at the non-striker's end count under these filters. A named bowler's splits no longer count run-outs and byes.
+- **Fixed:** T20I asked for as a competition left out every match before 2015 (MS Dhoni: 43 innings).
+- Checked: Kohli's Tests 4,336 at 55.6 home, 4,774 at 41.5 away; his IPL split adds up to 9,341.
+
+**Audit: data we hold and hardly use** (measured on production, 27 Dec):
+- Tests: `day`/`session` (868 of 1,143 Tests usable), `trail_by`/`lead_by` (every ball), `daynight` (25 pink-ball Tests).
+- Chases: required rate (`inns_rrr`: every T20 and ODI chase). Wickets down (`inns_wkts`, counted after the ball: use the ball before).
+- Fielding: `match_fielding`, 8,933 T20s, used only for fantasy points. ODIs have 14 matches, Tests none.
+- ODI day or night (`matches.day_or_night`, every ODI). Opponent strength (`team1_elo`), series names (`tournament`, `trophy_name`).
+- In the API but not in the filter sheet: dismissal, batting pair, batting position, day or night, over ranges.
+- Not usable: `win_prob` for ODIs (6% of balls) and Tests (none).
+- **Data fault:** Chelmsford, Derby, Hove, Northampton and Taunton are stored as "County Ground, Bristol" (about 160 matches);
+  several Test grounds have two names (Kotla, Wanderers, Sammy, Marrara, Sharjah, Motera / Narendra Modi).
+
+### 2026-12-27 — Team pages for Tests (Claude Code) — built, not live
+
 - `/team?team=India&format=TEST`: a Test tab for the 12 sides with Tests. `GET /team-page?format=TEST` builds from
   `services/test_team_page.py`: rating, runs a wicket (batting and bowling, overall and by pace and spin, ranked among sides
   with 5+ Tests), home, away and by country, batting first and second, last 10 Tests' batting order, top players, against each side.

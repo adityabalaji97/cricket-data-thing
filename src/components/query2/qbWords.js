@@ -13,6 +13,49 @@ export const PHASE_WORDS = { powerplay: 'Powerplay', middle: 'Middle overs', dea
 export const ZONE_WORDS = { 1: 'Fine leg', 2: 'Square leg', 3: 'Midwicket', 4: 'Long on', 5: 'Long off', 6: 'Cover', 7: 'Point', 8: 'Third man' };
 const SHOT = (s) => (s || '').toLowerCase().replace(/_/g, ' ');
 
+// Match conditions, and a Test's ball: dimension filters in the API ('home_away:eq:home'), one value each here.
+export const CONDITIONS = {
+  test_phase: { new_ball: 'with the new ball', old_ball: 'with the old ball', second_new_ball: 'with the second new ball' },
+  home_away: { home: 'at home', away: 'away', neutral: 'at neutral grounds' },
+  in_sena: { 'in SENA': 'in SENA', 'outside SENA': 'outside SENA' },
+  against_sena: { 'v SENA': 'v SENA', 'v others': 'v non-SENA sides' },
+  opponent_strength: { 'stronger side': 'v stronger sides', 'even side': 'v even sides', 'weaker side': 'v weaker sides' },
+  series: { 'The Ashes': 'in the Ashes', 'Border-Gavaskar Trophy': 'in Border-Gavaskar Trophy Tests', 'World Cup': 'in World Cups', 'T20 World Cup': 'in T20 World Cups',
+    'Champions Trophy': 'in Champions Trophies', 'Asia Cup': 'in Asia Cups' },
+  test_day: { 1: 'on day 1', 2: 'on day 2', 3: 'on day 3', 4: 'on day 4', 5: 'on day 5' },
+  test_session: { 1: 'in the first session', 2: 'in the second session', 3: 'in the last session' },
+  ball_colour: { 'pink ball': 'with the pink ball', 'red ball': 'with the red ball' },
+  lead: { 'behind by 100+': '100+ behind', 'behind by 1-99': 'up to 99 behind', 'level to 149 ahead': 'level to 149 ahead', '150-299 ahead': '150-299 ahead', '300+ ahead': '300+ ahead' },
+  required_rate: { 'under 4': 'needing under 4 an over', '4-5.9': 'needing 4-6 an over', '6-7.9': 'needing 6-8 an over', '8-9.9': 'needing 8-10 an over', '10-11.9': 'needing 10-12 an over', '12+': 'needing 12+ an over' },
+  wickets_down_bucket: { '0-1': '0-1 wickets down', '2-3': '2-3 wickets down', '4-5': '4-5 wickets down', '6-9': '6+ wickets down' },
+  batting_order: { openers: 'opening', '3-4': 'batting at 3-4', '5-7': 'batting at 5-7', '8-11': 'batting at 8-11' },
+};
+// Conditions that mean something in some formats only.
+export const CONDITION_FORMATS = { test_phase: ['TEST'], test_day: ['TEST'], test_session: ['TEST'], ball_colour: ['TEST'], lead: ['TEST'], required_rate: ['T20', 'ODI', 'ALL'] };
+const SERIES_IN = { TEST: ['The Ashes', 'Border-Gavaskar Trophy'], ODI: ['World Cup', 'Champions Trophy', 'Asia Cup'], T20: ['T20 World Cup', 'Asia Cup'] };
+export const seriesIn = (fmt) => SERIES_IN[fmt] || Object.keys(CONDITIONS.series);
+/** The natural order of a split's values (a day, a rate), or null. */
+export const conditionOrder = (name) => (CONDITIONS[name] && name !== 'series' ? Object.keys(CONDITIONS[name]) : null);
+const conditionOf = (f) => { const [name, op, value] = String(f).split(':'); return op === 'eq' && CONDITIONS[name]?.[value] ? { name, value } : null; };
+
+/** The value a condition is set to, or null. */
+export const conditionValue = (filters, name) => (filters?.dimension_filters || []).map(conditionOf).find((c) => c?.name === name)?.value ?? null;
+
+/** The filters with a condition set, or cleared by an empty value; other dimension filters stay. */
+export const withCondition = (filters, name, value) => ({ ...filters,
+  dimension_filters: [...(filters?.dimension_filters || []).filter((f) => conditionOf(f)?.name !== name), ...(value ? [`${name}:eq:${value}`] : [])] });
+
+/** A Test's day or its new ball means nothing in another format, so a switch of format leaves it out. */
+export const forFormat = (filters, fmt) => Object.keys(CONDITIONS).reduce((f, name) => {
+  const v = conditionValue(f, name);
+  const fits = v == null || ((CONDITION_FORMATS[name] || [fmt]).includes(fmt) && (name !== 'series' || seriesIn(fmt).includes(v)));
+  return fits ? f : withCondition(f, name, null);
+}, filters);
+
+/** Every catch as a spot on the ground: the grouping the map is drawn from. */
+export const CATCH_MAP = ['wagon_x', 'wagon_y'];
+export const isCatchMap = (groupBy) => (groupBy || []).join(',') === CATCH_MAP.join(',');
+
 /** The group-bys offered as quick chips: label, the API's group_by. */
 export const GROUP_CHIPS = [
   ['By year', ['year']],
@@ -24,13 +67,29 @@ export const GROUP_CHIPS = [
   ['By batter', ['batter']],
   ['By bowler', ['bowler']],
 ];
+/** SENA is about national sides, so its quick chip shows where every match is an international. */
+export const groupChipsFor = (fmt) => [...GROUP_CHIPS.slice(0, 2), ['Home v away', ['home_away']],
+  ...(['TEST', 'ODI'].includes(fmt) ? [['In SENA', ['in_sena']]] : []), ...(fmt === 'TEST' ? [['By day', ['test_day']]] : [['Required rate', ['required_rate']]]),
+  ['Wickets down', ['wickets_down_bucket']], ...GROUP_CHIPS.slice(2)];
+
+// A phase is a range of overs, counted from 0 as the API does. A Test's old ball isn't one range: see CONDITIONS.
+export const PHASE_OVERS = { T20: { powerplay: [0, 5], middle: [6, 14], death: [15, 19] }, ODI: { powerplay: [0, 9], middle: [10, 39], death: [40, 49] } };
+/** The phase the over filters are, '' with none set, null for other overs. */
+export const phaseOf = (filters, fmt) => {
+  const { over_min: a, over_max: b } = filters || {};
+  if (a == null && b == null) return '';
+  return Object.entries(PHASE_OVERS[fmt] || {}).find(([, [x, y]]) => x === Number(a ?? 0) && y === Number(b))?.[0] ?? null;
+};
+export const withPhase = (filters, fmt, phase) => { const [a, b] = PHASE_OVERS[fmt]?.[phase] || [null, null]; return { ...filters, over_min: a, over_max: b }; };
 
 export const GROUP_WORDS = {
   year: 'year', season: 'season', phase: 'phase', bowl_kind: 'pace or spin', bowl_style: 'bowling type', line: 'line', length: 'length',
   wagon_zone: 'scoring zone', venue: 'venue', batter: 'batter', bowler: 'bowler', batting_team: 'batting team', bowling_team: 'bowling team',
   competition: 'competition', country: 'country', shot: 'shot', bat_hand: 'batting hand', innings: 'innings', match_id: 'match',
   format: 'format', dismissal: 'dismissal', partnership: 'partnership', non_striker: 'partner', match_outcome: 'result', batting_position: 'batting position',
-  over: 'over', crease_combo: 'batting pair', toss_decision: 'toss',
+  over: 'over', crease_combo: 'batting pair', toss_decision: 'toss', home_away: 'home or away', in_sena: 'in SENA or not', against_sena: 'v SENA or not',
+  opponent_strength: 'opponent strength', series: 'series or tournament', test_day: 'day', test_session: 'session', ball_colour: 'ball colour', lead: 'lead or deficit',
+  required_rate: 'required rate', wickets_down_bucket: 'wickets down',
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -51,6 +110,14 @@ export const valueWords = (key, v) => {
   if (key === 'length') return LENGTH_WORDS[v] || v;
   if (key === 'bowl_kind') return `v ${KIND_WORDS[v] || v}`;
   if (key === 'phase') return PHASE_WORDS[v] || v;
+  if (key === 'home_away') return { home: 'Home', away: 'Away', neutral: 'Neutral' }[v] || v;
+  if (key === 'test_day') return `Day ${v}`;
+  if (key === 'test_session') return { 1: 'First session', 2: 'Second session', 3: 'Last session' }[v] || v;
+  if (key === 'required_rate') return `${v} an over`;
+  if (key === 'wickets_down_bucket') return `${v === '6-9' ? '6+' : v} down`;
+  if (['opponent_strength', 'ball_colour', 'lead'].includes(key)) return v ? `${String(v)[0].toUpperCase()}${String(v).slice(1)}` : v;
+  if (key === 'crease_combo') return { rhb_rhb: 'Two right-handers', lhb_lhb: 'Two left-handers', lhb_rhb: 'Left and right', rhb_lhb: 'Left and right' }[String(v).toLowerCase()] || v;
+  if (key === 'in_sena') return { 'in SENA': 'In SENA', 'outside SENA': 'Outside SENA' }[v] || v;
   if (key === 'wagon_zone') return ZONE_WORDS[v] || `zone ${v}`;
   if (key === 'shot') return SHOT(v);
   if (key === 'format') return { T20: 'T20s', ODI: 'ODIs', TEST: 'Tests' }[v] || v;
@@ -82,12 +149,16 @@ export const queryChips = (filters, groupBy) => {
     const a = f.over_min != null ? Number(f.over_min) + 1 : 1; const b = f.over_max != null ? Number(f.over_max) + 1 : null;
     out.push({ key: 'overs', label: b ? `overs ${a}-${b}` : `from over ${a}` });
   }
+  (f.dimension_filters || []).map(conditionOf).filter(Boolean).forEach((c) => out.push({ key: c.name, value: c.value, label: CONDITIONS[c.name][c.value] }));
   if (f.innings) out.push({ key: 'innings', label: valueWords('innings', f.innings) });
   if (f.is_chase != null && f.is_chase !== '') out.push({ key: 'is_chase', label: f.is_chase === true || f.is_chase === 'true' ? 'chasing' : 'setting a target' });
   list('match_outcome', (v) => (v === 'win' ? 'in wins' : v === 'loss' ? 'in defeats' : v === 'draw' ? 'in draws' : v));
   list('toss_decision', (v) => `chose to ${v}`);
+  list('crease_combo', (v) => valueWords('crease_combo', v).toLowerCase());
+  if (f.day_or_night) out.push({ key: 'day_or_night', label: f.day_or_night === 'night' ? 'in night games' : 'in day games' });
   if (f.control != null && f.control !== '') out.push({ key: 'control', label: Number(f.control) === 1 ? 'in control' : 'false shots' });
-  (groupBy || []).length && out.push({ key: 'group_by', label: `by ${groupBy.map((g) => GROUP_WORDS[g] || g).join(' & ')}` });
+  if (isCatchMap(groupBy)) out.push({ key: 'group_by', label: 'where caught' });
+  else (groupBy || []).length && out.push({ key: 'group_by', label: `by ${groupBy.map((g) => GROUP_WORDS[g] || g).join(' & ')}` });
   if (f.min_balls) out.push({ key: 'min_balls', label: `${f.min_balls}+ balls` });
   return out;
 };
@@ -103,6 +174,7 @@ export const removeChip = (filters, groupBy, chip) => {
   else if (chip.key === 'dates') { f.start_date = null; f.end_date = null; }
   else if (chip.key === 'overs') { f.over_min = null; f.over_max = null; }
   else if (chip.key === 'include_international') { f.include_international = false; f.top_teams = null; }
+  else if (CONDITIONS[chip.key]) f.dimension_filters = withCondition(f, chip.key, null).dimension_filters;
   else if (Array.isArray(f[chip.key])) f[chip.key] = f[chip.key].filter((v) => v !== chip.value);
   else f[chip.key] = Array.isArray(filters[chip.key]) ? [] : null;
   return { filters: f, groupBy: g };
