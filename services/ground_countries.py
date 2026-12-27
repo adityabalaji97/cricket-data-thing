@@ -1,5 +1,5 @@
-"""The host country of every ground that staged a T20I before 2015. The pre-2015 table has no country (delivery_details
-does); from its grounds, and by hand for the 15 it doesn't have. No T20I will be added to that period."""
+"""The host country of every ground that staged a T20I before 2015, by its one name (ground_names.py). The pre-2015 table has no
+country (delivery_details does). No T20I will be added to that period."""
 
 BEFORE_2015 = {
     'Australia': (
@@ -9,7 +9,7 @@ BEFORE_2015 = {
         'Melbourne Cricket Ground',
         'Stadium Australia',
         'Sydney Cricket Ground',
-        'Western Australia Cricket Association Ground',
+        'Western Australia Cricket Association Ground, Perth',
     ),
     'Bangladesh': (
         'Shere Bangla National Stadium, Mirpur',
@@ -46,7 +46,7 @@ BEFORE_2015 = {
         'Civil Service Cricket Club, Stormont, Belfast',
     ),
     'Kenya': (
-        'Gymkhana Club Ground',
+        'Gymkhana Club Ground, Nairobi',
         'Mombasa Sports Club Ground',
     ),
     'Namibia': (
@@ -56,36 +56,34 @@ BEFORE_2015 = {
         'Sportpark Westvliet, The Hague',
     ),
     'New Zealand': (
-        'AMI Stadium',
+        'AMI Stadium, Christchurch',
         'Eden Park, Auckland',
-        'Jade Stadium',
         'Seddon Park, Hamilton',
         'Sky Stadium, Wellington',
     ),
     'Pakistan': (
-        'National Stadium',
+        'National Stadium, Karachi',
     ),
     'South Africa': (
-        'Buffalo Park',
-        'De Beers Diamond Oval',
+        'Buffalo Park, East London',
+        'Diamond Oval, Kimberley',
         'Kingsmead, Durban',
+        'Mangaung Oval, Bloemfontein',
         'Moses Mabhida Stadium',
-        'New Wanderers Stadium',
         'Newlands, Cape Town',
-        'OUTsurance Oval',
         "St George's Park, Gqeberha",
         'SuperSport Park, Centurion',
+        'The Wanderers Stadium, Johannesburg',
     ),
     'Sri Lanka': (
         'Mahinda Rajapaksa International Cricket Stadium, Sooriyawewa, Hambantota',
-        'P Sara Oval',
+        'P Sara Oval, Colombo',
         'Pallekele International Cricket Stadium',
         'R.Premadasa Stadium, Khettarama, Colombo',
     ),
     'United Arab Emirates': (
         'Dubai International Cricket Stadium',
-        'ICC Academy',
-        'ICC Global Cricket Academy',
+        'ICC Academy, Dubai',
         'Sharjah Cricket Stadium',
         'Zayed Cricket Stadium',
     ),
@@ -94,7 +92,7 @@ BEFORE_2015 = {
     ),
     'West Indies': (
         'Arnos Vale Ground, Kingstown, St Vincent',
-        'Beausejour Stadium, Gros Islet',
+        'Daren Sammy National Cricket Stadium, Gros Islet, St Lucia',
         'Kensington Oval, Bridgetown, Barbados',
         'Providence Stadium, Guyana',
         "Queen's Park Oval, Port of Spain, Trinidad",

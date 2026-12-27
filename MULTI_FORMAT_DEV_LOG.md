@@ -565,6 +565,14 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-27 — One name for each ground (Claude Code) — built, not live
+
+- `ground_names.py` holds each ground's one name, and by city where one stored name hid several (`County Ground, Bristol` was
+  six county grounds; `National Stadium` was Karachi and Hamilton; `Queen's Park Oval` also held Chesterfield and Invercargill).
+  `venue_standardization` applies it on every load, Tests included; `scripts/fix_ground_names.py` corrected what was stored.
+- 1,049 T20s and ODIs and 100 Tests. 9 left alone: the two tables name different grounds and which is right isn't known.
+- Kept apart on purpose: Nagpur's old and new grounds; Southampton's Northlands Road and the Rose Bowl.
+
 ### 2026-12-27 — Ratings: a result behind, and T20 mixed with ODI (Claude Code) — built, not live
 
 - **Shown a result behind:** `matches.team1_elo` is the rating going into a match. The home page, rankings, team pages and
@@ -576,8 +584,6 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - **Stored ratings:** `scripts/recompute_elo.py` works them out again (preview by default; `--write --undo file`, `--restore
   file`). Rehearsed locally, undo included. **Run on production only with the owner's yes, and not during a refresh**; then
   bump the data version and warm the pages.
-
-### 2026-12-27 — Team pages for Tests (Claude Code) — live 27 Dec (#374, v702)
 
 ### 2026-12-27 — The audit's filters, and fielding (Claude Code) — built, not live
 
@@ -618,7 +624,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - **Data fault:** Chelmsford, Derby, Hove, Northampton and Taunton are stored as "County Ground, Bristol" (about 160 matches);
   several Test grounds have two names (Kotla, Wanderers, Sammy, Marrara, Sharjah, Motera / Narendra Modi).
 
-### 2026-12-27 — Team pages for Tests (Claude Code) — built, not live
+### 2026-12-27 — Team pages for Tests (Claude Code) — live 27 Dec (#374, v702)
 
 - `/team?team=India&format=TEST`: a Test tab for the 12 sides with Tests. `GET /team-page?format=TEST` builds from
   `services/test_team_page.py`: rating, runs a wicket (batting and bowling, overall and by pace and spin, ranked among sides

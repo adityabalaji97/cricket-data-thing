@@ -179,11 +179,6 @@ def _name_now(expr: str) -> str:
     return f"(CASE {expr} " + " ".join(f"WHEN '{old}' THEN '{new}'" for old, new in RENAMED.items()) + f" ELSE {expr} END)"
 
 
-# Five counties' "County Ground"s (Chelmsford, Derby, Hove, Northampton, Taunton) are all stored as Bristol's; the city
-# still tells them apart.
-_GROUND = "(CASE WHEN m.venue = 'County Ground, Bristol' THEN m.venue || COALESCE(m.city, '') ELSE m.venue END)"
-
-
 def _sql_names(names: Sequence[str]) -> str:
     return ", ".join("'" + n.replace("'", "''") + "'" for n in names)
 
@@ -208,7 +203,7 @@ def home_side_join(match_id: str, competition: str) -> str:
     neutral = ", ".join(f"('{c}', {y})" for c, y in NEUTRAL_SEASONS)
     return f"""LEFT JOIN (
         WITH g AS MATERIALIZED (
-            SELECT * FROM (SELECT m.id, {_GROUND} AS venue, {_name_now("m.team1")} AS team1, {_name_now("m.team2")} AS team2, {competition} AS c, {year} AS y
+            SELECT * FROM (SELECT m.id, m.venue, {_name_now("m.team1")} AS team1, {_name_now("m.team2")} AS team2, {competition} AS c, {year} AS y
                            FROM matches m WHERE m.match_type = 'league' OFFSET 0) l WHERE c IN ({leagues})
         ), played AS (
             SELECT c, y, venue, team, COUNT(*) AS n
