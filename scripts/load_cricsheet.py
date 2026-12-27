@@ -512,21 +512,29 @@ def wicket_rows(match: CricsheetMatch, name_of, register: Dict[str, List[int]], 
 
 def write_fielding(session, matches: Iterable[CricsheetMatch], name_of, register: Dict[str, List[int]]) -> int:
     """match_fielding for matches already in `matches`; a match's rows are replaced, so a corrected scorecard or a
-    second run leaves the same thing. Returns rows written."""
+    second run leaves the same thing. Returns rows written.
+
+    Players are named by id (player_identity): `name_of` goes by Cricsheet's name, which namesakes in one batch share
+    (it made Afghanistan's Rashid Khan "Rashid Khan (Nepal)")."""
     matches = list(matches)
     ids = [m.match_id for m in matches]
     known = {r[0] for r in session.execute(text("SELECT id FROM matches WHERE id = ANY(:ids)"), {'ids': ids})}
     candidates = sorted({i for m in matches for cid in m.player_ids().values() for i in register.get(cid, [])})
-    balls = {r[0]: r[1] for r in session.execute(text("SELECT pid, balls FROM player_identity WHERE pid = ANY(:ids)"),
-                                                 {'ids': candidates})}
+    known_as = session.execute(text("SELECT pid, balls, display_name FROM player_identity WHERE pid = ANY(:ids)"),
+                               {'ids': candidates}).fetchall()
+    balls, shown = {r[0]: r[1] for r in known_as}, {r[0]: r[2] for r in known_as}
+
+    def by_id(rows: Iterable[Dict]) -> List[Dict]:
+        return [{**r, 'player': shown.get(r['pid'], r['player'])} for r in rows]
+
     in_match: Dict[str, set] = defaultdict(set)
     for r in session.execute(text("""SELECT DISTINCT p_match, p_bat, p_bowl FROM delivery_details WHERE p_match = ANY(:ids)"""),
                              {'ids': sorted(known)}):
         in_match[r[0]].update(r[1:])
-    write_wickets(session, [r for m in matches if m.match_id in known
-                            for r in wicket_rows(m, name_of, register, in_match[m.match_id], balls)])
-    rows = [r for m in matches if m.match_id in known
-            for r in fielding_rows(m, name_of, register, in_match[m.match_id], balls)]
+    write_wickets(session, by_id(r for m in matches if m.match_id in known
+                                 for r in wicket_rows(m, name_of, register, in_match[m.match_id], balls)))
+    rows = by_id(r for m in matches if m.match_id in known
+                 for r in fielding_rows(m, name_of, register, in_match[m.match_id], balls))
     if not rows:
         return 0
     cols = ('match_id', 'cricsheet_id', 'pid', 'team', 'player', 'catches', 'stumpings', 'run_outs_direct', 'run_outs_shared')

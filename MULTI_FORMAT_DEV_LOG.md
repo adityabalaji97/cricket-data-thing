@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-27 — Fielders in every format, and catches in the query builder (Claude Code) — built, not live
+### 2026-12-27 — Fielders in every format, and catches in the query builder (Claude Code) — live
 
 - `wicket_fielders` (migration 051): who took each catch, stumping and run-out, from Cricsheet, by match, innings and batter out
   (`delivery_details.p_out`), so it survives a match being loaded again. Nightly: `load_cricsheet` and `sync_tests --results`; old
@@ -576,6 +576,9 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
   caught", "Root's catches off spin", "who takes most catches off Ashwin".
 - Fielding page and profile card for Tests and ODIs too. A keeper is 5+ stumpings or two catches a match.
 - `idx_dd_wickets`: a partial index on the wicket balls; a fielder's map went from 3 s to 0.07 s.
+- Fielders are named by id (`player_identity`), not Cricsheet's name: the big load first called Afghanistan's Rashid Khan
+  "Rashid Khan (Nepal)" in 10 matches. Fixed in the writer and on production (labels only; no count changed). Undo file for
+  `match_fielding`: `~/cdt/undo-2026-12-27/match_fielding_before.csv`.
 
 ### 2026-12-27 — Two data corrections on production (Claude Code) — done 27 Dec
 

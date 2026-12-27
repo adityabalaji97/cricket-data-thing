@@ -83,12 +83,12 @@ def by_format(db) -> List[Dict[str, Any]]:
 
 
 def _pid(db, player: str) -> Optional[int]:
-    """The player who has fielded in most matches under this name, by the site's spelling or an older one."""
+    """The player the site calls this; else the one who has fielded in most matches under it, or under an older spelling."""
     return db.execute(text("""
         SELECT f.pid FROM match_fielding f LEFT JOIN player_identity i ON i.pid = f.pid
         WHERE i.display_name = :n OR f.player = :n
            OR i.display_name = (SELECT alias_name FROM player_alias_unambiguous WHERE player_name = :n LIMIT 1)
-        GROUP BY f.pid ORDER BY COUNT(*) DESC LIMIT 1"""), {"n": player}).scalar()
+        GROUP BY f.pid ORDER BY BOOL_OR(i.display_name = :n) DESC NULLS LAST, COUNT(*) DESC LIMIT 1"""), {"n": player}).scalar()
 
 
 def player(db, name: str, fmt: str = "T20") -> Optional[Dict[str, Any]]:

@@ -92,3 +92,28 @@ def test_cricsheet_wickets_go_by_who_was_out():
     rows = wicket_rows(m, lambda n: n, {k: [i] for i, k in enumerate("ABCDFGS", 1)})
     assert [(r["out_pid"], r["n"], r["kind"], r["player"], r["substitute"]) for r in rows] == [
         (1, 1, "caught", "F", False), (3, 1, "caught", "B", False), (4, 1, "run out", "G", False), (4, 2, "run out", "S", True)]
+
+
+def test_fielders_are_named_by_id_not_by_a_name_two_players_share():
+    from scripts import load_cricsheet as lc
+
+    info = {"dates": ["2024-01-01"], "teams": ["X", "Y"], "players": {"X": ["Rashid Khan"], "Y": ["Out"]},
+            "registry": {"people": {"Rashid Khan": "afg", "Out": "o"}}}
+    wicket = {"batter": "Out", "bowler": "Rashid Khan", "wickets": [{"kind": "caught", "player_out": "Out", "fielders": [{"name": "Rashid Khan"}]}]}
+    match = lc.CricsheetMatch("1", {"info": info, "innings": [{"team": "Y", "overs": [{"over": 0, "deliveries": [wicket]}]}]})
+    written = []
+
+    class Rows(list):
+        fetchall = lambda self: self  # noqa: E731
+
+    class Db:
+        def execute(self, sql, params=None):
+            q = str(sql)
+            if "INSERT" in q:
+                written.append((q.split()[2], params["player"]))
+            if "player_identity" in q:
+                return Rows([(1, 900, "Rashid Khan"), (2, 90, "Out")])
+            return Rows([("1",)] if "FROM matches" in q else [])
+
+    lc.write_fielding(Db(), [match], lambda n: f"{n} (Nepal)", {"afg": [1], "o": [2]})
+    assert written == [("wicket_fielders", ["Rashid Khan"]), ("match_fielding", ["Rashid Khan", "Out"])]
