@@ -839,6 +839,7 @@ _PHASE_PATTERNS = {
     "death": re.compile(r"\bdeath\b|\bslog\s+overs\b|\bfinal\s+(?:4|5|four|five|10|ten)\s+overs\b"),
 }
 _TESTS_ONLY_WORDS = re.compile(r"\b(?:second|2nd)\s+new[-\s]ball\b|\bpink[-\s]ball\b|\bashes\b|\bborder[-\s]gavaskar\b|\bday\s*[1-5]\b|\b(?:third|fourth|fifth)\s+day\b")
+_FORMAT_ONLY = re.compile(r"^Couldn't apply:\s*(?:in\s+|only\s+)*(?:men's\s+)?(?:tests?|test\s+(?:cricket|matches)|odis?|t20is?|t20s?|one[-\s]dayers?)\s*$", re.I)
 _SECOND_NEW_BALL = re.compile(r"\b(?:second|2nd)\s+new[-\s]ball\b")
 _EXPLICIT_OVERS = re.compile(r"\bovers?\s+\d|\b\d+\s*(?:-|to)\s*\d+\s+overs?\b|\b\d+(?:st|nd|rd|th)\s+over\b")
 
@@ -1675,6 +1676,9 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
         # The model may still list what was just applied.
         result["warnings"] = [w for w in result.get("warnings") or []
                               if not (w.startswith("Couldn't apply:") and _CONDITION_WORDS.search(w))] + unmet
+
+    if question_format:  # the model has no filter for the format and may list it, though it's applied
+        result["warnings"] = [w for w in result.get("warnings") or [] if not _FORMAT_ONLY.match(w)]
 
     # Relative windows ("last 3 years", "this year") from today's date, not the model's.
     if not _contains_explicit_end_bound(query):
