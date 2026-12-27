@@ -58,6 +58,14 @@ def main() -> int:
     teams = app.get_teams(db=db)
     now = datetime.now(timezone.utc)
     built = skipped = 0
+    if not args.dry_run:
+        from services.test_days import day_book
+
+        try:
+            log.info("Test day book: %s days", len(day_book(db)))
+        except Exception as exc:
+            db.rollback()
+            log.warning("failed Test day book: %r", exc)
     for f in fetch_upcoming_fixtures(30, tests=True):
         start = f.get("start_utc")
         if not start or f.get("format") not in ("T20", "ODI", "TEST") or not f.get("venue"):

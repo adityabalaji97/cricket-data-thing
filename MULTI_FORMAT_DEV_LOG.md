@@ -565,6 +565,22 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-27 — A Test day by day, and two nightly steps (Claude Code) — live 27 Dec
+
+- **Score on the home page:** a Test fixture carries `team1_score`, `team2_score`, `day`, `stumps`, `batting` (services/
+  fixture_scraper.py). At stumps the score is ours if our balls cover the whole day (`services/test_days.with_our_scores`:
+  same day or later and no fewer runs than ESPN's), otherwise ESPN's; during play, ESPN's. On 27 Dec neither live Test was
+  in our data yet, so expect ESPN most mornings.
+- **What to expect:** `GET /fixtures/{match_id}/test-day`: average runs, wickets and spin share for the day being played, or
+  the next one after stumps, at the ground (its country's last 10 years if fewer than 5 Tests there reached that day); after
+  stumps, how sides in a similar position ended. Two lines on the home page's Test card, two cards leading the Test preview.
+- **Day numbers:** `delivery_details.day` is the source (`match_date` is only the first day). 68 Tests have undated balls
+  and 208 have impossible days (all balls on day 1, nearly all 2001-05): left out, 867 of 1,143 used. The day book (~5 s) is
+  cached per data version and warmed by `scripts/warm_previews.py`.
+- **Nightly "Namesake names" step** failed every night from 4 Dec: XIs were rewritten under the plain name beside the renamed
+  row. It now drops a player's repeat row first (35 rows) and renames the rest. No migration.
+- **Nightly "Results parity" step** compared today's matches with a page read on 24 Oct. It now stops at the reference's `_to`.
+
 ### 2026-12-27 — Broad queries: one scan, and finish in the background — Claude (local; not deployed)
 
 **Done:** `handle_grouped_query` reads the balls once instead of twice (every sum per innings, then per group) and gets 64 MB of

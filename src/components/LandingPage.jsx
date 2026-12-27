@@ -19,7 +19,7 @@ import GitHubIcon from '@mui/icons-material/GitHub';
 import XIcon from '@mui/icons-material/X';
 import config from '../config';
 import { siteOrigin } from './ui/ChartExportButton';
-import { fetchUpcomingMatches, localStart, routePreview } from '../data/iplSchedule';
+import { fetchTestDay, fetchUpcomingMatches, localStart, routePreview, testDayLabel } from '../data/iplSchedule';
 import ExploreMenu from './nav/ExploreMenu';
 import MiniWagonWheel from './MiniWagonWheel';
 import { getTeamColor, readableOnDark } from '../utils/teamColors';
@@ -338,7 +338,7 @@ const TodaySection = ({ matches, loading, error, onRetry, isMobile }) => {
     || (match.startUtc && new Date(match.startUtc).getTime() - now <= AHEAD_MS);
   const soonMatches = matches.filter(soon).sort(fixtureOrder);
   const displayMatches = soonMatches.length ? soonMatches : [...matches].sort(fixtureOrder).slice(0, 6);
-  const hasLive = displayMatches.some((match) => match.isLive);
+  const hasLive = displayMatches.some((match) => match.isLive && !match.stumps);
   const hasToday = displayMatches.some((match) => match.isLive || localStart(match).date === today);
   // Landing plan L7: the fixtures get the full cards only when India or a major league plays; otherwise one row (the
   // next match), with the rest a tap away. The lead card above is the page's story.
@@ -358,7 +358,7 @@ const TodaySection = ({ matches, loading, error, onRetry, isMobile }) => {
     const first = displayMatches[0];
     return (
       <Box component="section" aria-label="Fixtures" sx={{ mb: { xs: 3, md: 4.5 } }}>
-        <Kicker color={first.isLive ? C.red : C.lime}>{first.isLive ? 'Live now' : 'Next match'}</Kicker>
+        <Kicker color={first.isLive ? C.red : C.lime}>{first.isLive ? (first.stumps ? 'Test in progress' : 'Live now') : 'Next match'}</Kicker>
         <FixtureRow match={first} />
         {displayMatches.length > 1 && (
           <Box component="button" type="button" onClick={() => setExpanded(true)}
@@ -404,9 +404,27 @@ const FIXTURE_CARD_HEIGHT = 236; // measured at 390: one-line series chip, two 4
 const FIXTURE_ROW_HEIGHT = 56;
 
 
+// What a Test's next (or current) day is usually like at its ground: two short lines, with their height kept while they load.
+const TestDayLines = ({ match }) => {
+  const [expect, setExpect] = useState(undefined); // undefined: still asking
+  useEffect(() => {
+    let cancelled = false;
+    fetchTestDay(match.matchId).then((d) => { if (!cancelled) setExpect(d?.expect || null); });
+    return () => { cancelled = true; };
+  }, [match.matchId, match.day, match.stumps]);
+  if (expect === null) return null;
+  return (
+    <Box sx={{ minHeight: 36, mt: 0.75 }}>
+      <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13, lineHeight: 1.35 }}>{expect?.line}</Typography>
+      <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 13, lineHeight: 1.35 }}>{expect?.extra}</Typography>
+    </Box>
+  );
+};
+
 const FixtureRow = ({ match }) => {
   const live = Boolean(match.isLive);
-  const when = live ? 'LIVE' : (localStart(match).label || '');
+  const when = live ? (match.stumps ? 'STUMPS' : 'LIVE') : (localStart(match).label || '');
+  const scores = [[match.team1Abbr || match.team1, match.team1Score], [match.team2Abbr || match.team2, match.team2Score]].filter(([, x]) => x);
   const format = { ODI: 'ODI', TEST: 'Test' }[match.format] || 'T20';
   const place = String(match.venue || '').split(',').slice(-1)[0].trim();
   return (
@@ -421,9 +439,14 @@ const FixtureRow = ({ match }) => {
             {match.team1Abbr || match.team1} v {match.team2Abbr || match.team2}
           </Typography>
           <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {format}{place ? `, ${place}` : ''}
+            {match.day ? `${format}, day ${match.day}` : `${format}${place ? `, ${place}` : ''}`}
           </Typography>
         </Box>
+        {live && scores.length > 0 && (
+          <Typography sx={{ color: C.hi, fontFamily: fonts.mono, fontSize: 13, lineHeight: 1.4 }}>
+            {scores.map(([side, score]) => `${side} ${score}`).join('  ·  ')}
+          </Typography>
+        )}
         {/* Live: where the match stands ("Giants require 60 runs"), as the full card shows it (round 2 audit). */}
         {live && match.statusText && (
           <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden',
@@ -431,6 +454,7 @@ const FixtureRow = ({ match }) => {
             {match.statusText}
           </Typography>
         )}
+        {match.format === 'TEST' && match.matchId && <TestDayLines match={match} />}
       </Box>
       <Typography sx={{ color: C.lime, fontFamily: fonts.mono, fontSize: 12, fontWeight: 600, flexShrink: 0 }}>Preview ›</Typography>
     </Box>
@@ -467,7 +491,8 @@ const GamesRow = () => (
 const TodayMatchCard = ({ match }) => {
   const live = Boolean(match.isLive);
   const startLabel = localStart(match).label;
-  const status = live ? (match.statusText || 'Live') : (startLabel ? `Starts ${startLabel}` : 'Scheduled');
+  const testDay = testDayLabel(match);
+  const status = testDay || live ? (testDay || match.statusText || 'Live') : (startLabel ? `Starts ${startLabel}` : 'Scheduled');
   const team1Color = readableOnDark(getTeamColor(match.team1Abbr || match.team1) || C.low);
   const team2Color = readableOnDark(getTeamColor(match.team2Abbr || match.team2) || C.low);
   return (
@@ -488,12 +513,16 @@ const TodayMatchCard = ({ match }) => {
         <Typography sx={seriesChipSx} title={match.series || ''}>{['ODI', 'TEST'].includes(match.format) ? `${match.format === 'ODI' ? 'ODI' : 'Test'} · ${shortSeries(match.series)}` : (shortSeries(match.series) || 'T20')}</Typography>
         <Typography sx={{ ...monoSx, color: live ? C.red : C.soft, flexShrink: 0, maxWidth: '62%', overflow: 'hidden', textOverflow: 'ellipsis' }} title={status}>{status}</Typography>
       </Box>
-      <TeamFixtureRow color={team1Color} abbr={match.team1Abbr || match.team1} name={match.team1} />
-      <TeamFixtureRow color={team2Color} abbr={match.team2Abbr || match.team2} name={match.team2} />
+      <TeamFixtureRow color={team1Color} abbr={match.team1Abbr || match.team1} name={match.team1} score={match.team1Score} />
+      <TeamFixtureRow color={team2Color} abbr={match.team2Abbr || match.team2} name={match.team2} score={match.team2Score} />
+      {testDay && match.statusText && (
+        <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13 }}>{match.statusText}</Typography>
+      )}
       <Box sx={{ height: '1px', bgcolor: C.hairline, my: 1.25 }} />
       <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {match.venue || 'Venue TBA'}
       </Typography>
+      {match.format === 'TEST' && match.matchId && <TestDayLines match={match} />}
       <Button component={Link} to={routePreview(match)} fullWidth sx={{ ...outlineButtonSx, mt: 1.25 }}>
         Match Preview
       </Button>
@@ -501,7 +530,7 @@ const TodayMatchCard = ({ match }) => {
   );
 };
 
-const TeamFixtureRow = ({ color, abbr, name }) => (
+const TeamFixtureRow = ({ color, abbr, name, score }) => (
   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
     <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
     <Typography component={Link} to={routeTeam(abbr)} sx={teamLinkSx}>
@@ -510,6 +539,11 @@ const TeamFixtureRow = ({ color, abbr, name }) => (
     <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
       {name}
     </Typography>
+    {score && (
+      <Typography sx={{ ml: 'auto', pl: 1, flexShrink: 0, color: C.hi, fontFamily: fonts.mono, fontSize: 13, fontWeight: 600 }}>
+        {score}
+      </Typography>
+    )}
   </Box>
 );
 

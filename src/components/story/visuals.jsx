@@ -1040,6 +1040,7 @@ export const toStoryCard = (card, { isMobile, teams, params }) => {
     title: card.title,
     kicker: card.kicker, // a recurring series above the title ("The deeper cut", services/ig_posts/deep_cut.py)
     help: card.help,
+    help_on_card: card.help_on_card, // shown under the title, not in the info sheet
     sample: card.sample,
     smallSample: card.small_sample,
     queryUrl: card.query_url,

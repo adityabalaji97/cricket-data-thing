@@ -7,6 +7,9 @@ services/reference/t20i_record_by_year.json), so a missing match or a wrong resu
 
 A tie is outcome.result 'tie' (whoever won the Super Over); a no result is no winner and no tie. "-" or a blank is
 never a winner (migration 032).
+
+The reference is a page read on one day, so only matches up to its "_to" date are compared: every match played since
+made the current year "differ" (Nov-Dec 2026).
 """
 from __future__ import annotations
 
@@ -49,11 +52,16 @@ def reference_for(team: str) -> Dict[str, List[int]]:
     return json.loads(REFERENCE.read_text())[team]
 
 
+def reference_to() -> str:
+    return json.loads(REFERENCE.read_text())["_to"]
+
+
 def check(db, team: str) -> List[Dict[str, Any]]:
     from sqlalchemy import text
 
     rows = [dict(r) for r in db.execute(text("""
         SELECT date, winner, outcome FROM matches
         WHERE format = 'T20' AND gender = 'male' AND match_type = 'international' AND :t IN (team1, team2)
-    """), {"t": team}).mappings()]
+          AND date <= CAST(:to AS date)
+    """), {"t": team, "to": reference_to()}).mappings()]
     return compare(record(rows, team), reference_for(team))

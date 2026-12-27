@@ -24,8 +24,30 @@ export const fetchUpcomingMatches = async (count = 3) => {
     team2: match.team2,
     team1Abbr: match.team1_abbr,
     team2Abbr: match.team2_abbr,
+    // A Test being played: the score, the day, and whether play has closed for the day.
+    team1Score: match.team1_score || null,
+    team2Score: match.team2_score || null,
+    day: match.day || null,
+    stumps: Boolean(match.stumps),
   }));
 };
+
+// A Test's score and what its next (or current) day is usually like; null when there's nothing to say.
+export const fetchTestDay = async (matchId, timeout = 8000) => {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), timeout);
+  try {
+    const r = await fetch(`${config.API_URL}/fixtures/${encodeURIComponent(matchId)}/test-day`, { signal: stop.signal });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// "Day 2", "Day 1, stumps": where a Test is. Null for anything else.
+export const testDayLabel = (match) => (match.isLive && match.day ? `Day ${match.day}${match.stumps ? ', stumps' : ''}` : null);
 
 export const formatDate = (dateString) => {
   if (!dateString) return '';
