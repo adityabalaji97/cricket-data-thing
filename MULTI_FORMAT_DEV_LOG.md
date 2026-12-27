@@ -565,7 +565,19 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-27 — Team pages for Tests (Claude Code) — built, not live
+### 2026-12-27 — Ratings: a result behind, and T20 mixed with ODI (Claude Code) — built, not live
+
+- **Shown a result behind:** `matches.team1_elo` is the rating going into a match. The home page, rankings, team pages and
+  previews showed it as the current one. `services/elo.py` `elo_after` / `elo_after_sql` add the latest result. The models
+  (`services/ipl_prediction.py`, `ml/`) still read the rating going in, which is right for them.
+- **Formats mixed:** `elo_update_service` started new matches from a side's latest rating in any format. T20 ratings are off
+  from 2007 (England 43, Australia 42, Sri Lanka 62 too high on 27 Dec); ODIs only since 4 Dec, for a few small sides; the
+  IPL not at all. Fixed for new matches.
+- **Stored ratings:** `scripts/recompute_elo.py` works them out again (preview by default; `--write --undo file`, `--restore
+  file`). Rehearsed locally, undo included. **Run on production only with the owner's yes, and not during a refresh**; then
+  bump the data version and warm the pages.
+
+### 2026-12-27 — Team pages for Tests (Claude Code) — live 27 Dec (#374, v702)
 
 - `/team?team=India&format=TEST`: a Test tab for the 12 sides with Tests. `GET /team-page?format=TEST` builds from
   `services/test_team_page.py`: rating, runs a wicket (batting and bowling, overall and by pace and spin, ranked among sides

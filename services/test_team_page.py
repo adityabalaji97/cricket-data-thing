@@ -73,18 +73,16 @@ def ranked(rows: Sequence[Dict[str, Any]], side_key: str, names: Sequence[str], 
 
 def ratings_after(rows: Sequence[Any], names: Sequence[str], peers: Sequence[str], start: date) -> Optional[Dict[str, Any]]:
     """The side's Elo after each Test and its place among the peers' latest. `rows`: finished Tests in order, with the
-    ratings the two sides came in with (matches.team1_elo is from before the match), moved by the result as
-    elo_calculator does."""
-    from elo_calculator import ELOCalculator
+    ratings the two sides came in with."""
+    from services.elo import elo_after
 
-    k, expected = ELOCalculator().k_factor, ELOCalculator().calculate_expected_score
     latest, series = {}, []
     for r in rows:
         if r.team1_elo is None or r.team2_elo is None:
             continue
         for side, mine, other in ((r.team1, r.team1_elo, r.team2_elo), (r.team2, r.team2_elo, r.team1_elo)):
             score = 0.5 if not r.winner else float(r.winner == side)
-            after = int(mine) + round(k * (score - expected(int(mine), int(other))))
+            after = elo_after(mine, other, score)
             side = "me" if side in names else side
             latest[side] = after
             if side == "me" and r.date >= start:

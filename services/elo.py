@@ -4,6 +4,24 @@ from typing import List, Optional, Dict
 from datetime import date
 from models import teams_mapping
 
+# matches.team1_elo / team2_elo are the ratings the two sides came INTO the match with: right for a prediction, one result
+# behind for "how strong are they now". Anything that shows a side's rating shows it after the match, moved by the result
+# as elo_calculator.ELOCalculator does (half a win each for a tie, a draw or no result).
+K_FACTOR = 32
+
+
+def elo_after(mine: int, other: int, score: float) -> int:
+    """`mine` after a match against a side rated `other`; score 1 for a win, 0.5 for none, 0 for a loss."""
+    return int(mine) + round(K_FACTOR * (score - 1 / (1 + 10 ** ((int(other) - int(mine)) / 400))))
+
+
+def elo_after_sql(side: int, m: str = "m") -> str:
+    """elo_after for team1 or team2 of a matches row, in SQL (ROUND of a double rounds halves to even, as Python does)."""
+    a, b = f"{m}.team{side}", f"{m}.team{3 - side}"
+    return (f"({a}_elo + ROUND({K_FACTOR} * ((CASE WHEN {m}.winner = {a} THEN 1.0 WHEN {m}.winner = {b} THEN 0.0 ELSE 0.5 END)::float8 "
+            f"- 1 / (1 + POWER(10::float8, ({b}_elo - {a}_elo) / 400.0::float8)))))::int")
+
+
 def get_delhi_team_name_variations(team_name: str) -> List[str]:
     """Special handler for Delhi teams to manage the DD->DC transition properly"""
     delhi_names = ['Delhi Capitals', 'Delhi Daredevils']
@@ -287,7 +305,7 @@ def get_teams_elo_rankings_service(
     fmt: str = "T20",
     gender: str = "male",
 ) -> List[dict]:
-    """Get current ELO rankings for teams based on their most recent ratings.
+    """Get current ELO rankings for teams: each side's rating after its most recent match.
 
     Scoped to one format. ELO is a separate stream per format (see A9), so without this a
     team's "latest" rating would be whichever format it happened to play most recently, and
@@ -339,7 +357,7 @@ def get_teams_elo_rankings_service(
                 FROM (
                     SELECT 
                         m.team1 as team_name,
-                        m.team1_elo as latest_elo,
+                        {elo_after_sql(1)} as latest_elo,
                         m.date as latest_date,
                         COUNT(*) OVER (PARTITION BY m.team1) as total_matches,
                         SUM(CASE WHEN m.winner = m.team1 THEN 1 ELSE 0 END) OVER (PARTITION BY m.team1) as wins,
@@ -363,7 +381,7 @@ def get_teams_elo_rankings_service(
                     
                     SELECT 
                         m.team2 as team_name,
-                        m.team2_elo as latest_elo,
+                        {elo_after_sql(2)} as latest_elo,
                         m.date as latest_date,
                         COUNT(*) OVER (PARTITION BY m.team2) as total_matches,
                         SUM(CASE WHEN m.winner = m.team2 THEN 1 ELSE 0 END) OVER (PARTITION BY m.team2) as wins,

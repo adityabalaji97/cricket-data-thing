@@ -31,7 +31,7 @@ REGISTRY: List[CardSpec] = [*SERIES, *EXISTING, *GROUND, *TEAMS, *PLAYERS, *FANT
 
 # Part of the cached story's key (routers/match_preview.py): bump when any card's logic or copy
 # changes, so a deploy never serves stories built by older code. Data loads expire it on their own.
-STORY_VERSION = "2026-11-04.1"  # match ids on recent results and totals points: they link to scorecards
+STORY_VERSION = "2026-12-27.1"  # ratings after the latest match
 STORYLINE_BOOST = 1.25
 
 
