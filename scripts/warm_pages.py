@@ -6,6 +6,7 @@ builds, for the default window (recent, T20), the pages most likely to be opened
 
 * venues: every ground with a men's T20 in the last --days, the IPL's grounds, and the grounds of fixtures in the
   next --hours (under the fixture's own spelling too, as the preview's "next here" link and the venue list differ);
+* Test pages: the grounds and sides of the Tests being played or coming up, then every other Test side;
 * teams: every side with a men's T20 in the last --days, the IPL sides, and the sides in the next --hours' fixtures.
 
 One page at a time (services/page_builds.py), stopping at --max-minutes so the nightly run stays bounded.
@@ -59,6 +60,8 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
+    from sqlalchemy import text
+
     import main as app  # noqa: F401  (registers the models and settings the services expect)
     from database import get_session
     from services.fixture_scraper import fetch_upcoming_fixtures
@@ -67,13 +70,14 @@ def main() -> int:
 
     db = next(get_session())
     grounds, sides, ipl_grounds, ipl_sides = recent(db, args.days)
-    venues, teams, tests = [], [], []
+    venues, teams, tests, test_sides = [], [], [], []
     now = datetime.now(timezone.utc)
     try:
         for f in fetch_upcoming_fixtures(30, tests=True):
             start = f.get("start_utc")
             if start and f.get("format") == "TEST" and (f.get("is_live") or datetime.fromisoformat(start) > now):
                 tests.append(f.get("venue"))
+                test_sides += [f.get("team1"), f.get("team2")]
             if not start or f.get("format") != "T20":
                 continue
             if now < datetime.fromisoformat(start) <= now + timedelta(hours=args.hours):
@@ -99,7 +103,9 @@ def main() -> int:
 
     pairs = zip_longest([("venue", v) for v in venues], [("team", t) for t in teams])
     # The grounds of the Tests being played or coming up, first: a handful at most.
-    queue = [("test", v) for v in dict.fromkeys(tests) if v] + [x for pair in pairs for x in pair if x]
+    test_sides += db.execute(text("""SELECT side FROM (SELECT team1 AS side, date FROM tests.matches UNION ALL SELECT team2, date FROM tests.matches) x
+        WHERE date >= current_date - 730 GROUP BY side ORDER BY MAX(date) DESC""")).scalars().all()
+    queue = [("test", v) for v in dict.fromkeys(tests) if v] + [("test side", t) for t in dict.fromkeys(test_sides) if t] + [x for pair in pairs for x in pair if x]
     for kind, name in queue:
         if time.time() - t0 > args.max_minutes * 60:
             log.info("stopping at %d minutes", args.max_minutes)
@@ -108,6 +114,8 @@ def main() -> int:
         try:
             if kind == "test":
                 venue_page(db, name, fmt="TEST", wait=True)
+            elif kind == "test side":
+                team_page(db, name, fmt="TEST", wait=True)
             else:
                 (venue_page if kind == "venue" else team_page)(db, name, wait=True)
             built += 1

@@ -185,6 +185,7 @@ def batting_order(db, team: str, scope) -> List[Dict[str, Any]]:
         r = taken[n]
         out.append({"position": n, "batter": r["batter"], "share": round(100 * (r["innings_count"] or 0) / max(1, totals[n])),
                     "innings": r["innings_count"], "strike_rate": round(r["strike_rate"] or 0),
+                    **({"average": round(r["average"], 1) if r.get("average") else None} if scope["filters"].get("fmt") == "TEST" else {}),
                     "raa_per_100": round(r["raa_per_100"], 1) if r.get("raa_per_100") is not None else None})
     return out
 
@@ -248,6 +249,10 @@ def build_page(db, team: str, fmt: str = "T20", period: str = "recent", start_da
 
     s, e = default_window(fmt, period=period)
     start, end = start_date or s, end_date or e
+    if fmt == "TEST":
+        from services.test_team_page import build
+
+        return {**build(db, team, period, start, end), "version": PAGE_VERSION}
     scope = team_scope(db, team, fmt, start, end)
     base = {"team": team, "short": _short(team), "format": fmt, "period": period, "version": PAGE_VERSION,
             "window": {"start_date": start.isoformat(), "end_date": end.isoformat()}}

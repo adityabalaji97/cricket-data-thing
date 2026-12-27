@@ -11,8 +11,10 @@ import XICard from './XICard';
 import TeamList from './TeamList';
 import {
   Eyebrow, PageFooter, PageHeader, PageSkeleton, SummaryRows, ValueList, ordinal, readWindow, signed, usePageData, windowChip,
-  windowQuery, writeSearch,
+  windowQuery, writeSearch, FORMAT_WORDS, WITH_TESTS,
 } from '../pageKit/pageKit';
+import { RankRows, RatingCard } from './teamCards';
+import { TestTeamCards, testSummary } from './TestTeamCards';
 import AuctionBanner from '../auction/AuctionBanner';
 
 const IPL_TEAMS = new Set(['Chennai Super Kings', 'Delhi Capitals', 'Gujarat Titans', 'Kolkata Knight Riders', 'Lucknow Super Giants',
@@ -20,9 +22,13 @@ const IPL_TEAMS = new Set(['Chennai Super Kings', 'Delhi Capitals', 'Gujarat Tit
 // The sides with Pick your XI (services/intl_xi.py TEAMS): the top 10 T20I sides.
 const PICK_XI = ['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'Pakistan', 'West Indies', 'Sri Lanka', 'Afghanistan', 'Bangladesh'];
 
+// The sides with Tests in our data: only they get the Test tab.
+const TEST_SIDES = new Set([...PICK_XI, 'Zimbabwe', 'Ireland']);
+
 // The team page (TEAM_VENUE_PLAN.md T3): a summary ranked against the sides of its competition (its league, or the
 // top 12 for an international side), the last 8, then seven cards: rating, by phase, who bats where, who bowls when,
 // top players, where they win, against each side. One cached call (GET /team-page) for the page's window.
+// Tests have cards of their own (TestTeamCards.jsx).
 
 const PHASES = [['powerplay', 'Powerplay'], ['middle', 'Middle'], ['death', 'Death']];
 
@@ -53,12 +59,13 @@ const LastGames = ({ games }) => (
     <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(games.length, 1)}, minmax(0, 1fr))`, gap: 0.5 }}>
       {games.map((g) => {
         const tone = g.result === 'won' ? colors.accent : g.result === 'lost' ? colors.red : colors.textLo;
+        const letter = { won: 'W', lost: 'L', drew: 'D' }[g.result] || '–';
         return (
           <Box key={`${g.date}-${g.opp}`} title={`${g.date}: v ${g.opp}, ${g.result || 'no result'} · scorecard`}
             {...(g.match_id ? { component: Link, to: `/scorecard/${g.match_id}` } : {})}
             sx={{ border: `1px solid ${g.result ? tone : colors.borderStrong}`, borderRadius: '8px', textAlign: 'center', py: 0.5, minWidth: 0,
               textDecoration: 'none', color: 'inherit', '&:hover, &:focus-visible': { bgcolor: colors.surface2, outline: 'none' } }}>
-            <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 16, color: tone }}>{g.result === 'won' ? 'W' : g.result === 'lost' ? 'L' : '–'}</Box>
+            <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 16, color: tone }}>{letter}</Box>
             <Box sx={{ fontFamily: fonts.mono, fontSize: 11, color: colors.textLo, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.opp_short}</Box>
           </Box>
         );
@@ -66,38 +73,6 @@ const LastGames = ({ games }) => (
     </Box>
   </Box>
 );
-
-const RatingCard = ({ team, rating }) => {
-  const pts = rating.series;
-  const W = 340; const H = 160; const L = 36; const R = 12; const T = 16; const B = 136;
-  const lo = Math.min(...pts.map((p) => p.elo)) - 20; const hi = Math.max(...pts.map((p) => p.elo)) + 20;
-  const sx = (i) => L + (i / Math.max(1, pts.length - 1)) * (W - L - R);
-  const sy = (v) => B - ((v - lo) / (hi - lo)) * (B - T);
-  const ticks = [0, 1, 2, 3].map((k) => Math.round((lo + ((hi - lo) * k) / 3) / 10) * 10);
-  const years = [];
-  pts.forEach((p, i) => { const y = p.date.slice(0, 4); if (!years.find((x) => x.y === y)) years.push({ y, i }); });
-  const end = pts[pts.length - 1];
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(p.elo).toFixed(1)}`).join(' ');
-  return (
-    <ProfileCard id="rating" title="Rating" player={team} note={`Elo after each match · ${ordinal(rating.rank)} of ${rating.of} now`}>
-      <Box component="svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Rating, ${pts[0].elo} to ${end.elo}`} sx={{ width: '100%', display: 'block' }}>
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} stroke={colors.border} />
-            <text x={L - 5} y={sy(v) + 3} textAnchor="end" style={{ fontFamily: fonts.mono, fontSize: 11, fill: colors.textLo }}>{v}</text>
-          </g>
-        ))}
-        {years.map(({ y, i }) => (
-          <text key={y} x={sx(i)} y={H - 6} style={{ fontFamily: fonts.mono, fontSize: 11, fill: colors.textLo }}>{y}</text>
-        ))}
-        <path d={path} fill="none" stroke={colors.accent} strokeWidth="2" />
-        <circle cx={sx(pts.length - 1)} cy={sy(end.elo)} r="4" fill={colors.accent} />
-        <text x={sx(pts.length - 1) - 7} y={sy(end.elo) - 8} textAnchor="end"
-          style={{ fontFamily: fonts.mono, fontSize: 12, fontWeight: 600, fill: colors.textHi, paintOrder: 'stroke', stroke: colors.surface1, strokeWidth: 3 }}>{end.elo}</text>
-      </Box>
-    </ProfileCard>
-  );
-};
 
 const PhaseCard = ({ team, phases }) => {
   const rows = [];
@@ -112,26 +87,7 @@ const PhaseCard = ({ team, phases }) => {
   return (
     <ProfileCard id="phases" title="By phase" player={team}
       note={rows[0]?.measure === 'strike_rate' ? 'Batting: strike rate · bowling: runs an over' : 'Batting: runs v par per 100 balls · bowling: runs an over'}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', fontFamily: fonts.mono, fontSize: 11, color: colors.textLo }}>
-        <span>← worst</span><span>best →</span>
-      </Box>
-      {rows.map((r) => {
-        const left = r.of > 1 ? (100 * (r.of - r.rank)) / (r.of - 1) : 50;
-        const top = r.rank <= Math.max(1, Math.round(r.of / 4));
-        return (
-          <Box key={r.key} sx={{ mt: 0.75 }}>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto 72px', columnGap: 1.25, alignItems: 'baseline', whiteSpace: 'nowrap' }}>
-              <Box component="span" sx={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.label}</Box>
-              <Box component="span" sx={{ fontFamily: fonts.mono, fontWeight: 600, fontSize: 14 }}>{r.value}</Box>
-              <Box component="span" sx={{ fontFamily: fonts.mono, fontSize: 11.5, textAlign: 'right', color: top ? colors.accent : colors.textLo }}>{`${ordinal(r.rank)} of ${r.of}`}</Box>
-            </Box>
-            <Box sx={{ position: 'relative', height: 10, mt: 0.5, borderBottom: `1px solid ${colors.borderStrong}` }}>
-              <Box sx={{ position: 'absolute', left: '50%', top: 0, height: 10, width: '1.5px', bgcolor: colors.textLo }} />
-              <Box sx={{ position: 'absolute', top: 2, left: `${left}%`, width: 10, height: 10, ml: '-5px', borderRadius: '50%', bgcolor: top ? colors.accent : colors.textMed }} />
-            </Box>
-          </Box>
-        );
-      })}
+      <RankRows rows={rows} />
     </ProfileCard>
   );
 };
@@ -203,7 +159,8 @@ const TeamPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const team = new URLSearchParams(location.search).get('team');
-  const win = useMemo(() => readWindow(location.search), [location.search]);
+  const win = useMemo(() => readWindow(location.search, WITH_TESTS), [location.search]);
+  const isTest = win.fmt === 'TEST';
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const changeWindow = useCallback((patch) => {
@@ -214,7 +171,9 @@ const TeamPage = () => {
 
   useEffect(() => { if (team) document.title = `${team} · Hindsight`; }, [team]);
   // The page names the side as the data does ("CSK" in a link opens Chennai Super Kings).
-  const { status, data } = usePageData(team ? '/team-page' : null, `team=${encodeURIComponent(team || '')}&${windowQuery(win)}`);
+  const { status: loaded, data } = usePageData(team ? '/team-page' : null, `team=${encodeURIComponent(team || '')}&${windowQuery(win)}`);
+  // On the render after a tab change the last format's data is still here: don't draw this format's cards from it.
+  const status = loaded === 'ready' && data.format !== win.fmt ? 'loading' : loaded;
   useEffect(() => { if (data?.team) rememberEntity('team', data.team); }, [data?.team]);
 
   useEffect(() => {
@@ -224,20 +183,21 @@ const TeamPage = () => {
   }, [status, location.hash]);
 
   if (!team) return <TeamPicker />;
-  const meta = data?.scope ? (data.scope.kind === 'international' ? `${data.scope.competition} v the ${data.scope.label}` : data.scope.competition) : null;
-  const chip = data ? windowChip(data.window, `${data.played} matches`) : null;
-  const qb = `/query?batting_teams=${encodeURIComponent(team)}`;
+  const meta = data?.scope ? (isTest ? 'Test cricket' : data.scope.kind === 'international' ? `${data.scope.competition} v the ${data.scope.label}` : data.scope.competition) : null;
+  const chip = data ? windowChip(data.window, `${data.played} ${isTest ? 'Tests' : 'matches'}`) : null;
+  const hasTests = isTest || TEST_SIDES.has(data?.team || team);
+  const qb = `/query?batting_teams=${encodeURIComponent(data?.team || team)}${isTest ? '&fmt=mens-test' : ''}`;
 
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', pb: 3, color: colors.textHi }}>
       <Box sx={{ px: 2, pt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <PageHeader name={data?.team || team} meta={meta} win={win} onWindow={changeWindow} onFilters={() => setFiltersOpen(true)} chip={chip}
-          shareKind="team" shareTitle={`${team} on Hindsight`} />
+          formats={hasTests ? WITH_TESTS : undefined} shareKind="team" shareTitle={`${team} on Hindsight`} />
         {IPL_TEAMS.has(data?.team || team) && <AuctionBanner />}
         {status === 'ready' && (
           <>
             <Eyebrow>{`Ranked among ${data.scope.label}`}</Eyebrow>
-            <SummaryRows rows={summaryRows(data)} label="How the side stands" />
+            <SummaryRows rows={isTest ? testSummary(data) : summaryRows(data)} label="How the side stands" />
             {data.results?.last?.length > 0 && <LastGames games={data.results.last} />}
           </>
         )}
@@ -248,11 +208,12 @@ const TeamPage = () => {
         )}
         {status === 'empty' && (
           <Box sx={{ color: colors.textLo, fontSize: 14 }}>
-            No {win.fmt} matches for {team} in this window.{win.period === 'recent' && <> Try <Box component="button" type="button" onClick={() => changeWindow({ period: 'career' })} sx={{ all: 'unset', cursor: 'pointer', color: colors.accent }}>Career</Box>.</>}
+            No {FORMAT_WORDS[win.fmt]} matches for {team} in this window.{win.period === 'recent' && <> Try <Box component="button" type="button" onClick={() => changeWindow({ period: 'career' })} sx={{ all: 'unset', cursor: 'pointer', color: colors.accent }}>Career</Box>.</>}
           </Box>
         )}
         {status === 'error' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>This page couldn't load just now. Try again shortly.</Box>}
-        {status === 'ready' && (
+        {status === 'ready' && isTest && <TestTeamCards team={data.team} data={data} win={win} />}
+        {status === 'ready' && !isTest && (
           <>
             {data.rating && <RatingCard team={team} rating={data.rating} />}
             {data.phases && <PhaseCard team={team} phases={data.phases} />}
@@ -264,10 +225,10 @@ const TeamPage = () => {
             <TeamSquad team={data.team || team} />
           </>
         )}
-        <PageFooter queryLink={qb} />
+        <PageFooter queryLink={qb} primer={!isTest} />
       </Box>
       <ProfileFilters open={filtersOpen} onClose={() => setFiltersOpen(false)} value={{ ...win, scope: 'strong' }}
-        onApply={({ fmt, period, start, end }) => changeWindow({ fmt, period, start, end })} showScope={false} />
+        onApply={({ fmt, period, start, end }) => changeWindow({ fmt, period, start, end })} showScope={false} tests={hasTests} />
     </Box>
   );
 };
