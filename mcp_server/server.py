@@ -259,7 +259,7 @@ _ROW_INTERNAL = {"metric_balls", "metrics_perspective"}
 _SEQUENTIAL_KEYS = {"year", "over", "ball", "ball_in_over", "ball_in_spell", "innings", "batting_position",
                     "bowler_over_number", "bowler_entry_over", "spell_number", "bowler_first_over_runs",
                     "prev_over_runs", "prev_over_raa", "next_over_runs", "batter_balls_faced", "batter_ball_number",
-                    "season", "match_date"}
+                    "season", "match_date", "test_day", "test_session", "wickets_down"}
 # Bucketed dimensions sort in their natural order, not alphabetically ('10+' after '7-9').
 _BUCKET_ORDER = {
     "bowler_first_over_runs_bucket": ("0-6", "7-9", "10+"),
@@ -270,6 +270,14 @@ _BUCKET_ORDER = {
     "batter_ball_number_bucket": ("1-10", "11-20", "21-30", "31+"),
     "batter_innings_strike_rate_bucket": ("under 110", "110-129", "130-149", "150+"),
     "impact_player_era": ("pre-2023", "2023+"),
+    "home_away": ("home", "away", "neutral"),
+    "in_sena": ("in SENA", "outside SENA"),
+    "against_sena": ("v SENA", "v others"),
+    "opponent_strength": ("stronger side", "even side", "weaker side"),
+    "ball_colour": ("red ball", "pink ball"),
+    "lead": ("behind by 100+", "behind by 1-99", "level to 149 ahead", "150-299 ahead", "300+ ahead"),
+    "required_rate": ("under 4", "4-5.9", "6-7.9", "8-9.9", "10-11.9", "12+"),
+    "wickets_down_bucket": ("0-1", "2-3", "4-5", "6-9"),
     "total_bucket": ("<140", "140-159", "160-179", "180-199", "200-219", "220-249", "250+"),
 }
 # The first of these present is charted by default, per query mode.
@@ -593,6 +601,19 @@ How to use the tools:
    batter_ball_number(_bucket '1-10'/'11-20'/'21-30'/'31+': the batter's Nth ball of the innings, so
    "his first 10 balls" = batter_ball_number:lte:10), batter_balls_faced(_bucket) (innings LENGTH: how many balls
    that whole innings lasted -- not the ball's position), impact_player_era ('pre-2023'/'2023+'), season ('2024' or '2024/25' for BBL-style seasons).
+   home_away ('home'/'away'/'neutral', for the side being measured: the batter's, or the bowler's when the question is
+   about bowlers; every international, and leagues with home games: IPL, BBL, T20 Blast, CPL, PSL, Super Smash, Hundred,
+   SA20, ILT20). Internationals only: in_sena ('in SENA'/'outside SENA': played in South Africa,
+   England, New Zealand or Australia) and against_sena ('v SENA'/'v others': the opponent). E.g. "Kohli's Test average
+   in SENA" = format="TEST", batters=[X], group_by=['batter'], dimension_filters=['in_sena:eq:in SENA'].
+   Any format: opponent_strength ('stronger side'/'even side'/'weaker side', 50+ rating points apart), wickets_down (0-9
+   before the ball) and wickets_down_bucket ('0-1'/'2-3'/'4-5'/'6-9'), series ('The Ashes', 'Border-Gavaskar Trophy',
+   'World Cup', 'Champions Trophy', 'T20 World Cup', 'Asia Cup'); as a filter, batting_order ('openers'/'3-4'/'5-7'/'8-11').
+   T20 and ODI chases: required_rate ('under 4'/'4-5.9'/'6-7.9'/'8-9.9'/'10-11.9'/'12+', needed before the ball).
+   Tests: test_day (1-5) and test_session (1-3), left out where the day isn't reliable (about a quarter, mostly before
+   2006); lead, the batting side's position from the second innings on ('behind by 100+'/'behind by 1-99'/
+   'level to 149 ahead'/'150-299 ahead'/'300+ ahead'); ball_colour ('red ball'/'pink ball').
+   Tests only, as a filter: test_phase ('new_ball' / 'old_ball' / 'second_new_ball'); group by phase to split.
    Example, "does a bad first over hurt him for the rest of the match": bowlers=[X],
    group_by=['match_id','bowler_first_over_runs_bucket'], dimension_filters=['bowler_over_number:gte:2'],
    metrics_perspective='bowling'. Example, "his strike rate in his first 10 balls": batters=[X],
@@ -753,7 +774,8 @@ def structure_query_result(
         "with every result. Match-context dimensions (group_by and dimension_filters): "
         "bowler_over_number, bowler_entry_over, spell_number, bowler_first_over_runs(_bucket), "
         "prev_over_runs(_bucket), prev_over_raa(_bucket), next_over_runs(_bucket), batter_ball_number(_bucket), batter_balls_faced(_bucket), match_date, "
-        "impact_player_era, season. query_mode='team_innings' returns one record per team innings "
+        "impact_player_era, season, home_away, in_sena, against_sena (SENA: internationals), opponent_strength, series, wickets_down(_bucket), required_rate, "
+        "test_day, test_session, lead, ball_colour, batting_order (filter), test_phase (filter, Tests). query_mode='team_innings' returns one record per team innings "
         "(total, wickets, run rate, phase run rates, 200+/250+ rates, result)."
     ),
     annotations=READ_ONLY,

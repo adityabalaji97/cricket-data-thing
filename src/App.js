@@ -45,6 +45,7 @@ const ComparePage = lazyWithRetry(() => import('./components/pages/ComparePage')
 const GamesPage = lazyWithRetry(() => import('./components/pages/GamesPage'));
 const ConnectPage = lazyWithRetry(() => import('./components/pages/ConnectPage'));
 const TestPreviewPage = lazyWithRetry(() => import('./components/pages/TestPreviewPage'));
+const FieldingPage = lazyWithRetry(() => import('./components/pages/FieldingPage'));
 const VenuesPage = lazyWithRetry(() => import('./components/pages/VenuesPage'));
 const IPLPredictions = lazyWithRetry(() => import('./components/IPLPredictions'));
 const WrappedPage = lazyWithRetry(() => import('./components/wrapped/WrappedPage'));
@@ -770,6 +771,7 @@ const AppContent = () => {
         <Route path="/games" element={<GamesPage />} />
         <Route path="/auction" element={<AuctionPage />} />
         <Route path="/connect" element={<ConnectPage />} />
+        <Route path="/fielding" element={<FieldingPage />} />
         <Route path="/venues" element={<VenuesPage />} />
         <Route path="/query" element={<QueryPage isMobile={isMobile} />} />
         <Route path="/team" element={<TeamPage />} />

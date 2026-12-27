@@ -313,11 +313,14 @@ def in_country(ctx) -> Optional[Card]:
 
 
 def rating(ctx) -> Optional[Card]:
+    from services.elo import elo_after_sql
+
     series = {}
     for label, names in ctx.team_names.items():
-        series[label] = [{"date": r.date.isoformat(), "elo": r.elo, "won": r.winner in names} for r in ctx.db.execute(text("""
-            SELECT date, winner, CASE WHEN team1 = ANY(:n) THEN team1_elo ELSE team2_elo END AS elo FROM matches
-            WHERE (team1 = ANY(:n) OR team2 = ANY(:n)) AND date >= :s AND (CAST(:e AS date) IS NULL OR date <= :e) ORDER BY date"""),
+        series[label] = [{"date": r.date.isoformat(), "elo": r.elo, "won": r.winner in names} for r in ctx.db.execute(text(f"""
+            SELECT date, winner, CASE WHEN team1 = ANY(:n) THEN {elo_after_sql(1)} ELSE {elo_after_sql(2)} END AS elo FROM matches m
+            WHERE (team1 = ANY(:n) OR team2 = ANY(:n)) AND date >= :s AND (CAST(:e AS date) IS NULL OR date <= :e)
+              AND (winner IS NOT NULL OR outcome->>'result' IS NOT NULL) ORDER BY date, id"""),
             {"n": names, "s": _back(ctx, SIDE_YEARS), "e": ctx.end}) if r.elo]
     if any(len(s) < 3 for s in series.values()):
         return None
@@ -327,7 +330,7 @@ def rating(ctx) -> Optional[Card]:
         id="rating", chapter="teams", visual="elo_lines", title=title, help="Test rating; higher is stronger",
         sample=f"Every Test for both sides since {_back(ctx, SIDE_YEARS).year}", n=sum(len(s) for s in series.values()),
         payload={"series": [{"team": t, "points": series[t]} for t in (ctx.t1, ctx.t2)]},
-        info=Info(what="Each side's Elo rating going into every Test.",
+        info=Info(what="Each side's Elo rating after every Test.",
                   how_to_read="Elo rises after a win and falls after a defeat, by more when the result is a surprise. It takes no "
                               "account of who is at home.",
                   definitions=[("Elo", "A strength rating built from results alone, on Tests only.")]),

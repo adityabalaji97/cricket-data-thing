@@ -273,7 +273,8 @@ class PreviewContext:
 
     @cached_property
     def elo_series(self) -> Dict[str, List[Dict[str, Any]]]:
-        """Each side's rating before every match in the fixture's competition over the last year."""
+        """Each side's rating after every match in the fixture's competition over the last year."""
+        from services.elo import elo_after_sql
         from services.competition_aliases import variants_for
 
         comp = self.fixture_competition
@@ -282,11 +283,11 @@ class PreviewContext:
         end = self.end or date.today()
         out = {}
         for label, names in self.team_names.items():
-            rows = self.db.execute(text("""
-                SELECT date, team1, team2, team1_elo, team2_elo, winner FROM matches
+            rows = self.db.execute(text(f"""
+                SELECT date, team1, team2, {elo_after_sql(1)} AS team1_elo, {elo_after_sql(2)} AS team2_elo, winner FROM matches m
                 WHERE (team1 = ANY(:names) OR team2 = ANY(:names)) AND competition = ANY(:comps)
                   AND format = :fmt AND gender = :gender AND date <= :end AND date > :end - INTERVAL '365 days'
-                ORDER BY date
+                ORDER BY date, id
             """), {"names": names, "comps": variants_for(comp) or [comp], "fmt": self.fmt, "gender": self.gender,
                    "end": end}).mappings().all()
             out[label] = [{"date": r["date"].isoformat(),

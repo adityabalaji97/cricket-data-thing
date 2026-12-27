@@ -22,12 +22,14 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from sqlalchemy import text
 
+from services.query_dimensions import CONTEXT_FILTERS, MATCH_DIMENSIONS
+
 # Group-bys that describe the match, innings or over rather than the ball, in both tables. A non-striker's dismissal
 # belongs to these rows as much as a striker's does.
 CONTEXT_DIMS = {
     "batter", "venue", "country", "match_id", "match_date", "competition", "year", "batting_team", "bowling_team",
     "innings", "phase", "over", "format", "gender", "match_outcome", "chase_outcome", "toss_decision",
-    "toss_match_outcome",
+    "toss_match_outcome", *MATCH_DIMENSIONS,
 }
 # Group-bys that need the matches join on delivery_details.
 _MATCH_DIMS = {"match_outcome", "chase_outcome", "toss_decision", "toss_match_outcome"}
@@ -47,7 +49,9 @@ def applies(group_by: Iterable[str], perspective: str, *, ball_filters: Dict[str
     from services.metrics import sql_defs
 
     group_by = list(group_by or [])
-    if perspective != sql_defs.BATTER or not group_by or partnership or cumulative or dimension_filters:
+    if perspective != sql_defs.BATTER or not group_by or partnership or cumulative:
+        return False
+    if any(name not in CONTEXT_FILTERS for name, _op, _values in dimension_filters or []):
         return False
     if any(g not in CONTEXT_DIMS for g in group_by):
         return False
@@ -60,7 +64,7 @@ def _key(row: Dict[str, Any], group_by: List[str]) -> Tuple[str, ...]:
 
 def new_counts(db, where_clause: str, params: Dict[str, Any], group_by: List[str], grouping_columns: Dict[str, str],
                join_matches: bool, out_ids: Optional[List[int]], out_names: Optional[List[str]],
-               exclude_names: Optional[List[str]]) -> Dict[Tuple[str, ...], int]:
+               exclude_names: Optional[List[str]], extra_join: str = "") -> Dict[Tuple[str, ...], int]:
     """Non-striker dismissals on delivery_details, by the query's groups (the batter is the dismissed player).
     where_clause/params: the main query's WHERE built without its batter filters."""
     p = {k: v for k, v in params.items() if k not in ("limit", "offset", "min_balls", "max_balls", "min_runs",
@@ -78,7 +82,7 @@ def new_counts(db, where_clause: str, params: Dict[str, Any], group_by: List[str
     where = (where_clause + " AND " if where_clause.strip() else "WHERE ") + " AND ".join(conds)
     join = "JOIN matches m ON m.id = dd.p_match " if (join_matches or set(group_by) & _MATCH_DIMS) else ""
     sql = (f"SELECT {', '.join(f'{c} AS g{i}' for i, c in enumerate(cols))}, COUNT(*) AS n "
-           f"FROM delivery_details dd {join}{NEW_OUT_JOINS}{where} "
+           f"FROM delivery_details dd {join}{NEW_OUT_JOINS}{extra_join} {where} "
            f"GROUP BY {', '.join(f'g{i}' for i in range(len(cols)))}")
     from sqlalchemy import bindparam
     rows = db.execute(text(sql).bindparams(bindparam("ns_nd", expanding=True)), {**p, "ns_nd": list(NON_DISMISSALS)}).fetchall()
@@ -86,7 +90,7 @@ def new_counts(db, where_clause: str, params: Dict[str, Any], group_by: List[str
 
 
 def legacy_counts(db, where_clause: str, params: Dict[str, Any], group_by: List[str], grouping_columns: Dict[str, str],
-                  out_names: Optional[List[str]], exclude_names: Optional[List[str]]) -> Dict[Tuple[str, ...], int]:
+                  out_names: Optional[List[str]], exclude_names: Optional[List[str]], extra_join: str = "") -> Dict[Tuple[str, ...], int]:
     """The same on the legacy table (deliveries): the dismissed player is player_dismissed, a raw name, as the legacy
     rows' batter is (the merge maps both to canonical names)."""
     p = {k: v for k, v in params.items() if k not in ("limit", "offset", "min_balls", "max_balls", "min_runs",
@@ -102,7 +106,7 @@ def legacy_counts(db, where_clause: str, params: Dict[str, Any], group_by: List[
         conds.append("d.player_dismissed <> ALL(:ns_exclude)")
     where = (where_clause + " AND " if where_clause.strip() else "WHERE ") + " AND ".join(conds)
     sql = (f"SELECT {', '.join(f'{c} AS g{i}' for i, c in enumerate(cols))}, COUNT(*) AS n "
-           f"FROM deliveries d JOIN matches m ON d.match_id = m.id LEFT JOIN players p ON p.name = d.bowler {where} "
+           f"FROM deliveries d JOIN matches m ON d.match_id = m.id LEFT JOIN players p ON p.name = d.bowler {extra_join} {where} "
            f"GROUP BY {', '.join(f'g{i}' for i in range(len(cols)))}")
     from sqlalchemy import bindparam
     rows = db.execute(text(sql).bindparams(bindparam("ns_nd", expanding=True)), {**p, "ns_nd": list(NON_DISMISSALS)}).fetchall()

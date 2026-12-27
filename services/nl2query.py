@@ -12,11 +12,12 @@ import re
 import hashlib
 import uuid
 from datetime import date
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Tuple
 from openai import OpenAI, OpenAIError
 
 from services import llm
 from format_config import all_formats, effective_over_max, get_format
+from services.query_dimensions import HOME_LEAGUES, LEAD_BUCKETS, MATCH_DIMENSIONS, RATE_BUCKETS, WICKETS_BUCKETS
 from services.llm import MODEL_COSTS, chat_kwargs, estimate_cost  # noqa: F401  (re-exported)
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -146,6 +147,19 @@ Return only these fields: the system writes the explanation and lists what was m
 - "toss_match_outcome": group_by only. Values: "win", "loss", "tie", "no_result".
   Shows match outcome from the TOSS-WINNING team's perspective.
 
+### Home, away and SENA, and a Test's ball
+- "home_away": "home", "away" or "neutral", for the side the question is about. "overseas" and "abroad" mean away, except "overseas players".
+- "in_sena": internationals only. "in" (played in South Africa, England, New Zealand or Australia) or "outside".
+- "against_sena": "against" (the opponent is one of those four) or "others". Never list the four teams instead.
+- "test_phase": Tests only. "new_ball" (overs 1-20), "old_ball", "second_new_ball" (overs 81-100). Do not also set over_min/over_max.
+- "opponent_strength": "stronger", "even" or "weaker" (by rating). "against top sides" is "stronger" only if the user's side is weaker; otherwise use teams.
+- "series": one of "The Ashes", "Border-Gavaskar Trophy" (Tests), "World Cup", "Champions Trophy" (ODIs), "T20 World Cup" (T20Is), "Asia Cup" (ODIs or T20Is). Never put these in leagues.
+- "test_day": "1"-"5"; "test_session": "1"-"3"; "ball_colour": "pink" or "red" (pink = day-night Tests). Tests only.
+- "lead": how the batting side stood in a Test: "behind by 100+", "behind by 1-99", "level to 149 ahead", "150-299 ahead", "300+ ahead".
+- "required_rate": runs an over needed in a T20 or ODI chase: "under 4", "4-5.9", "6-7.9", "8-9.9", "10-11.9", "12+".
+- "wickets_down_bucket": wickets already lost: "0-1", "2-3", "4-5", "6-9". "batting_order": "openers", "3-4", "5-7", "8-11" (group by "batting_position" to split).
+- To compare them ("home v away", "new ball v old ball") use the same name in group_by ("phase" for the new and old ball) and leave the filter out. "By day" is test_day, "in run chases by required rate" is required_rate.
+
 ### Query mode
 - "query_mode": always "delivery". Per-innings batting/bowling questions (e.g. "100+ scores", "5-wicket hauls", "wicketless games", "fifties list") are answered by grouping delivery data by ["match_id", "innings", "batter"] (or "bowler") plus the appropriate min_runs/min_wickets threshold — this aggregates deliveries with canonical names and the most accurate feed.
 
@@ -198,7 +212,7 @@ Return null if the data isn't suitable for charting (for example, ungrouped or s
 Bar charts work well for comparing grouped categories. Scatter plots work for showing relationships between two metrics.
 
 ## Available group_by columns
-format, venue, country, match_id, competition, year, batting_team, bowling_team, batter, bowler, non_striker, partnership, batting_position, innings, phase, match_outcome, chase_outcome, toss_decision, toss_match_outcome, bat_hand, bowl_style, bowl_kind, crease_combo, line, length, shot, control, wagon_zone, dismissal
+format, venue, country, match_id, competition, year, batting_team, bowling_team, batter, bowler, non_striker, partnership, batting_position, innings, phase, match_outcome, chase_outcome, toss_decision, toss_match_outcome, bat_hand, bowl_style, bowl_kind, crease_combo, line, length, shot, control, wagon_zone, dismissal, home_away, in_sena, against_sena, opponent_strength, series, test_day, test_session, ball_colour, lead, required_rate, wickets_down_bucket
 
 - "format": T20 / ODI / Test. This is the cricket format, NOT the competition. "by format",
   "across formats", "T20 vs ODI" all mean group_by ["format"] — do not use "competition" for
@@ -259,7 +273,7 @@ format, venue, country, match_id, competition, year, batting_team, bowling_team,
 14. When a query says a bowler "conceded", "conceding", or "gave away" runs (e.g. "Bumrah conceding 30+ runs"), use "bowlers" (not "players") and group_by ["match_id", "innings", "bowler"] with min_runs/max_runs as the bowling-side threshold.
 15. For per-match batting queries (e.g. "centuries", "fifties", "100+ scores"), group_by ["match_id", "innings", "batter"] with the appropriate min_runs filter.
 16. For venue, use the official stadium name. Common city-to-stadium mappings: Ahmedabad/Motera → Narendra Modi Stadium, Kolkata → Eden Gardens, Chennai/Chepauk → MA Chidambaram Stadium, Bangalore/Bengaluru → M Chinnaswamy Stadium, Delhi/Kotla → Feroz Shah Kotla, Hyderabad → Rajiv Gandhi International Stadium, Jaipur → Sawai Mansingh Stadium, Mumbai → Wankhede Stadium. Use the stadium name directly in the venue filter.
-17. Do NOT set venue to "home", "away", or any non-stadium value. The database has no home/away concept. If the user asks about home/away, drop the venue filter and say so in a suggestion.
+17. Do NOT set venue to "home", "away", or any non-stadium value. Use "home_away", for national and franchise sides alike.
 """
 
 EXAMPLE_QUERIES = [
@@ -631,8 +645,122 @@ VALID_GROUP_BY = {
     "innings", "phase", "bat_hand", "bowl_style", "bowl_kind",
     "crease_combo", "line", "length", "shot", "control",
     "wagon_zone", "dismissal", "match_outcome", "chase_outcome", "toss_decision",
-    "toss_match_outcome", "format",
+    "toss_match_outcome", "format", *MATCH_DIMENSIONS,
 }
+
+# Match conditions and a Test's ball, each a plain key to the model and a dimension filter to the query:
+# key -> {value the model may give: the dimension's own value}.
+_CONDITIONS = {
+    "home_away": {"home": "home", "away": "away", "neutral": "neutral"},
+    "in_sena": {"in": "in SENA", "outside": "outside SENA"},
+    "against_sena": {"against": "v SENA", "others": "v others"},
+    "test_phase": {"new_ball": "new_ball", "old_ball": "old_ball", "second_new_ball": "second_new_ball"},
+    "opponent_strength": {"stronger": "stronger side", "even": "even side", "weaker": "weaker side"},
+    "series": {k: k for k in ("The Ashes", "Border-Gavaskar Trophy", "World Cup", "T20 World Cup", "Champions Trophy", "Asia Cup")},
+    "test_day": {str(n): str(n) for n in range(1, 6)},
+    "test_session": {str(n): str(n) for n in range(1, 4)},
+    "ball_colour": {"pink": "pink ball", "red": "red ball"},
+    "lead": {b: b for b in LEAD_BUCKETS},
+    "required_rate": {b: b for b in RATE_BUCKETS},
+    "wickets_down_bucket": {b[0]: b[0] for b in WICKETS_BUCKETS},
+    "batting_order": {b: b for b in ("openers", "3-4", "5-7", "8-11")},
+}
+_TEST_ONLY = ("test_phase", "test_day", "test_session", "ball_colour", "lead")
+_SERIES_FORMAT = {"The Ashes": "TEST", "Border-Gavaskar Trophy": "TEST", "Champions Trophy": "ODI", "T20 World Cup": "T20"}
+_DAY = re.compile(r"\b(?:day\s*([1-5])|(first|second|third|fourth|fifth)\s+day)\b(?!\s*(?:/|night))")
+_SENA_SIDES = {"South Africa", "England", "New Zealand", "Australia"}
+_CONDITION_WORDS = re.compile(r"\bhome\b|\baway\b|\boverseas\b|\babroad\b|\bsena\b|\b(?:new|old|pink)[-\s]ball\b|\bday\s*[1-5]\b|\b(?:first|second|third|fourth|fifth)\s+day\b|\bsession\b|\bashes\b|world\s+cup|champions\s+trophy|asia\s+cup|gavaskar|\brequired\b|\bwickets?\s+down\b|\bopen(?:er|ing)", re.I)
+
+
+def _conditions_asked(q: str) -> Tuple[Dict[str, str], List[str]]:
+    """The conditions a question names outright: ({key: value}, [keys to split by]). A comparison ("home v away",
+    "new ball v old ball") is a split, not a filter."""
+    found, split = {}, []
+    home, away = re.search(r"\bhome\b", re.sub(r"away from home", "away", q)), re.search(r"\baway\b(?!\s+(?:swing|going))|\b(?:overseas|abroad)\b", q)
+    if home and away:
+        split.append("home_away")
+    elif home or away:
+        found["home_away"] = "home" if home else "away"
+    if re.search(r"\bsena\b", q):
+        inside_out = re.search(r"\b(?:outside|non)[-\s]*(?:of\s+)?sena\b", q)
+        if re.search(r"\b(?:against|versus|vs?\.?)\s+(?:the\s+)?sena\b", q):
+            found["against_sena"] = "against"
+        elif inside_out and len(re.findall(r"\bsena\b", q)) > 1:
+            split.append("in_sena")
+        else:
+            found["in_sena"] = "outside" if inside_out else "in"
+    if re.search(r"\bpink[-\s]ball\b", q):
+        found["ball_colour"] = "pink"
+    days = {next(g for g in m if g) for m in _DAY.findall(q)}
+    if len(days) == 1:
+        day = days.pop()
+        found["test_day"] = day if day.isdigit() else str(("first", "second", "third", "fourth", "fifth").index(day) + 1)
+    if re.search(r"\bashes\b", q):
+        found["series"] = "The Ashes"
+    elif re.search(r"\bborder[-\s]gavaskar\b|\bbgt\b", q):
+        found["series"] = "Border-Gavaskar Trophy"
+    second = _SECOND_NEW_BALL.search(q)
+    first = re.search(r"\bnew[-\s]ball\b", _SECOND_NEW_BALL.sub("", q))
+    balls = [k for k, on in (("new_ball", first), ("old_ball", re.search(r"\bold(?:er)?[-\s]ball\b", q)), ("second_new_ball", second)) if on]
+    if len(balls) > 1:
+        split.append("phase")
+    elif balls:
+        found["test_phase"] = balls[0]
+    return found, split
+
+
+def _apply_conditions(q: str, filters: Dict[str, Any], group_by: List[str], run_format: Optional[str],
+                      warnings: List[str]) -> List[str]:
+    """Conditions from the question's own words, over the model's, as dimension filters. In a T20 question "overseas" is a
+    kind of player, not a place. New and old ball are a Test's."""
+    asked, split = _conditions_asked(q)
+    dims = {f.split(":", 2)[0]: f for f in filters.pop("dimension_filters", None) or []}
+    if run_format in (None, "T20") and not re.search(r"\bt20\s?is?\b|\binternational", q):
+        if not re.search(r"\bhome\b|\baway\b", q):
+            dims.pop("home_away", None)
+            asked.pop("home_away", None)
+        flat = [lg for lg in filters.get("leagues") or [] if lg != "T20I" and lg not in HOME_LEAGUES]
+        if flat and "home_away" in {*asked, *split, *dims, *group_by}:
+            warnings.append(f"Couldn't apply: home or away. {flat[0]} games are played at shared grounds.")
+            dims.pop("home_away", None)
+            asked.pop("home_away", None)
+            split = [s for s in split if s != "home_away"]
+            group_by = [g for g in group_by if g != "home_away"]
+    for key, value in asked.items():
+        dims[key] = f"{key}:eq:{_CONDITIONS[key][value]}"
+    if run_format != "TEST":
+        split = [s for s in split if s != "phase"]
+    for key in split:
+        dims.pop("test_phase" if key == "phase" else key, None)
+        group_by = _append_group_by(group_by, key)
+    if run_format != "TEST":  # "new ball" in an ODI is its powerplay, not a Test's first 20 overs
+        for key in _TEST_ONLY:
+            dims.pop(key, None)
+        group_by = [g for g in group_by if g not in _TEST_ONLY]
+    else:
+        dims.pop("required_rate", None)
+    series = dims.get("series", "").split(":", 2)[-1]
+    if run_format == "T20" and series == "World Cup":  # in T20s, that's the T20 one
+        series = "T20 World Cup"
+        dims["series"] = f"series:eq:{series}"
+    if series and run_format in ("T20", "ODI", "TEST") and series != "Asia Cup" and _SERIES_FORMAT.get(series, "ODI") != run_format:
+        dims.pop("series")
+    if series and "series" in dims and run_format == "T20":
+        filters.pop("leagues", None)  # T20I or an invented league: the tournament says it all
+    if ("test_phase" in dims or "phase" in split) and not _EXPLICIT_OVERS.search(q):
+        filters.pop("over_min", None)
+        filters.pop("over_max", None)
+    for key in ("in_sena", "against_sena"):  # the model spells SENA out as teams: only the condition is meant
+        if key in dims:
+            for side in ("batting_teams", "bowling_teams"):
+                kept = [t for t in filters.get(side) or [] if t not in _SENA_SIDES or t.lower() in q]
+                if kept:
+                    filters[side] = kept
+                else:
+                    filters.pop(side, None)
+    if dims:
+        filters["dimension_filters"] = list(dims.values())
+    return group_by
 
 
 def _normalize_text(text: str) -> str:
@@ -710,6 +838,8 @@ _PHASE_PATTERNS = {
     "middle": re.compile(r"\bmiddle(?:\s+|-)overs?\b|\bmiddle\s+phase\b"),
     "death": re.compile(r"\bdeath\b|\bslog\s+overs\b|\bfinal\s+(?:4|5|four|five|10|ten)\s+overs\b"),
 }
+_TESTS_ONLY_WORDS = re.compile(r"\b(?:second|2nd)\s+new[-\s]ball\b|\bpink[-\s]ball\b|\bashes\b|\bborder[-\s]gavaskar\b|\bday\s*[1-5]\b|\b(?:third|fourth|fifth)\s+day\b")
+_SECOND_NEW_BALL = re.compile(r"\b(?:second|2nd)\s+new[-\s]ball\b")
 _EXPLICIT_OVERS = re.compile(r"\bovers?\s+\d|\b\d+\s*(?:-|to)\s*\d+\s+overs?\b|\b\d+(?:st|nd|rd|th)\s+over\b")
 
 
@@ -753,6 +883,8 @@ def _question_format(q_lower: str, filters: Dict[str, Any]) -> Optional[str]:
         return "ALL"
     if not found and filters.get("leagues"):
         found = {"T20"}  # every league in VALID_LEAGUES is a T20 competition
+    if not found and _TESTS_ONLY_WORDS.search(q_lower):
+        return "TEST"  # nothing else has one
     return found.pop() if len(found) == 1 else None
 
 
@@ -1296,6 +1428,10 @@ def validate_filters(parsed: Dict[str, Any], query: str = "") -> Dict[str, Any]:
     if "include_international" in filters:
         validated["include_international"] = bool(filters["include_international"])
 
+    conditions = [f"{key}:eq:{values[str(filters.get(key))]}" for key, values in _CONDITIONS.items() if str(filters.get(key)) in values]
+    if conditions:
+        validated["dimension_filters"] = conditions
+
     # Integer range filters
     if "over_min" in filters and filters["over_min"] is not None:
         validated["over_min"] = max(0, min(_ANY_FORMAT_OVER_MAX, int(filters["over_min"])))
@@ -1532,6 +1668,13 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
                 filters[key] = min(int(filters[key]), cap)
         if "format" in group_by:  # one format pinned: grouping by it is a single row
             group_by = [g for g in group_by if g != "format"]
+
+    unmet: List[str] = []
+    group_by = _apply_conditions(q_lower, filters, group_by, "ALL" if question_format == "ALL" else run_format or page_format, unmet)
+    if unmet or filters.get("dimension_filters") or set(group_by) & {*MATCH_DIMENSIONS, "phase"}:
+        # The model may still list what was just applied.
+        result["warnings"] = [w for w in result.get("warnings") or []
+                              if not (w.startswith("Couldn't apply:") and _CONDITION_WORDS.search(w))] + unmet
 
     # Relative windows ("last 3 years", "this year") from today's date, not the model's.
     if not _contains_explicit_end_bound(query):

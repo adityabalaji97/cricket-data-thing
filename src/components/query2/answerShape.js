@@ -1,4 +1,5 @@
-import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, queryChips, valueWords } from './qbWords';
+import { BANDS, bandShares } from '../fielding/CatchMap';
+import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, conditionOrder, isCatchMap, queryChips, valueWords } from './qbWords';
 
 // Reads a query's result the way a person would (QUERY_BUILDER_PLAN.md Q2): which measure the question is about,
 // which picture fits the result's shape, the one sentence that answers it, and the rows to list under the chart.
@@ -94,7 +95,8 @@ export const rowLabel = (row, groupBy) => (groupBy || [])
     const v = row[g];
     if (g === 'line') return LINE_WORDS[v] || v;
     if (g === 'length') return LENGTH_WORDS[v] || v;
-    if (['bowl_kind', 'phase', 'wagon_zone', 'shot', 'bat_hand', 'innings', 'format'].includes(g)) {
+    if (['bowl_kind', 'phase', 'wagon_zone', 'shot', 'bat_hand', 'innings', 'format', 'home_away', 'in_sena', 'opponent_strength', 'ball_colour', 'lead', 'test_day', 'test_session', 'required_rate',
+      'wickets_down_bucket', 'crease_combo'].includes(g)) {
       const w = valueWords(g, v); return g === 'bowl_kind' ? w.replace(/^v /, '') : w;
     }
     return v == null || v === '' ? '–' : String(v);
@@ -128,9 +130,27 @@ const subjectOf = (filters) => {
 export const ASKABLE = ['wickets', 'economy', 'strike_rate', 'average', 'dot_percentage', 'boundary_percentage', 'runs_per_innings',
   'impact', 'wpa', 'raa'];
 
+/** Where catches were taken: a dot a spot, and each band's share. */
+const catchMap = (data, filters) => {
+  const rows = (data || []).filter((r) => (r.wickets || 0) > 0);
+  const points = rows.filter((r) => Number(r.wagon_x) || Number(r.wagon_y)).map((r) => ({ x: Number(r.wagon_x), y: Number(r.wagon_y), n: Number(r.wickets) }));
+  const plotted = points.reduce((a, p) => a + p.n, 0);
+  const total = rows.reduce((a, r) => a + Number(r.wickets), 0);
+  if (!plotted) return { type: 'empty', measure: 'wickets', sentence: [[total ? 'None of these catches has a recorded spot.' : 'No catches matched. Try widening the dates or removing a filter.', false]], rows: [] };
+  const shares = bandShares(points);
+  const [top, label] = [...BANDS].sort((a, b) => shares[b[0]] - shares[a[0]])[0];
+  const scope = queryChips(filters, []).filter((c) => c.key !== 'dismissal').map((c) => c.label).join(', ');
+  return {
+    type: 'catches', measure: 'wickets', points, shares, rows: [],
+    sentence: [[scope ? `${scope}: ` : '', false], [`${shares[top]}% of catches ${{ behind: 'behind the bat', infield: 'in the infield', deep: 'in the deep' }[top] || label}`, true], ['.', false]],
+    note: `${plotted.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} catches have a recorded spot`,
+  };
+};
+
 export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null, fmt = 'T20') => {
   // A group with one value across every row (by batter when the question names one batter) says nothing: drop it.
   const g0 = groupBy || [];
+  if (isCatchMap(g0)) return catchMap(data, filters);
   const g = g0.length > 1 ? g0.filter((k) => new Set((data || []).map((r) => r[k])).size > 1) : g0;
   const persp = perspectiveOf(filters, g0);
   // A count (wickets) ranks people; across categories (pace v spin) it mostly measures who bowled more, so a rate.
@@ -140,7 +160,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   const M = MEASURES[mKey];
   // Runs an innings from the bowling side are runs conceded: lower is better.
   const lowerBetter = M.better === 'lower' || (mKey === 'runs_per_innings' && persp === 'bowl');
-  const all = (data || []).filter((r) => r && (r.balls || 0) > 0);
+  const all = (data || []).filter((r) => r && (r.balls || 0) > 0 && r.crease_combo !== 'unknown');
   const subject = subjectOf(filters);
   const S = (t, b = false) => [t, b];
   // Rounded to 2 places first, as the charts' points are, so the sentence and a chart's label never differ by one
@@ -283,11 +303,15 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
 
   // A few categories (phase, pace or spin, length...): bars.
   if (g.length === 1 && all.length <= 12) {
+    const inOrder = conditionOrder(g[0]);
     const order = { powerplay: 0, middle: 1, death: 2, new_ball: 0, old_ball: 1, second_new_ball: 2 };
-    const rows = [...all].sort((a, b) => (g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9)
+    const rows = [...all].sort((a, b) => (inOrder ? inOrder.indexOf(String(a[g[0]])) - inOrder.indexOf(String(b[g[0]])) : g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9)
       : g[0] === 'innings' ? a.innings - b.innings : b.balls - a.balls));
-    const best = extreme(rows, mKey, lowerBetter) || rows[0];
-    const worst = extreme(rows, mKey, !lowerBetter) || rows[0];
+    // Home is set against away: a handful of games on neutral grounds isn't the comparison.
+    const both = g[0] === 'home_away' ? rows.filter((r) => r.home_away !== 'neutral') : [];
+    const compared = both.length === 2 ? both : rows;
+    const best = extreme(compared, mKey, lowerBetter) || rows[0];
+    const worst = extreme(compared, mKey, !lowerBetter) || rows[0];
     const lab = (r) => rowLabel(r, g);
     const sentence = mKey === 'economy'
       ? [S(`${subject ? `${subject}: ` : ''}`), S(`${lab(best)} went for ${val(best)} an over`, true), S(best !== worst ? `, ${lab(worst)} ${val(worst)}.` : '.')]

@@ -5,6 +5,7 @@ import { colors, fonts } from '../../theme/hindsightDark';
 import { POST_VISUALS } from '../story/postVisuals';
 import GraphicMaker from '../GraphicMaker';
 import QueryResults from '../QueryResults';
+import CatchMap from '../fielding/CatchMap';
 import { ScoringWheel } from '../playerProfile/cards/RoleCards';
 import { fmtValue, MEASURES, metricOf } from './answerShape';
 
@@ -115,7 +116,7 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
         )}
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
           <MenuItem onClick={copy}>Copy link</MenuItem>
-          {groupBy.length > 0 && <MenuItem onClick={() => { setMenu(null); setGraphic(true); }}>Make a graphic</MenuItem>}
+          {groupBy.length > 0 && answer.type !== 'catches' && <MenuItem onClick={() => { setMenu(null); setGraphic(true); }}>Make a graphic</MenuItem>}
         </Menu>
       </Box>
       {copied && <Box sx={{ color: colors.accent, fontSize: 12.5 }}>Link copied</Box>}
@@ -125,6 +126,7 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
         </Box>
       )}
       {answer.type === 'zones' && <ScoringWheel zones={answer.zones} hand={answer.hand} strikeRate={answer.overallSr} />}
+      {answer.type === 'catches' && <CatchMap points={answer.points} shares={answer.shares} />}
       {answer.type === 'single' && answer.tiles && <Tiles r={answer.tiles} measure={answer.measure} />}
       {answer.type === 'ranked' && <Ranked rows={answer.rows} lowerBetter={lowerBetter} signed={Boolean(MEASURES[answer.measure]?.signed)} />}
       {answer.type !== 'ranked' && answer.rows?.length > 0 && <Rows rows={answer.rows} />}
@@ -133,7 +135,7 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
           <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {answer.note || `${MEASURES[answer.measure].label}${lowerBetter ? ' · lower is better' : ''}`}
           </Box>
-          {groupBy.length > 0 && (
+          {groupBy.length > 0 && answer.type !== 'catches' && (
             <Box component="button" type="button" onClick={() => setAllCols((v) => !v)}
               sx={{ all: 'unset', cursor: 'pointer', color: colors.accent, whiteSpace: 'nowrap' }}>
               {allCols ? 'Hide columns' : 'All columns ›'}

@@ -2,6 +2,8 @@
 from database import get_database_connection
 from sqlalchemy import text
 
+from ground_names import BY_CITY, MERGED
+
 # Consolidated and simplified venue mappings
 VENUE_STANDARDIZATION = {
     # Delhi
@@ -287,7 +289,13 @@ def _build_resolved_canonical(mapping):
     return resolved
 
 
+# One name for each ground (ground_names.py) has the last word; a name that hides several grounds is left to the city.
+VENUE_STANDARDIZATION.update(MERGED)
+for _name in {*MERGED.values(), *BY_CITY}:
+    VENUE_STANDARDIZATION.pop(_name, None)
 RESOLVED_VENUE_CANONICAL = _build_resolved_canonical(VENUE_STANDARDIZATION)
+VENUE_STANDARDIZATION = {raw: name for raw, name in RESOLVED_VENUE_CANONICAL.items() if raw != name}
+CITY_TO_VENUE = {city: RESOLVED_VENUE_CANONICAL.get(name, name) for city, name in CITY_TO_VENUE.items()}
 
 
 def standardize_venues():
@@ -310,7 +318,11 @@ def standardize_venues():
         params[f"c{i}"] = canonical
 
     try:
-        for table, column in (("matches", "venue"), ("delivery_details", "ground")):
+        # Tests have tables of their own (migration 050).
+        tests = [("tests.matches", "venue"), ("tests.delivery_details", "ground")]
+        if not session.execute(text("SELECT to_regclass('tests.matches')")).scalar():
+            tests = []
+        for table, column in [("matches", "venue"), ("delivery_details", "ground"), *tests]:
             before = session.execute(
                 text(f"SELECT COUNT(DISTINCT {column}) FROM {table} WHERE {column} IS NOT NULL")
             ).scalar()
@@ -326,6 +338,16 @@ def standardize_venues():
                 text(f"SELECT COUNT(DISTINCT {column}) FROM {table} WHERE {column} IS NOT NULL")
             ).scalar()
             print(f"[{table}.{column}] rows updated: {result.rowcount}; distinct values {before} -> {after}")
+
+        for raw, cities in BY_CITY.items():  # by the match's city, in both tables
+            for city, name in cities.items():
+                if name == raw:
+                    continue
+                session.execute(text("""UPDATE delivery_details d SET ground = :n FROM matches m
+                    WHERE m.id = d.p_match AND d.ground = :r AND m.city = :c"""), {"n": name, "r": raw, "c": city})
+                session.execute(text("UPDATE matches SET venue = :n WHERE venue = :r AND city = :c"),
+                                {"n": name, "r": raw, "c": city})
+        session.commit()
 
         result = session.execute(text("SELECT DISTINCT venue FROM matches WHERE venue IS NOT NULL ORDER BY venue"))
         standardized_venues = [row[0] for row in result]
