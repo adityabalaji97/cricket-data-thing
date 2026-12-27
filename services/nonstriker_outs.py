@@ -22,14 +22,14 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from sqlalchemy import text
 
-from services.query_dimensions import CONTEXT_FILTERS
+from services.query_dimensions import CONTEXT_FILTERS, MATCH_DIMENSIONS
 
 # Group-bys that describe the match, innings or over rather than the ball, in both tables. A non-striker's dismissal
 # belongs to these rows as much as a striker's does.
 CONTEXT_DIMS = {
     "batter", "venue", "country", "match_id", "match_date", "competition", "year", "batting_team", "bowling_team",
     "innings", "phase", "over", "format", "gender", "match_outcome", "chase_outcome", "toss_decision",
-    "toss_match_outcome", "home_away", "in_sena", "against_sena",
+    "toss_match_outcome", *MATCH_DIMENSIONS,
 }
 # Group-bys that need the matches join on delivery_details.
 _MATCH_DIMS = {"match_outcome", "chase_outcome", "toss_decision", "toss_match_outcome"}
