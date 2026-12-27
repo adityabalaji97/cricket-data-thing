@@ -1,5 +1,6 @@
 {
   "_source": "ESPNcricinfo Statsguru, team results by year of match start, men's T20Is (stats.cricinfo.com), read 25 Oct 2026 after India's 2nd T20I v New Zealand (T20I # 4214). Rows: [matches, won, lost, tied, no result]. Abandoned with a toss counts as a no result; abandoned before a toss isn't a match.",
+  "_to": "2026-10-24",
   "India": {
     "2006": [1, 1, 0, 0, 0], "2007": [8, 5, 1, 1, 1], "2008": [1, 0, 1, 0, 0], "2009": [10, 4, 6, 0, 0],
     "2010": [7, 4, 3, 0, 0], "2011": [4, 2, 2, 0, 0], "2012": [14, 8, 6, 0, 0], "2013": [1, 1, 0, 0, 0],
