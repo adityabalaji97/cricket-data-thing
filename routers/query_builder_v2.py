@@ -355,6 +355,18 @@ def query_deliveries(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _fielders(db: Session, fmt: str) -> List[str]:
+    from database import format_tables
+    from services import fielding
+
+    try:
+        with format_tables(db, fmt):
+            return fielding.names(db, fmt)
+    except Exception:  # the filter goes without its list; every other one still has its own
+        db.rollback()
+        return []
+
+
 def _record_run(nl_ref: Optional[str], status: str, started: float, rows: Optional[int] = None,
                 error: Optional[str] = None) -> None:
     """The outcome of a run that came from a natural-language question (nl2query.record_nl_run)."""
@@ -534,6 +546,7 @@ def get_available_columns(
             "batting_teams": batting_teams,
             "bowling_teams": bowling_teams,
             "competitions": get_values("competitions"),
+            "fielders": _fielders(db, format),
             
             # Coverage summary for UI warnings
             "coverage_summary": {

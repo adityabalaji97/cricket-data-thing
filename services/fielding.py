@@ -1,16 +1,15 @@
 """
-Fielding: who catches most, and where catches are taken.
+Fielding: who catches most, and where catches are taken, in every format.
 
-Counts come from match_fielding (T20s from 2015, about four in five matches; no ODIs or Tests name the fielder). The spot
-of a catch is the feed's wagon position on the wicket ball, in every format; for a T20 catch up to 2025 the older ball
-table names the fielder, so the two together give a fielder's own map.
+Counts come from match_fielding and who took each catch from wicket_fielders, both Cricsheet's; it covers about four in
+five of our matches. The spot of a catch is the feed's wagon position on the wicket ball (Tests and ODIs from 2005, T20s
+from 2015).
 
 The grid is 0-363, a fixed view of the ground: its middle is 181,181, the boundary about 181 out, and the batter stands at
 180,164 facing down the page. 0,0 means no position.
 """
 from __future__ import annotations
 
-from datetime import date
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
@@ -18,7 +17,7 @@ from sqlalchemy import text
 BAT = (180, 164)
 KEEPER = 75    # behind the bat and this close: keeper, slips, gully
 DEEP = 110     # catches fall in two groups in a T20, either side of this distance from the bat
-MIN_KEPT = 5   # stumpings that make a player a keeper on the board
+MIN_KEPT = 5   # stumpings that make a player a keeper on the board; so do two catches a match (Buttler: 1 stumping in 57 Tests)
 MAP_MIN = 5    # fewer catches with a spot than this is no map
 BANDS = (("behind", "Behind the bat"), ("infield", "Infield"), ("deep", "In the deep"))
 
@@ -32,32 +31,35 @@ def _competition(alias: str = "m") -> str:
     return competition_canonical_sql(f"{alias}.competition")
 
 
-def _scope(league: Optional[str], since: Optional[date], params: Dict[str, Any]) -> str:
-    where = ["m.format = 'T20'"]
-    if league:
-        where.append(f"{_competition()} = :league")
-        params["league"] = league
-    if since:
-        where.append("m.date >= :since")
-        params["since"] = since
-    return " AND ".join(where)
+def _pin(fmt: str) -> str:
+    """The format's matches: Tests have tables of their own, which format_tables puts first."""
+    return {"TEST": "m.format = 'TEST'", "ODI": "m.format = 'ODI'"}.get(fmt, "m.format = 'T20'")
 
 
-def leaders(db, league: Optional[str] = None, since: Optional[date] = None, limit: int = 25) -> Dict[str, Any]:
-    """Most catches, fielders and keepers apart."""
-    params: Dict[str, Any] = {}
+def _kept(stumpings: int, catches: int, matches: int) -> bool:
+    return stumpings >= MIN_KEPT or catches >= 2 * matches
+
+
+def leaders(db, fmt: str = "T20", league: Optional[str] = None, limit: int = 25) -> Dict[str, Any]:
+    """Most catches, fielders and keepers apart, and how much of the format has fielding."""
+    params: Dict[str, Any] = {"league": league} if league else {}
+    scope = _pin(fmt) + (f" AND {_competition()} = :league" if league else "")
     rows = db.execute(text(f"""
         SELECT f.pid, COALESCE(MAX(i.display_name), MAX(f.player)) AS player, COUNT(*) AS matches, SUM(f.catches) AS catches,
-               SUM(f.stumpings) AS stumpings, SUM(f.run_outs_direct) AS direct, SUM(f.run_outs_shared) AS shared
+               SUM(f.stumpings) AS stumpings, SUM(f.run_outs_direct) + SUM(f.run_outs_shared) AS run_outs
         FROM match_fielding f JOIN matches m ON m.id = f.match_id LEFT JOIN player_identity i ON i.pid = f.pid
-        WHERE f.pid IS NOT NULL AND {_scope(league, since, params)}
+        WHERE f.pid IS NOT NULL AND {scope}
         GROUP BY f.pid HAVING SUM(f.catches) > 0 ORDER BY SUM(f.catches) DESC, COUNT(*)"""), params).mappings().all()
-    out = {"fielders": [], "keepers": []}
+    held, named, first = db.execute(text(f"""
+        SELECT COUNT(*), COUNT(f.match_id), MIN(EXTRACT(YEAR FROM m.date)) FILTER (WHERE f.match_id IS NOT NULL)
+        FROM matches m LEFT JOIN (SELECT DISTINCT match_id FROM match_fielding) f ON f.match_id = m.id WHERE {scope}"""), params).one()
+    out: Dict[str, Any] = {"fielders": [], "keepers": [], "since": int(first) if first else None,
+                           "coverage": round(100 * named / held) if held else 0}
     for r in rows:
-        side = out["keepers" if r["stumpings"] >= MIN_KEPT else "fielders"]
+        side = out["keepers" if _kept(r["stumpings"], r["catches"], r["matches"]) else "fielders"]
         if len(side) < limit:
             side.append({"player": r["player"], "matches": int(r["matches"]), "catches": int(r["catches"]), "stumpings": int(r["stumpings"]),
-                         "run_outs": int(r["direct"]) + int(r["shared"]), "per_match": round(r["catches"] / r["matches"], 2)})
+                         "run_outs": int(r["run_outs"]), "per_match": round(r["catches"] / r["matches"], 2)})
     return out
 
 
@@ -81,53 +83,47 @@ def by_format(db) -> List[Dict[str, Any]]:
 
 
 def _pid(db, player: str) -> Optional[int]:
-    """The player who has fielded in most matches under this name, by the site's spelling or an older one."""
+    """The player the site calls this; else the one who has fielded in most matches under it, or under an older spelling."""
     return db.execute(text("""
         SELECT f.pid FROM match_fielding f LEFT JOIN player_identity i ON i.pid = f.pid
         WHERE i.display_name = :n OR f.player = :n
            OR i.display_name = (SELECT alias_name FROM player_alias_unambiguous WHERE player_name = :n LIMIT 1)
-        GROUP BY f.pid ORDER BY COUNT(*) DESC LIMIT 1"""), {"n": player}).scalar()
+        GROUP BY f.pid ORDER BY BOOL_OR(i.display_name = :n) DESC NULLS LAST, COUNT(*) DESC LIMIT 1"""), {"n": player}).scalar()
 
 
-def player(db, name: str) -> Optional[Dict[str, Any]]:
+def player(db, name: str, fmt: str = "T20") -> Optional[Dict[str, Any]]:
     """A fielder's counts, year by year, and where the catches were taken."""
     pid = _pid(db, name)
     if pid is None:
         return None
-    years = db.execute(text("""
+    years = db.execute(text(f"""
         SELECT EXTRACT(YEAR FROM m.date)::int AS year, COUNT(*) AS matches, SUM(f.catches) AS catches, SUM(f.stumpings) AS stumpings,
                SUM(f.run_outs_direct) + SUM(f.run_outs_shared) AS run_outs
-        FROM match_fielding f JOIN matches m ON m.id = f.match_id WHERE f.pid = :p AND m.format = 'T20'
+        FROM match_fielding f JOIN matches m ON m.id = f.match_id WHERE f.pid = :p AND {_pin(fmt)}
         GROUP BY 1 ORDER BY 1"""), {"p": pid}).mappings().all()
     if not years:
         return None
-    # A ball isn't numbered the same way in the two tables (wides), so catches pair up by their order within the over.
-    # Only his matches, so a namesake elsewhere can't be mixed in.
     spots = db.execute(text(f"""
-        WITH his AS (SELECT match_id FROM match_fielding WHERE pid = :p AND catches > 0),
-        named AS (
-            SELECT d.match_id, d.innings, d.over, d.fielder, ROW_NUMBER() OVER (PARTITION BY d.match_id, d.innings, d.over ORDER BY d.ball, d.id) AS k,
-                   COUNT(*) OVER (PARTITION BY d.match_id, d.innings, d.over) AS n
-            FROM deliveries d JOIN his ON his.match_id = d.match_id WHERE d.wicket_type IN ('caught', 'caught and bowled')
-        ), seen AS (
-            SELECT dd.p_match, dd.inns, dd.over, dd.wagon_x, dd.wagon_y, {BAND_SQL} AS band, {_SPOT} AS has_spot,
-                   ROW_NUMBER() OVER (PARTITION BY dd.p_match, dd.inns, dd.over ORDER BY dd.ball_id, dd.id) AS k,
-                   COUNT(*) OVER (PARTITION BY dd.p_match, dd.inns, dd.over) AS n
-            FROM delivery_details dd JOIN his ON his.match_id = dd.p_match WHERE LOWER(dd.dismissal) IN ('caught', 'caught and bowled')
-        )
-        SELECT s.wagon_x AS x, s.wagon_y AS y, s.band, COUNT(*) AS n
-        FROM named d JOIN seen s ON s.p_match = d.match_id AND s.inns = d.innings AND s.over = d.over AND s.k = d.k AND s.n = d.n
-        LEFT JOIN player_alias_unambiguous a ON a.player_name = d.fielder
-        WHERE s.has_spot AND COALESCE(a.alias_name, d.fielder) IN (
-            SELECT display_name FROM player_identity WHERE pid = :p UNION SELECT player FROM match_fielding WHERE pid = :p)
-        GROUP BY 1, 2, 3"""), {"p": pid}).mappings().all()
+        SELECT dd.wagon_x AS x, dd.wagon_y AS y, {BAND_SQL} AS band, COUNT(*) AS n
+        FROM wicket_fielders w JOIN delivery_details dd ON dd.p_match = w.match_id AND dd.inns = w.inns AND dd.p_out = w.out_pid
+        WHERE w.pid = :p AND w.kind = 'caught' AND dd.dismissal = 'caught' AND dd.format = :f AND {_SPOT}
+        GROUP BY 1, 2, 3"""), {"p": pid, "f": fmt}).mappings().all()
     plotted = sum(s["n"] for s in spots)
     bands = {k: sum(s["n"] for s in spots if s["band"] == k) for k, _ in BANDS}
     total = {k: sum(int(y[k]) for y in years) for k in ("matches", "catches", "stumpings", "run_outs")}
     return {
         "player": db.execute(text("SELECT display_name FROM player_identity WHERE pid = :p"), {"p": pid}).scalar() or name,
-        **total, "per_match": round(total["catches"] / total["matches"], 2), "keeper": total["stumpings"] >= MIN_KEPT,
+        **total, "per_match": round(total["catches"] / total["matches"], 2), "keeper": _kept(total["stumpings"], total["catches"], total["matches"]),
         "since": int(years[0]["year"]), "years": [{k: int(v) for k, v in y.items()} for y in years],
         "map": {"points": [{"x": int(s["x"]), "y": int(s["y"]), "n": int(s["n"])} for s in spots], "plotted": plotted,
                 "bands": {k: round(100 * v / plotted) for k, v in bands.items()}} if plotted >= MAP_MIN else None,
     }
+
+
+def names(db, fmt: str = "ALL", at_least: int = 5) -> List[str]:
+    """Fielders with a few dismissals to their name, most first: the query builder's list."""
+    pin = "" if fmt == "ALL" else f"AND EXISTS (SELECT 1 FROM matches m WHERE m.id = w.match_id AND {_pin(fmt)})"
+    return list(db.execute(text(f"""
+        SELECT COALESCE(i.display_name, MAX(w.player)) FROM wicket_fielders w LEFT JOIN player_identity i ON i.pid = w.pid
+        WHERE w.pid IS NOT NULL AND w.n = 1 {pin} GROUP BY w.pid, i.display_name HAVING COUNT(*) >= :n ORDER BY COUNT(*) DESC"""),
+                           {"n": at_least}).scalars())

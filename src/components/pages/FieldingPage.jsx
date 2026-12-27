@@ -8,13 +8,13 @@ import PlayerLink from '../common/PlayerLink';
 import { BANDS } from '../fielding/CatchMap';
 import FielderCard from '../fielding/FielderCard';
 
-// Fielding (27 Dec 2026): who takes the most catches in T20s, where each fielder takes them, and how that differs by
-// format. The league and the open fielder are kept in the address bar.
+// Fielding (27 Dec 2026): who takes the most catches in a format, where each fielder takes them, and how that differs by
+// format. The format, the league and the open fielder are kept in the address bar.
 const FORMAT_NAMES = { TEST: 'Tests', ODI: 'ODIs', T20: 'T20s' };
 const LEAGUE_NAMES = { T20I: 'T20Is' };
 
-const Tabs = ({ items, value, onChange }) => (
-  <Box role="tablist" aria-label="Fielders or keepers" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px' }}>
+const Tabs = ({ items, value, onChange, label }) => (
+  <Box role="tablist" aria-label={label} sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px' }}>
     {items.map(([k, l]) => (
       <Box key={k} component="button" type="button" role="tab" aria-selected={k === value} onClick={() => onChange(k)}
         sx={{ all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13, px: 1.5, minHeight: 32, display: 'inline-flex', alignItems: 'center',
@@ -76,12 +76,13 @@ const FieldingPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const league = params.get('league') || '';
+  const fmt = ['ODI', 'TEST'].includes(params.get('format')) ? params.get('format') : 'T20';
+  const league = fmt === 'T20' ? params.get('league') || '' : '';
   const chosen = params.get('player');
   const [side, setSide] = useState('fielders');
   const card = useRef(null);
   useEffect(() => { document.title = 'Fielding · Hindsight'; }, []);
-  const board = usePageData('/fielding', league ? new URLSearchParams({ league }).toString() : '');
+  const board = usePageData('/fielding', new URLSearchParams({ format: fmt, ...(league ? { league } : {}) }).toString());
   const where = usePageData('/fielding/where', '');
   const set = (patch) => {
     const q = new URLSearchParams(location.search);
@@ -95,33 +96,35 @@ const FieldingPage = () => {
     <Box sx={{ maxWidth: 640, mx: 'auto', px: 2, pt: 2.5, pb: 3, display: 'flex', flexDirection: 'column', gap: 1.5, color: colors.textHi }}>
       <Box>
         <Box component="h1" sx={{ m: 0, fontFamily: fonts.display, fontWeight: 700, fontSize: 27, lineHeight: 1.05 }}>Fielding</Box>
-        <Box sx={{ color: colors.textLo, fontSize: 13.5, mt: 0.5 }}>Who takes the catches in T20s, and where.</Box>
+        <Box sx={{ color: colors.textLo, fontSize: 13.5, mt: 0.5 }}>Who takes the catches, and where.</Box>
       </Box>
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Tabs items={[['fielders', 'Fielders'], ['keepers', 'Keepers']]} value={side} onChange={(k) => { setSide(k); set({ player: null }); }} />
-        <Select size="small" value={league} displayEmpty onChange={(e) => set({ league: e.target.value, player: null })} inputProps={{ 'aria-label': 'Competition' }}
+        <Tabs label="Format" items={[['T20', 'T20'], ['ODI', 'ODI'], ['TEST', 'Test']]} value={fmt}
+          onChange={(k) => set({ format: k === 'T20' ? null : k, league: null, player: null })} />
+        <Tabs label="Fielders or keepers" items={[['fielders', 'Fielders'], ['keepers', 'Keepers']]} value={side} onChange={(k) => { setSide(k); set({ player: null }); }} />
+        {fmt === 'T20' && <Select size="small" value={league} displayEmpty onChange={(e) => set({ league: e.target.value, player: null })} inputProps={{ 'aria-label': 'Competition' }}
           sx={{ fontSize: 13.5, borderRadius: '999px', height: 36 }}>
           <MenuItem value="">All T20s</MenuItem>
           {[...new Set([...(board.data?.leagues || []), ...(league ? [league] : [])])].map((l) => <MenuItem key={l} value={l}>{LEAGUE_NAMES[l] || l}</MenuItem>)}
-        </Select>
+        </Select>}
       </Box>
       <Box ref={card} sx={{ scrollMarginTop: '72px', display: 'flex', flexDirection: 'column', gap: 1 }}>
         {open && (
           <>
             <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 21 }}><PlayerLink name={open} /></Box>
-            <FielderCard key={open} player={open} onEmpty={<Box sx={{ color: colors.textLo, fontSize: 14 }}>No fielding numbers for {open}.</Box>} />
+            <FielderCard key={`${open}-${fmt}`} player={open} fmt={fmt} onEmpty={<Box sx={{ color: colors.textLo, fontSize: 14 }}>No fielding numbers for {open} in {FORMAT_NAMES[fmt]}.</Box>} />
           </>
         )}
       </Box>
       {board.status === 'ready' && rows.length > 0 && (
-        <ProfileCard id="most-catches" title="Most catches" note="T20s since 2015; about one match in five has no fielding data">
+        <ProfileCard id="most-catches" title="Most catches" note={`${FORMAT_NAMES[fmt]} since ${board.data.since}; ${board.data.coverage}% of our matches name the fielders`}>
           <Board rows={rows} keepers={side === 'keepers'} open={open} onOpen={pick} />
         </ProfileCard>
       )}
       {(board.status === 'loading' || board.status === 'building') && <PageSkeleton />}
       {board.status === 'error' && <Box role="alert" sx={{ color: colors.textMed, fontSize: 14 }}>Fielding couldn’t load. Try again in a moment.</Box>}
       {where.data?.formats?.length > 0 && <FormatBars formats={where.data.formats} />}
-      <PageFooter queryLink="/query?fmt=mens-test&dismissal=caught&group_by=wagon_x&group_by=wagon_y" primer={false} />
+      <PageFooter queryLink={`/query?${new URLSearchParams([['fmt', { T20: 'mens-t20', ODI: 'mens-odi', TEST: 'mens-test' }[fmt]], ...(open ? [['dimension_filters', `fielder:in:${open}`]] : []), ['dismissal', 'caught'], ['group_by', 'wagon_x'], ['group_by', 'wagon_y']])}`} primer={false} />
     </Box>
   );
 };

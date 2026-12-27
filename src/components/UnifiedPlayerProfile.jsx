@@ -147,7 +147,7 @@ const UnifiedPlayerProfile = () => {
       <VerdictScreen key={name} player={name} win={win} onWindow={changeWindow} onFilters={() => setFiltersOpen(true)} onSummary={onSummary} />
 
       <Box sx={{ px: 2, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-        {win.fmt === 'T20' && <FielderCard player={name} />}
+        <FielderCard player={name} fmt={win.fmt} />
         {win.fmt === 'T20' && <PlaysLikeCard player={name} unit={win.period === 'career' ? 'career' : 'window'} />}
 
         {shown.length > 1 && <RoleSwitch order={order} value={lead} onChange={setFirst} />}

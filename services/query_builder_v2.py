@@ -46,7 +46,7 @@ ADVANCED_COLUMNS = {
     # ones built on ball metrics (RAA starts in 2015).
     *query_dimensions.METRIC_DIMENSIONS,
     # A Test's ball, and the state of the game: not on the legacy table.
-    "test_phase", *query_dimensions.STATE_FROM_2015,
+    "test_phase", "fielder", *query_dimensions.STATE_FROM_2015,
 }
 
 # Columns available in both tables (can be queried across full date range)
@@ -1016,7 +1016,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
             query_dimensions.filter_sql(dimension_filters, {**ldims, **query_dimensions.FILTER_ONLY}, query_params, prefix="ldimf"))
-    for name in sorted(set(group_by) & set(query_dimensions.MATCH_DIMENSIONS)):
+    for name in sorted(set(group_by) & set(query_dimensions.SPARSE_DIMENSIONS)):
         where_clause = f"{where_clause} AND {ldims[name].expr} IS NOT NULL"
     dim_cte_prefix = (",\n        ".join(dim_ctes) + ",\n        ") if dim_ctes else ""
     dim_join = " ".join(dim_joins)
@@ -3782,11 +3782,11 @@ def handle_grouped_query(
     dim_names = list(group_by) + [f[0] for f in dimension_filters]
     side = query_dimensions.measured_side(group_by, filters_applied or {}, metrics_perspective)
     dims = query_dimensions.dimensions(competition_canonical_sql("dd.competition"), side)
-    if set(dim_names) & set(query_dimensions.MATCH_DIMENSIONS):
+    if set(dim_names) & set(query_dimensions.SPARSE_DIMENSIONS):
         for name in query_dimensions.SIDE_DIMENSIONS:
             grouping_columns[name] = dims[name].expr
         # A ball the split says nothing about (no home ground, no target) gets no nameless row.
-        for name in sorted(set(group_by) & set(query_dimensions.MATCH_DIMENSIONS)):
+        for name in sorted(set(group_by) & set(query_dimensions.SPARSE_DIMENSIONS)):
             where_clause = f"{where_clause} AND {dims[name].expr} IS NOT NULL"
     families = query_dimensions.needed_families(dim_names, dims)
     dim_ctes, dim_joins = query_dimensions.build_ctes(

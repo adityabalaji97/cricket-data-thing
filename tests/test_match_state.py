@@ -54,3 +54,66 @@ def test_questions_reach_the_new_filters(question, page, filters, fmt, want):
 def test_catch_bands_are_measured_from_the_bat():
     assert "dd.wagon_y <= 164" in fielding.BAND_SQL and "<= 75" in fielding.BAND_SQL and "< 110" in fielding.BAND_SQL
     assert [k for k, _ in fielding.BANDS] == ["behind", "infield", "deep"]
+
+
+def _asked(question, page="TEST", filters=None, group_by=("batter",)):
+    got = nl2query._post_process_result(question, nl2query.validate_filters({"filters": filters or {}, "group_by": list(group_by)}, question), page_format=page)
+    return got["group_by"], got["filters"].get("dismissal"), got["filters"].get("dimension_filters")
+
+
+@pytest.mark.parametrize("question,filters,group_by,dims", [
+    ("where does Kohli get caught?", {"batters": ["Virat Kohli"]}, ["wagon_x", "wagon_y"], None),
+    ("catch map for Anderson in England", {"bowlers": ["James Anderson"]}, ["wagon_x", "wagon_y"], None),
+    ("Root's catches off spin", {"fielders": ["Joe Root"], "bowl_kind": ["spin bowler"]}, ["wagon_x", "wagon_y"], ["fielder:in:Joe Root"]),
+    ("who takes the most catches off Ashwin", {"bowlers": ["Ravichandran Ashwin"]}, ["fielder"], None),
+    ("most catches in Tests by year", {}, ["fielder"], None),
+])
+def test_questions_about_catches(question, filters, group_by, dims):
+    assert _asked(question, filters=filters) == (group_by, ["caught"], dims)
+
+
+def test_other_questions_keep_their_shape():
+    assert _asked("Kohli dismissals by type", filters={"batters": ["Virat Kohli"]}, group_by=("dismissal",)) == (["dismissal"], None, None)
+    # One map across formats: a format split would make it a table.
+    assert _asked("where is Kohli caught", page="ALL", filters={"batters": ["Virat Kohli"]})[0] == ["wagon_x", "wagon_y"]
+
+
+def test_a_keeper_is_one_by_stumpings_or_by_catches_a_match():
+    assert fielding._kept(5, 10, 100) and fielding._kept(1, 153, 57) and not fielding._kept(0, 226, 129)
+
+
+def test_cricsheet_wickets_go_by_who_was_out():
+    from scripts.load_cricsheet import CricsheetMatch, wicket_rows
+    ball = lambda out, kind, *f, bowler="B": {"batter": out, "bowler": bowler, "runs": {"total": 0, "batter": 0},  # noqa: E731
+                                              "wickets": [{"player_out": out, "kind": kind, "fielders": [{"name": n} for n in f]}]}
+    m = CricsheetMatch("1", {"info": {"players": {"X": ["A", "C", "D"], "Y": ["B", "F", "G"]}, "registry": {"people": {k: k for k in "ABCDFGS"}}},
+                             "innings": [{"team": "X", "overs": [{"over": 0, "deliveries": [
+                                 ball("A", "caught", "F"), ball("C", "caught and bowled"), ball("D", "run out", "G", "S")]}]}]})
+    rows = wicket_rows(m, lambda n: n, {k: [i] for i, k in enumerate("ABCDFGS", 1)})
+    assert [(r["out_pid"], r["n"], r["kind"], r["player"], r["substitute"]) for r in rows] == [
+        (1, 1, "caught", "F", False), (3, 1, "caught", "B", False), (4, 1, "run out", "G", False), (4, 2, "run out", "S", True)]
+
+
+def test_fielders_are_named_by_id_not_by_a_name_two_players_share():
+    from scripts import load_cricsheet as lc
+
+    info = {"dates": ["2024-01-01"], "teams": ["X", "Y"], "players": {"X": ["Rashid Khan"], "Y": ["Out"]},
+            "registry": {"people": {"Rashid Khan": "afg", "Out": "o"}}}
+    wicket = {"batter": "Out", "bowler": "Rashid Khan", "wickets": [{"kind": "caught", "player_out": "Out", "fielders": [{"name": "Rashid Khan"}]}]}
+    match = lc.CricsheetMatch("1", {"info": info, "innings": [{"team": "Y", "overs": [{"over": 0, "deliveries": [wicket]}]}]})
+    written = []
+
+    class Rows(list):
+        fetchall = lambda self: self  # noqa: E731
+
+    class Db:
+        def execute(self, sql, params=None):
+            q = str(sql)
+            if "INSERT" in q:
+                written.append((q.split()[2], params["player"]))
+            if "player_identity" in q:
+                return Rows([(1, 900, "Rashid Khan"), (2, 90, "Out")])
+            return Rows([("1",)] if "FROM matches" in q else [])
+
+    lc.write_fielding(Db(), [match], lambda n: f"{n} (Nepal)", {"afg": [1], "o": [2]})
+    assert written == [("wicket_fielders", ["Rashid Khan"]), ("match_fielding", ["Rashid Khan", "Out"])]

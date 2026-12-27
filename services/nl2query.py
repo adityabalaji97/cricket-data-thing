@@ -17,7 +17,7 @@ from openai import OpenAI, OpenAIError
 
 from services import llm
 from format_config import all_formats, effective_over_max, get_format
-from services.query_dimensions import HOME_LEAGUES, LEAD_BUCKETS, MATCH_DIMENSIONS, RATE_BUCKETS, WICKETS_BUCKETS
+from services.query_dimensions import HOME_LEAGUES, LEAD_BUCKETS, MATCH_DIMENSIONS, RATE_BUCKETS, SPARSE_DIMENSIONS, WICKETS_BUCKETS
 from services.llm import MODEL_COSTS, chat_kwargs, estimate_cost  # noqa: F401  (re-exported)
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -112,6 +112,8 @@ Return only these fields: the system writes the explanation and lists what was m
 - "batters": list of batter names (use full names, e.g. "V Kohli", "MS Dhoni", "JC Buttler")
 - "bowlers": list of bowler names (use full names)
 - Do not use "players"; choose "batters" for batting/scoring queries and "bowlers" for bowling/conceding/wicket queries.
+
+- "fielders": list of fielders who took the catch or stumping ("Jadeja's catches", "caught by Root", "caught by Smith at slip"). Not the batter or bowler.
 
 ### Team filters
 - "batting_teams": list of full team names
@@ -212,7 +214,7 @@ Return null if the data isn't suitable for charting (for example, ungrouped or s
 Bar charts work well for comparing grouped categories. Scatter plots work for showing relationships between two metrics.
 
 ## Available group_by columns
-format, venue, country, match_id, competition, year, batting_team, bowling_team, batter, bowler, non_striker, partnership, batting_position, innings, phase, match_outcome, chase_outcome, toss_decision, toss_match_outcome, bat_hand, bowl_style, bowl_kind, crease_combo, line, length, shot, control, wagon_zone, dismissal, home_away, in_sena, against_sena, opponent_strength, series, test_day, test_session, ball_colour, lead, required_rate, wickets_down_bucket
+format, venue, country, match_id, competition, year, batting_team, bowling_team, batter, bowler, non_striker, partnership, batting_position, innings, phase, match_outcome, chase_outcome, toss_decision, toss_match_outcome, bat_hand, bowl_style, bowl_kind, crease_combo, line, length, shot, control, wagon_zone, dismissal, home_away, in_sena, against_sena, opponent_strength, series, test_day, test_session, ball_colour, lead, required_rate, wickets_down_bucket, fielder
 
 - "format": T20 / ODI / Test. This is the cricket format, NOT the competition. "by format",
   "across formats", "T20 vs ODI" all mean group_by ["format"] — do not use "competition" for
@@ -638,6 +640,8 @@ VALID_QUERY_MODE = {"delivery", "batting_stats", "bowling_stats"}
 VALID_MATCH_OUTCOME = {"win", "loss", "tie", "no_result"}
 VALID_TOSS_DECISION = {"bat", "field"}
 VALID_CONFIDENCE = {"high", "medium", "low"}
+# "Where does Kohli get caught?": every catch as a spot, the grouping the page draws its map from (qbWords.CATCH_MAP).
+CATCH_MAP = ("wagon_x", "wagon_y")
 VALID_GROUP_BY = {
     "venue", "country", "match_id", "competition", "year",
     "batting_team", "bowling_team", "batter", "bowler",
@@ -645,8 +649,14 @@ VALID_GROUP_BY = {
     "innings", "phase", "bat_hand", "bowl_style", "bowl_kind",
     "crease_combo", "line", "length", "shot", "control",
     "wagon_zone", "dismissal", "match_outcome", "chase_outcome", "toss_decision",
-    "toss_match_outcome", "format", *MATCH_DIMENSIONS,
+    "toss_match_outcome", "format", *SPARSE_DIMENSIONS, *CATCH_MAP,
 }
+
+# Questions about catches: where they were taken, and who took them.
+_WHERE_CAUGHT = re.compile(r"\bcatch(?:es|ing)?\s+(?:map|positions?|spots?|locations?)\b|\bwhere\b.*\b(?:caught|catch(?:es)?)\b"
+                           r"|\b(?:caught|catch(?:es)?)\b.*\bwhere\b")
+_WHO_CATCHES = re.compile(r"\b(?:most|top|leading|best)\b.*\bcatch(?:es|ers)\b|\bwho\b.*\b(?:catches|caught|takes?\b.*\bcatches)\b"
+                          r"|\bcatch(?:es)?\s+by\s+fielder\b|\bbest\s+(?:slip\s+)?fielders?\b")
 
 # Match conditions and a Test's ball, each a plain key to the model and a dimension filter to the query:
 # key -> {value the model may give: the dimension's own value}.
@@ -1430,6 +1440,9 @@ def validate_filters(parsed: Dict[str, Any], query: str = "") -> Dict[str, Any]:
         validated["include_international"] = bool(filters["include_international"])
 
     conditions = [f"{key}:eq:{values[str(filters.get(key))]}" for key, values in _CONDITIONS.items() if str(filters.get(key)) in values]
+    fielders = _clean_string_list(filters.get("fielders"))
+    if fielders:
+        conditions.append(f"fielder:in:{'|'.join(fielders)}")
     if conditions:
         validated["dimension_filters"] = conditions
 
@@ -1676,6 +1689,19 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
         # The model may still list what was just applied.
         result["warnings"] = [w for w in result.get("warnings") or []
                               if not (w.startswith("Couldn't apply:") and _CONDITION_WORDS.search(w))] + unmet
+
+    # Catches: where they were taken is a map, who took them a list. With a fielder named and nothing to split by, his map.
+    by_fielder = any(f.startswith("fielder:") for f in filters.get("dimension_filters") or [])
+    if _WHERE_CAUGHT.search(q_lower) or (by_fielder and not set(group_by) - {"batter", "bowler", "fielder", "format"} and "catch" in q_lower
+                                         and not re.search(r"\b(?:off|by)\s+(?:which|each)\b|\bhow\s+many\b", q_lower)):
+        group_by, filters["dismissal"] = list(CATCH_MAP), ["caught"]
+        filters.pop("min_balls", None)
+        filters.pop("min_wickets", None)
+    elif _WHO_CATCHES.search(q_lower) and "catch" in q_lower or ("fielder" in group_by):
+        split = [g for g in group_by if g in ("year", "format", "bowl_kind", "phase", "innings")]
+        group_by, filters["dismissal"] = ["fielder", *split], filters.get("dismissal") or ["caught"]
+        filters.pop("min_balls", None)
+        filters.pop("min_wickets", None)
 
     if question_format:  # the model has no filter for the format and may list it, though it's applied
         result["warnings"] = [w for w in result.get("warnings") or [] if not _FORMAT_ONLY.match(w)]
@@ -2245,6 +2271,13 @@ def parse_nl_query(query: str, db: Optional[Session] = None, fmt: Optional[str] 
         lookup_errors: List[str] = []
         if db is not None:
             filters = result["filters"]
+            dims = filters.get("dimension_filters") or []
+            for i, f in enumerate(dims):
+                if f.startswith("fielder:in:"):
+                    found = resolve_player_names(f.split(":", 2)[2].split("|"), db, unmatched, lookup_errors)
+                    dims[i] = f"fielder:in:{'|'.join(found)}" if found else None
+            if None in dims:
+                filters["dimension_filters"] = [f for f in dims if f]
             for key in ["batters", "bowlers", "players"]:
                 if key in filters and isinstance(filters[key], list):
                     filters[key] = resolve_player_names(filters[key], db, unmatched, lookup_errors)
