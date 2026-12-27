@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-27 — Test and ODI query links could open as T20 (Claude Code) — built, not live
+### 2026-12-27 — Test and ODI query links could open as T20 (Claude Code) — live
 
 - When `GET /formats` answered after the query page's code had loaded, the page settled on T20 and stayed there, so a shared Test
   or ODI link gave T20 numbers. It now reads the link's own format until the list arrives. Test: `linkFormat.test.jsx`.
