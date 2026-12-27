@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-27 — A Test day by day, and two nightly steps (Claude Code) — built, not live
+### 2026-12-27 — A Test day by day, and two nightly steps (Claude Code) — live 27 Dec
 
 - **Score on the home page:** a Test fixture carries `team1_score`, `team2_score`, `day`, `stumps`, `batting` (services/
   fixture_scraper.py). At stumps the score is ours if our balls cover the whole day (`services/test_days.with_our_scores`:
