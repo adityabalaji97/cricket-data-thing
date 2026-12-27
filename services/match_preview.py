@@ -195,20 +195,22 @@ def _get_latest_elo(
     fmt: str = "T20",
     gender: str = "male",
 ) -> Optional[int]:
-    """Latest recorded Elo; with `before`, the latest from matches strictly before that date.
+    """The side's Elo after its latest match; with `before`, after its latest strictly before that date.
 
     Elo is a separate stream per format (services/elo.py), so the lookup is scoped to one.
     """
+    from services.elo import elo_after_sql
+
     variations = get_all_team_name_variations(team)
     placeholders = ", ".join(f":t{i}" for i in range(len(variations)))
     query = text(f"""
-        SELECT date, team1, team2, team1_elo, team2_elo
-        FROM matches
+        SELECT date, team1, team2, {elo_after_sql(1)} AS team1_elo, {elo_after_sql(2)} AS team2_elo
+        FROM matches m
         WHERE (team1 IN ({placeholders}) OR team2 IN ({placeholders}))
           AND (team1_elo IS NOT NULL OR team2_elo IS NOT NULL)
           AND format = :fmt AND gender = :gender
           AND (CAST(:before AS date) IS NULL OR date < :before)
-        ORDER BY date DESC
+        ORDER BY date DESC, id DESC
         LIMIT 20
     """)
     params = {f"t{i}": v for i, v in enumerate(variations)}
