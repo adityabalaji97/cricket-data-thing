@@ -13,7 +13,7 @@ import { PageFooter } from '../pageKit/pageKit';
 import AnswerCard from './AnswerCard';
 import FilterSheet from './FilterSheet';
 import { ASKABLE, measureAsked, perspectiveOf, shapeAnswer } from './answerShape';
-import { CATCH_MAP, CONDITION_FORMATS, followLabel, isCatchMap, forFormat, groupChipsFor, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
+import { CATCH_MAP, CONDITION_FORMATS, followLabel, forFielding, isCatchMap, forFormat, groupChipsFor, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
 
 // The query builder, rebuilt for the phone (QUERY_BUILDER_PLAN.md, signed off 5 Nov 2026). The question is the way in:
 // a plain-English bar, then the answer (a sentence, the chart that fits, the rows), the query as editable chips,
@@ -224,7 +224,8 @@ const QueryPage = ({ isMobile }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search, fmt, runAttempt]);
 
-  const go = useCallback((f, g, q, m = null, f2 = null) => {
+  const go = useCallback((f0, g0, q, m = null, f2 = null) => {
+    const { filters: f, groupBy: g } = forFielding(f0, g0);
     const search = toSearch(f, g, q, m, slugFor(f2 || fmt));
     navigate({ search }, { replace: false });
     if (q) { saveRecent(q, search); setRecent(readRecent()); }

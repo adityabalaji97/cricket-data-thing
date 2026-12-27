@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Autocomplete, Box, Drawer, TextField } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { colors, fonts } from '../../theme/hindsightDark';
-import { CONDITION_FORMATS, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, datePresetOf, datePresets, phaseOf, seriesIn, valueWords, withCondition, withPhase } from './qbWords';
+import { CATCH_MAP, CONDITION_FORMATS, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, datePresetOf, datePresets, fieldersOf, isCatchMap, phaseOf, seriesIn, valueWords, withCondition, withFielders, withPhase } from './qbWords';
 
 // "Add filter" (QUERY_BUILDER_PLAN.md Q3): every filter the query builder has, in five plain groups, with a search
 // box. Tapping a filter opens its control in place; "Show results" applies them all and runs the query.
 
 const multi = (key, label, optionsKey, words) => ({ key, label, type: 'multi', optionsKey, words });
 const GROUPS = [
-  ['Who', [multi('batters', 'Batters', 'batters'), multi('bowlers', 'Bowlers', 'bowlers'),
+  ['Who', [multi('batters', 'Batters', 'batters'), multi('bowlers', 'Bowlers', 'bowlers'), { key: 'fielder', label: 'Fielders', type: 'fielder' },
     multi('batting_teams', 'Batting team', 'batting_teams'), multi('bowling_teams', 'Bowling team', 'bowling_teams'),
     { key: 'batting_order', label: 'Batting position', type: 'condition',
       choices: [['', 'Any'], ['openers', 'Openers'], ['3-4', '3 or 4'], ['5-7', '5 to 7'], ['8-11', '8 to 11']],
@@ -64,12 +64,12 @@ const GROUPS = [
     { key: 'bat_hand', label: 'Batting hand', type: 'choice', choices: [['', 'Both'], ['RHB', 'Right'], ['LHB', 'Left']] },
     multi('dismissal', 'How out', 'dismissal_all', (v) => ({ caught: 'Caught', bowled: 'Bowled', 'leg before wicket': 'LBW', 'run out': 'Run out', stumped: 'Stumped', 'hit wicket': 'Hit wicket' }[v] || v)),
     multi('crease_combo', 'Batting pair', 'crease_combo_all', (v) => valueWords('crease_combo', v))]],
-  ['Show', [{ key: 'group_by', label: 'Group by', type: 'groupby' }, { key: 'min_balls', label: 'Minimum balls', type: 'number' }]],
+  ['Show', [{ key: 'catch_map', label: 'Catch map', type: 'catchmap' }, { key: 'group_by', label: 'Group by', type: 'groupby' }, { key: 'min_balls', label: 'Minimum balls', type: 'number' }]],
 ];
 const GROUPABLE = ['year', 'season', 'phase', 'bowl_kind', 'bowl_style', 'line', 'length', 'wagon_zone', 'shot', 'venue', 'batter', 'bowler',
   'batting_team', 'bowling_team', 'competition', 'innings', 'bat_hand', 'dismissal', 'partnership', 'match_id',
   'home_away', 'in_sena', 'against_sena', 'opponent_strength', 'series', 'wickets_down_bucket', 'required_rate', 'lead', 'test_day', 'test_session', 'ball_colour',
-  'crease_combo', 'batting_position'];
+  'crease_combo', 'batting_position', 'fielder'];
 // Lists the API doesn't send.
 const FIXED = { wagon_zone_all: [1, 2, 3, 4, 5, 6, 7, 8], dismissal_all: ['caught', 'bowled', 'leg before wicket', 'run out', 'stumped', 'hit wicket'],
   crease_combo_all: ['RHB_RHB', 'LHB_RHB', 'LHB_LHB'] };
@@ -135,6 +135,25 @@ const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
   if (item.type === 'choice') {
     return <Choice choices={(['TEST', 'ALL'].includes(fmt) && item.testChoices) || item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
   }
+  if (item.type === 'fielder') {
+    return (
+      <>
+        <Autocomplete multiple size="small" options={options?.fielders || []} value={fieldersOf(draft)} onChange={(_, v) => set(withFielders(draft, v))}
+          renderInput={(p) => <TextField {...p} placeholder="Any fielder" />} />
+        <Box sx={{ fontSize: 12.5, color: colors.textLo, mt: 0.5 }}>Who took the catch. About four matches in five name the fielder.</Box>
+      </>
+    );
+  }
+  if (item.type === 'catchmap') {
+    const on = isCatchMap(groupBy);
+    return (
+      <>
+        <Choice choices={[['', 'Off'], ['on', 'Draw every catch']]} value={on ? 'on' : ''}
+          onChange={(v) => { setGroupBy(v ? CATCH_MAP : []); set({ dismissal: v ? ['caught'] : [] }); }} />
+        <Box sx={{ fontSize: 12.5, color: colors.textLo, mt: 0.75 }}>Where the catches were taken, under all the filters above.</Box>
+      </>
+    );
+  }
   if (item.type === 'phase') return <Choice choices={item.choices} value={phaseOf(draft, fmt) ?? undefined} onChange={(v) => set(withPhase(draft, fmt, v))} />;
   if (item.type === 'condition') {
     return (
@@ -148,7 +167,7 @@ const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
     return <TextField type="number" size="small" value={draft.min_balls || ''} placeholder="e.g. 60" onChange={(e) => set({ min_balls: e.target.value ? Number(e.target.value) : null })} />;
   }
   return (
-    <Autocomplete multiple size="small" options={GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt))} value={groupBy} getOptionLabel={(v) => GROUP_WORDS[v] || v}
+    <Autocomplete multiple size="small" options={GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt))} value={isCatchMap(groupBy) ? [] : groupBy} getOptionLabel={(v) => GROUP_WORDS[v] || v}
       onChange={(_, v) => setGroupBy(v)} renderInput={(p) => <TextField {...p} placeholder="No grouping: one total" />} />
   );
 };
@@ -171,6 +190,9 @@ const FilterSheet = ({ fmt, open, onClose, filters, groupBy, options, focus, onA
   const isSet = (i) => {
     if (i.key === 'dates') return Boolean(draft.start_date || draft.end_date);
     if (i.key === 'group_by') return gb.length > 0;
+    if (i.type === 'fielder') return fieldersOf(draft).length > 0;
+    if (i.type === 'catchmap') return isCatchMap(gb);
+    if (i.key === 'group_by' && isCatchMap(gb)) return false;
     if (i.type === 'phase') return draft.over_min != null || draft.over_max != null;
     if (i.type === 'condition') return conditionValue(draft, i.key) != null;
     const v = draft[i.key];

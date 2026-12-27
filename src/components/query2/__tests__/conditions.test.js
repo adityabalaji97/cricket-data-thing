@@ -1,4 +1,4 @@
-import { conditionValue, forFormat, groupChipsFor, phaseOf, queryChips, removeChip, withCondition, withPhase } from '../qbWords';
+import { conditionValue, fieldersOf, forFielding, forFormat, groupChipsFor, phaseOf, queryChips, removeChip, withCondition, withFielders, withPhase } from '../qbWords';
 import { shapeAnswer } from '../answerShape';
 
 const f = { batters: ['Virat Kohli'], dimension_filters: ['batter_ball_number:lte:10'] };
@@ -67,4 +67,22 @@ test('where caught: a dot a spot, the shares by distance, and how many have a sp
   expect(a.shares).toEqual({ behind: 60, infield: 10, deep: 30 });
   expect(a.sentence.map(([t]) => t).join('')).toBe('Virat Kohli: 60% of catches behind the bat.');
   expect(a.note).toBe('10 of 15 catches have a recorded spot');
+});
+
+test('fielders: one filter, a chip each, and a map when nothing splits it', () => {
+  const q = withFielders({ dimension_filters: ['in_sena:eq:in SENA'] }, ['Joe Root', 'Steven Smith']);
+  expect(q.dimension_filters).toEqual(['in_sena:eq:in SENA', 'fielder:in:Joe Root|Steven Smith']);
+  const chips = queryChips(q, []).filter((c) => c.key === 'fielder');
+  expect(chips.map((c) => c.label)).toEqual(['caught by Joe Root', 'caught by Steven Smith']);
+  expect(fieldersOf(removeChip(q, [], chips[0]).filters)).toEqual(['Steven Smith']);
+  expect(forFielding(q, [])).toMatchObject({ groupBy: ['wagon_x', 'wagon_y'], filters: { dismissal: ['caught'] } });
+  expect(forFielding(q, ['year'])).toMatchObject({ groupBy: ['year'], filters: { dismissal: ['caught'] } });
+  expect(forFielding({ batters: ['Virat Kohli'] }, ['year'])).toEqual({ filters: { batters: ['Virat Kohli'] }, groupBy: ['year'] });
+});
+
+test('who took them: most first, as counts, however few', () => {
+  const a = shapeAnswer([{ fielder: 'Virat Kohli', balls: 29, wickets: 29 }, { fielder: 'Ajinkya Rahane', balls: 34, wickets: 34 }],
+    { bowlers: ['Ravichandran Ashwin'], dismissal: ['caught'] }, ['fielder'], null, null, 'TEST');
+  expect(a.rows.map((r) => [r.rank, r.label, r.value])).toEqual([[1, 'Ajinkya Rahane', '34'], [2, 'Virat Kohli', '29']]);
+  expect(a.sentence.map(([t]) => t).join('')).toBe('Ravichandran Ashwin: Ajinkya Rahane has the most, 34, of 63 catches in all.');
 });

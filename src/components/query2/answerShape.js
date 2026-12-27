@@ -1,5 +1,5 @@
 import { BANDS, bandShares } from '../fielding/CatchMap';
-import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, conditionOrder, isCatchMap, queryChips, valueWords } from './qbWords';
+import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, conditionOrder, fieldersOf, isCatchMap, queryChips, valueWords } from './qbWords';
 
 // Reads a query's result the way a person would (QUERY_BUILDER_PLAN.md Q2): which measure the question is about,
 // which picture fits the result's shape, the one sentence that answers it, and the rows to list under the chart.
@@ -19,6 +19,7 @@ export const MEASURES = {
   wickets: { label: 'Wickets', short: 'wkts', format: 'int', better: 'higher' },
   // A team's score: runs (extras included) over innings. The query builder's rows carry innings_count (Q9).
   runs_per_innings: { label: 'Runs an innings', short: 'an innings', format: 'dec1', better: 'higher' },
+  catches: { label: 'Catches', short: 'catches', format: 'int', better: 'higher' },
   // Himanish Ganjoo's T20 Primer measures: signed, above or below an average player in the same game state.
   impact: { label: 'Impact', short: 'Impact', format: 'signed1', better: 'higher', signed: true },
   wpa: { label: 'WPA', short: 'WPA', format: 'signed2', better: 'higher', signed: true },
@@ -50,7 +51,7 @@ export const fmtValue = (v, format) => {
 
 const economy = (r) => (r.economy != null ? Number(r.economy) : r.balls ? (6 * r.runs) / r.balls : null);
 const perInnings = (r) => (r.innings_count ? Number(r.runs || 0) / Number(r.innings_count) : null);
-export const metricOf = (r, key) => (key === 'economy' ? economy(r) : key === 'runs_per_innings' ? perInnings(r)
+export const metricOf = (r, key) => (key === 'economy' ? economy(r) : key === 'catches' ? Number(r.wickets || 0) : key === 'runs_per_innings' ? perInnings(r)
   : r[key] != null ? Number(r[key]) : null);
 
 /** A row's measure to 2 places, or null: a batter never out has no average (Kohli in Tests by line and length, which
@@ -147,10 +148,39 @@ const catchMap = (data, filters) => {
   };
 };
 
+/** Who took them, or a fielder's split: counts, most first (a year or a day in its own order). */
+const catchCounts = (data, filters, g0) => {
+  const rows = (data || []).filter((r) => (r.wickets || 0) > 0);
+  const n = (r) => Number(r.wickets);
+  const total = rows.reduce((a, r) => a + n(r), 0);
+  const caught = (filters?.dismissal || []).join() === 'caught';
+  const word = (k) => (caught ? `catch${k === 1 ? '' : 'es'}` : `dismissal${k === 1 ? '' : 's'}`);
+  if (!total) return { type: 'empty', measure: 'catches', sentence: [['No catches matched. Try widening the dates or removing a filter.', false]], rows: [] };
+  const g = g0.length > 1 ? g0.filter((k) => new Set(rows.map((r) => r[k])).size > 1) : g0;
+  const scope = queryChips(filters, []).filter((c) => c.key !== 'dismissal').map((c) => c.label).join(', ');
+  const head = scope ? `${scope}: ` : '';
+  const inOrder = g.length === 1 && (TIME.includes(g[0]) ? (a, b) => Number(a[g[0]]) - Number(b[g[0]]) : conditionOrder(g[0]) && ((a, b) => conditionOrder(g[0]).indexOf(String(a[g[0]])) - conditionOrder(g[0]).indexOf(String(b[g[0]]))));
+  const most = [...rows].sort((a, b) => n(b) - n(a));
+  const listed = inOrder ? [...rows].sort(inOrder) : most;
+  const label = (r) => rowLabel(r, g);
+  if (!g.length || rows.length === 1) {
+    return { type: 'single', measure: 'catches', rows: [], sentence: [[g.length ? `${head}${label(rows[0])}, ` : head, false], [`${total.toLocaleString('en-US')} ${word(total)}`, true], ['.', false]] };
+  }
+  const level = most.filter((r) => n(r) === n(most[0]));
+  return {
+    type: 'ranked', measure: 'catches',
+    sentence: [[head, false], [level.length > 2 ? `${level.length} level on ${n(most[0])}` : `${level.map(label).join(' and ')} ${level.length > 1 ? 'are level on' : inOrder ? 'has' : 'has the most,'} ${n(most[0])}`, true],
+      [`, of ${total.toLocaleString('en-US')} ${word(total)} in all.`, false]],
+    rows: listed.slice(0, RANK_LIST).map((r, i) => ({ rank: inOrder ? '' : i + 1, label: label(r), detail: `${Math.round((100 * n(r)) / total)}% of them`, value: n(r).toLocaleString('en-US'), num: n(r), row: r })),
+    note: 'Where Cricsheet names the fielder: about four matches in five',
+  };
+};
+
 export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null, fmt = 'T20') => {
   // A group with one value across every row (by batter when the question names one batter) says nothing: drop it.
   const g0 = groupBy || [];
   if (isCatchMap(g0)) return catchMap(data, filters);
+  if (g0.includes('fielder') || fieldersOf(filters).length) return catchCounts(data, filters, g0);
   const g = g0.length > 1 ? g0.filter((k) => new Set((data || []).map((r) => r[k])).size > 1) : g0;
   const persp = perspectiveOf(filters, g0);
   // A count (wickets) ranks people; across categories (pace v spin) it mostly measures who bowled more, so a rate.

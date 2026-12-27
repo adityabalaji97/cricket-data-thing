@@ -613,6 +613,9 @@ How to use the tools:
    Tests: test_day (1-5) and test_session (1-3), left out where the day isn't reliable (about a quarter, mostly before
    2006); lead, the batting side's position from the second innings on ('behind by 100+'/'behind by 1-99'/
    'level to 149 ahead'/'150-299 ahead'/'300+ ahead'); ball_colour ('red ball'/'pink ball').
+   fielder: who took the catch or stumping (named for about four matches in five, every format). "Who catches most off X" =
+   bowlers=[X], group_by=['fielder'], dismissal=['caught']: wickets is the count. "Jadeja's catches" =
+   dimension_filters=['fielder:eq:Ravindra Jadeja'], dismissal=['caught'].
    Tests only, as a filter: test_phase ('new_ball' / 'old_ball' / 'second_new_ball'); group by phase to split.
    Example, "does a bad first over hurt him for the rest of the match": bowlers=[X],
    group_by=['match_id','bowler_first_over_runs_bucket'], dimension_filters=['bowler_over_number:gte:2'],

@@ -110,6 +110,25 @@ def declarations(engine, dry_run: bool, every: bool, path=None) -> int:
     return len(updates)
 
 
+def fielders(engine, dry_run: bool) -> int:
+    """Who took the catches, stumpings and run-outs in Tests Cricsheet published lately (match_fielding, wicket_fielders)."""
+    from sqlalchemy.orm import Session
+
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from load_cricsheet import CRICSHEET as SITE, NameResolver, read_archive, read_people_register, write_fielding
+
+    matches = [m for m in read_archive(f"{SITE}/downloads/recently_added_30_male_json.zip") if m.info.get("match_type") == "Test"]
+    if dry_run or not matches:
+        print(f"fielders: {len(matches)} Tests on Cricsheet in the last 30 days")
+        return 0
+    register = read_people_register()
+    with Session(engine) as db:
+        rows = write_fielding(db, matches, NameResolver.build(db, matches, register), register)
+        db.commit()
+    print(f"fielders: {rows} rows from {len(matches)} Tests")
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--grown", action="store_true")
@@ -137,6 +156,10 @@ def main() -> int:
     if args.results:
         settle_draws(engine, args.dry_run)
         declarations(engine, args.dry_run, args.all, args.cricsheet)
+        try:
+            fielders(engine, args.dry_run)
+        except Exception as e:  # never blocks the Tests
+            print(f"fielders not written: {e}")
     return 0
 
 

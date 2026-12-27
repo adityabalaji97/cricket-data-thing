@@ -52,9 +52,23 @@ export const forFormat = (filters, fmt) => Object.keys(CONDITIONS).reduce((f, na
   return fits ? f : withCondition(f, name, null);
 }, filters);
 
+/** Who took the catch: a list, in one dimension filter ('fielder:in:Joe Root|Steven Smith'). */
+export const fieldersOf = (filters) => {
+  const f = (filters?.dimension_filters || []).find((x) => /^fielder:(in|eq):/.test(x));
+  return f ? f.replace(/^fielder:(in|eq):/, '').split('|') : [];
+};
+export const withFielders = (filters, names) => ({ ...filters,
+  dimension_filters: [...(filters?.dimension_filters || []).filter((f) => !f.startsWith('fielder:')), ...(names.length ? [`fielder:in:${names.join('|')}`] : [])] });
+
 /** Every catch as a spot on the ground: the grouping the map is drawn from. */
 export const CATCH_MAP = ['wagon_x', 'wagon_y'];
 export const isCatchMap = (groupBy) => (groupBy || []).join(',') === CATCH_MAP.join(',');
+/** A query as it should run: the balls a fielder caught say nothing on their own, so with nothing to split by they're drawn. */
+export const forFielding = (filters, groupBy) => {
+  const caught = fieldersOf(filters).length > 0 || (groupBy || []).includes('fielder') || isCatchMap(groupBy);
+  const g = fieldersOf(filters).length && !(groupBy || []).length ? CATCH_MAP : groupBy;
+  return { filters: caught && (isCatchMap(g) || !(filters.dismissal || []).length) ? { ...filters, dismissal: ['caught'] } : filters, groupBy: g };
+};
 
 /** The group-bys offered as quick chips: label, the API's group_by. */
 export const GROUP_CHIPS = [
@@ -66,6 +80,7 @@ export const GROUP_CHIPS = [
   ['By venue', ['venue']],
   ['By batter', ['batter']],
   ['By bowler', ['bowler']],
+  ['By fielder', ['fielder']],
 ];
 /** SENA is about national sides, so its quick chip shows where every match is an international. */
 export const groupChipsFor = (fmt) => [...GROUP_CHIPS.slice(0, 2), ['Home v away', ['home_away']],
@@ -89,7 +104,7 @@ export const GROUP_WORDS = {
   format: 'format', dismissal: 'dismissal', partnership: 'partnership', non_striker: 'partner', match_outcome: 'result', batting_position: 'batting position',
   over: 'over', crease_combo: 'batting pair', toss_decision: 'toss', home_away: 'home or away', in_sena: 'in SENA or not', against_sena: 'v SENA or not',
   opponent_strength: 'opponent strength', series: 'series or tournament', test_day: 'day', test_session: 'session', ball_colour: 'ball colour', lead: 'lead or deficit',
-  required_rate: 'required rate', wickets_down_bucket: 'wickets down',
+  required_rate: 'required rate', wickets_down_bucket: 'wickets down', fielder: 'fielder',
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -136,6 +151,7 @@ export const queryChips = (filters, groupBy) => {
   const list = (key, words = (v) => valueWords(key, v)) => (f[key] || []).forEach((v) => out.push({ key, value: v, label: words(v) }));
   list('batters'); list('players'); list('bowlers');
   list('batting_teams', (v) => `${v} batting`); list('bowling_teams', (v) => `${v} bowling`); list('teams');
+  fieldersOf(f).forEach((v) => out.push({ key: 'fielder', value: v, label: `caught by ${v}` }));
   if (f.venue) out.push({ key: 'venue', label: f.venue });
   (f.leagues || []).forEach((v) => out.push({ key: 'leagues', value: v, label: v }));
   if (f.include_international) out.push({ key: 'include_international', label: f.top_teams ? `T20Is, top ${f.top_teams}` : 'internationals' });
@@ -174,6 +190,7 @@ export const removeChip = (filters, groupBy, chip) => {
   else if (chip.key === 'dates') { f.start_date = null; f.end_date = null; }
   else if (chip.key === 'overs') { f.over_min = null; f.over_max = null; }
   else if (chip.key === 'include_international') { f.include_international = false; f.top_teams = null; }
+  else if (chip.key === 'fielder') f.dimension_filters = withFielders(f, fieldersOf(f).filter((v) => v !== chip.value)).dimension_filters;
   else if (CONDITIONS[chip.key]) f.dimension_filters = withCondition(f, chip.key, null).dimension_filters;
   else if (Array.isArray(f[chip.key])) f[chip.key] = f[chip.key].filter((v) => v !== chip.value);
   else f[chip.key] = Array.isArray(filters[chip.key]) ? [] : null;

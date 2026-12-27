@@ -29,6 +29,7 @@ as `dimension_filters` ('name:op:value').
     ball_colour                    'red ball' / 'pink ball' (day-night Tests)
     required_rate                  runs an over needed before the ball, in a T20 or ODI chase
     wickets_down(_bucket)          wickets the batting side had lost before the ball
+    fielder                        who took the catch or stumping (a run-out's first fielder), where Cricsheet names him
     season                         the year, or 'YYYY/YY' for leagues whose season straddles New Year
 
 Each comes from a CTE over every ball of the matches the query touches (scope_matches), not just
@@ -129,7 +130,9 @@ MATCH_DIMENSIONS = (*SIDE_DIMENSIONS, *STATE_DIMENSIONS)
 #: (services/nonstriker_outs.py).
 CONTEXT_FILTERS = (*MATCH_DIMENSIONS, "test_phase")
 #: Families that are plain joins (context_joins), not CTEs over the query's scope.
-JOIN_FAMILIES = ("home_side", "match", "test_days")
+JOIN_FAMILIES = ("home_side", "match", "test_days", "fielder")
+#: Dimensions a ball may have no value for: grouping by one leaves those balls out.
+SPARSE_DIMENSIONS = (*MATCH_DIMENSIONS, "fielder")
 STRENGTH = ("stronger side", "even side", "weaker side")
 STRENGTH_GAP = 50  # rating points: a side rated 50 higher wins about 57% of decided games
 LEAD_BUCKETS = ("behind by 100+", "behind by 1-99", "level to 149 ahead", "150-299 ahead", "300+ ahead")
@@ -231,6 +234,10 @@ def context_joins(families: Sequence[str], competition: str, legacy: bool = Fals
         joins.append(home_side_join(match_id, competition))
     if "match" in families and not legacy:
         joins.append("LEFT JOIN matches mx ON mx.id = dd.p_match")
+    if "fielder" in families and not legacy:  # migration 051
+        joins.append("LEFT JOIN wicket_fielders wf ON wf.match_id = dd.p_match AND wf.inns = dd.inns AND wf.out_pid = dd.p_out "
+                     "AND wf.n = 1 AND dd.dismissal IN ('caught', 'stumped', 'run out') "
+                     "LEFT JOIN player_identity pf ON pf.pid = wf.pid")
     if "test_days" in families and not legacy:
         # Some Tests have no day numbers, or every ball on day 1 (services/test_days.py): left out whole.
         joins.append(f"""LEFT JOIN (
@@ -333,6 +340,7 @@ def dimensions(competition_expr: str, side: str = "bat") -> Dict[str, Dimension]
     return {
         **side_dimensions(side),
         **state_dimensions(),
+        "fielder": Dimension("COALESCE(pf.display_name, wf.player)", "fielder", False),
         "bowler_over_number": Dimension("bo.bowler_over_number", "bowler_ctx", True),
         "bowler_entry_over": Dimension("bo.bowler_entry_over", "bowler_ctx", True),
         "spell_number": Dimension("bo.spell_number", "bowler_ctx", True),
@@ -374,7 +382,7 @@ DIMENSION_NAMES = (
     "bowler_first_over_runs_bucket", "prev_over_runs", "prev_over_runs_bucket", "prev_over_raa",
     "prev_over_raa_bucket", "next_over_runs", "next_over_runs_bucket", "batter_balls_faced", "batter_balls_faced_bucket",
     "batter_ball_number", "batter_ball_number_bucket", "batter_innings_strike_rate",
-    "batter_innings_strike_rate_bucket", "impact_player_era", "season", *MATCH_DIMENSIONS,
+    "batter_innings_strike_rate_bucket", "impact_player_era", "season", *SPARSE_DIMENSIONS,
 )
 
 # Filter-only names: columns the query builder already groups by through its own joins, not a dimension CTE family.
@@ -530,6 +538,7 @@ def legacy_dimensions(competition_expr: str, side: str = "bat") -> Dict[str, Dim
                                                   order=tuple(b[0] for b in BALL_NUMBER_BUCKETS))
     dims.update(side_dimensions(side, legacy=True))
     dims.update(state_dimensions(legacy=True))
+    dims["fielder"] = Dimension("NULL::text", None, False)
     dims["prev_over_raa"] = Dimension("NULL::int", None, True, filter_expr="NULL::double precision")
     dims["prev_over_raa_bucket"] = Dimension("NULL::text", None, False)
     return dims
