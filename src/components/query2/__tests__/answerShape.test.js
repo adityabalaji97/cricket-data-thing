@@ -128,3 +128,29 @@ test('a Test or cross-format batting answer leads with the average', () => {
   expect(shapeAnswer(rows, f, ['format'], null, null, 'T20').measure).toBe('strike_rate');
   expect(JSON.stringify(shapeAnswer(rows, f, ['format'], null, null, 'ALL'))).toContain('Tests');
 });
+
+// Virat Kohli in Tests by line and length (27 Dec 2026): never out to some of them, so no average there.
+const cell = (line, length, balls, runs, wickets) => ({ line, length, balls, runs, wickets, average: wickets ? runs / wickets : null, strike_rate: (100 * runs) / balls });
+const KOHLI = [cell('OUTSIDE_OFFSTUMP', 'GOOD_LENGTH', 4269, 1650, 64), cell(null, null, 3437, 1737, 37), cell('ON_THE_STUMPS', 'GOOD_LENGTH', 2143, 1152, 17),
+  cell('ON_THE_STUMPS', 'FULL', 955, 730, 3), cell('DOWN_LEG', 'GOOD_LENGTH', 226, 148, 0)];
+
+test('a pitch map in Tests: no average where he was never out, and colours set against his average', () => {
+  const a = shapeAnswer(KOHLI, { batters: ['Virat Kohli'] }, ['line', 'length'], null, null, 'TEST');
+  expect(a.type).toBe('pitch');
+  const { cells, metric } = a.chart.payload;
+  expect(cells.find((c) => c.line === 'DOWN_LEG').value).toBeNull();
+  expect(metric.mid).toBeCloseTo((1650 + 1152 + 730 + 148) / 84, 1);
+  const said = a.sentence.map(([t]) => t).join('');
+  expect(said).toContain('67.8');       // not the 243 from three dismissals
+  expect(a.rows.find((r) => r.detail.includes('226 balls')).value).toBe('–');
+  expect(a.note).toContain('never dismissed');
+});
+
+test.each([[['phase']], [['year']], [['batter']], [['phase', 'bowl_kind']]])('no shape breaks on a missing average: %j', (g) => {
+  const rows = [{ phase: 'new_ball', year: 2020, batter: 'A', bowl_kind: 'pace bowler', balls: 60, runs: 40, wickets: 0, average: null },
+    { phase: 'old_ball', year: 2021, batter: 'B', bowl_kind: 'spin bowler', balls: 90, runs: 50, wickets: 1, average: 50 },
+    { phase: 'second_new_ball', year: 2022, batter: 'C', bowl_kind: 'spin bowler', balls: 80, runs: 60, wickets: 2, average: 30 }];
+  const a = shapeAnswer(rows, {}, g, null, null, 'TEST');
+  expect(a.sentence.map(([t]) => t).join('')).not.toMatch(/NaN|null|undefined/);
+  expect(shapeAnswer(rows.slice(0, 1).concat(rows.slice(0, 1)), {}, g, null, null, 'TEST').type).toBeTruthy();
+});

@@ -52,6 +52,24 @@ const perInnings = (r) => (r.innings_count ? Number(r.runs || 0) / Number(r.inni
 export const metricOf = (r, key) => (key === 'economy' ? economy(r) : key === 'runs_per_innings' ? perInnings(r)
   : r[key] != null ? Number(r[key]) : null);
 
+/** A row's measure to 2 places, or null: a batter never out has no average (Kohli in Tests by line and length, which
+ * crashed the page on 27 Dec 2026). */
+const value2 = (r, key) => { const m = metricOf(r, key); return m == null || Number.isNaN(m) ? null : Number(m.toFixed(2)); };
+/** The best (or worst) row by a measure; rows without one don't compete. */
+const extreme = (rows, key, lowest) => rows.filter((r) => value2(r, key) != null)
+  .reduce((p, r) => (!p || (lowest ? metricOf(r, key) < metricOf(p, key) : metricOf(r, key) > metricOf(p, key)) ? r : p), null);
+/** What the measure is over all the rows together: what a pitch map's cells are coloured against. */
+const overall = (rows, key) => {
+  const sum = (f) => rows.reduce((s, r) => s + Number(f(r) || 0), 0);
+  const per = (a, b) => (b ? a / b : 0);
+  if (key === 'economy') return per(6 * sum((r) => r.runs), sum((r) => r.balls));
+  if (key === 'strike_rate') return per(100 * sum((r) => r.runs), sum((r) => r.balls));
+  if (key === 'average') return per(sum((r) => r.runs), sum((r) => r.wickets));
+  const known = rows.filter((r) => value2(r, key) != null);
+  return per(known.reduce((s, r) => s + metricOf(r, key) * r.balls, 0), known.reduce((s, r) => s + r.balls, 0));
+};
+const MIN_OUTS = 5;   // an average from fewer dismissals is mostly luck: not called the best
+
 /** Batting or bowling: who the question is about. */
 export const perspectiveOf = (filters, groupBy) => {
   const f = filters || {}; const g = groupBy || [];
@@ -127,7 +145,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   const S = (t, b = false) => [t, b];
   // Rounded to 2 places first, as the charts' points are, so the sentence and a chart's label never differ by one
   // (Rinku Singh's 161.5 read 161 in the claim and 162 on the line).
-  const num = (r) => { const m = metricOf(r, mKey); return m == null || Number.isNaN(m) ? null : Number(m.toFixed(2)); };
+  const num = (r) => value2(r, mKey);
   const val = (r) => fmtValue(num(r), M.format);
 
   if (!all.length) return { type: 'empty', measure: mKey, sentence: [S('Nothing matched this question. Try widening the dates or removing a filter.')], rows: [] };
@@ -158,18 +176,18 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
     // A year needs 30 balls to be a point on the line or a word in the claim (Rinku Singh's 2020 was one ball, a dip to
     // 100). Every year stays in the list below. A query that sets its own minimum keeps it.
     const floor = filters?.min_balls ? 0 : RANK_FLOOR;
-    const enough = listed.filter((r) => r.balls >= floor);
+    const enough = listed.filter((r) => r.balls >= floor && num(r) != null);
     const rows = enough.length ? enough : listed;
     const dropped = listed.length - rows.length;
     const first = rows[0]; const last = rows[rows.length - 1];
-    const peak = rows.reduce((p, r) => ((lowerBetter ? metricOf(r, mKey) < metricOf(p, mKey) : metricOf(r, mKey) > metricOf(p, mKey)) ? r : p), rows[0]);
+    const peak = extreme(rows, mKey, lowerBetter) || rows[0];
     const sentence = rows.length === 1
       ? [S(`${subject ? `${subject}, ` : ''}${first[g[0]]}: `), S(val(first), true), S(` ${M.short === 'SR' ? 'strike rate' : M.short}.`)]
       : [S(`${subject ? `${subject}: ` : ''}${M.label.toLowerCase()} `), S(val(last), true), S(` in ${last[g[0]]}, from ${val(first)} in ${first[g[0]]}`),
         S(peak !== last && peak !== first ? `; ${lowerBetter ? 'lowest' : 'highest'} ${val(peak)} in ${peak[g[0]]}.` : '.')];
     return {
       type: 'time', measure: mKey, sentence,
-      chart: rows.length > 1 ? {
+      chart: rows.length > 1 && enough.length ? {
         visual: 'metric_lines',
         payload: {
           x: { label: '', ticks: rows.map((r) => Number(r[g[0]])) },
@@ -185,13 +203,10 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   // Line and length: a pitch map.
   if (g.length === 2 && g.includes('line') && g.includes('length')) {
     const cells = all.filter((r) => LINE_WORDS[r.line] && LENGTH_WORDS[r.length]);
-    const balls = cells.reduce((s, r) => s + r.balls, 0);
-    const mid = mKey === 'economy' ? (6 * cells.reduce((s, r) => s + r.runs, 0)) / Math.max(1, balls)
-      : (100 * cells.reduce((s, r) => s + r.runs, 0)) / Math.max(1, balls);
+    const mid = overall(cells, mKey);
     const big = [...cells].sort((a, b) => b.balls - a.balls);
     const floor = 15;
-    const enough = cells.filter((r) => r.balls >= floor);
-    const best = enough.reduce((p, r) => (!p || (lowerBetter ? metricOf(r, mKey) < metricOf(p, mKey) : metricOf(r, mKey) > metricOf(p, mKey)) ? r : p), null);
+    const best = extreme(cells.filter((r) => r.balls >= floor && (mKey !== 'average' || (r.wickets || 0) >= MIN_OUTS)), mKey, lowerBetter);
     const name = (r) => `${LINE_WORDS[r.line]}, ${LENGTH_WORDS[r.length].toLowerCase()}`;
     const sentence = [S(`${subject ? `${subject}: ` : ''}most balls on ${name(big[0])} (${big[0].balls}, ${val(big[0])} ${M.short === 'SR' ? 'SR' : M.short}).`)];
     if (best && best !== big[0]) sentence.push(S(` ${lowerBetter ? 'Cheapest' : 'Best'}: ${name(best)}, `), S(val(best), true), S('.'));
@@ -202,13 +217,15 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
         payload: {
           hand: 'RHB', lines: ['WIDE_OUTSIDE_OFFSTUMP', 'OUTSIDE_OFFSTUMP', 'ON_THE_STUMPS', 'DOWN_LEG'],
           lengths: ['YORKER', 'FULL', 'GOOD_LENGTH', 'SHORT_OF_A_GOOD_LENGTH', 'SHORT'],
-          metric: { label: M.label, format: M.format === 'dec2' ? 'dec1' : 'int', higher_better: !lowerBetter, mid: Number(mid.toFixed(2)) },
+          metric: { label: M.label, format: M.format === 'dec2' ? 'dec1' : 'int', higher_better: !lowerBetter, mid: Number(mid.toFixed(2)),
+            // One 243 from three dismissals would wash every other cell out: an average's shades run to 60% either side.
+            ...(mKey === 'average' ? { span: 0.6 * mid } : {}) },
           min_balls: floor, show_outs: true,
-          cells: cells.map((r) => ({ line: r.line, length: r.length, value: Number(metricOf(r, mKey).toFixed(2)), balls: r.balls, outs: r.wickets })),
+          cells: cells.map((r) => ({ line: r.line, length: r.length, value: num(r), balls: r.balls, outs: r.wickets })),
         },
       },
       rows: big.slice(0, 5).map((r) => ({ label: name(r), detail: detailOf(r, persp, mKey), value: val(r), row: r })),
-      note: `${floor}+ balls a cell`,
+      note: `${floor}+ balls a cell${mKey === 'average' && cells.some((r) => r.balls >= floor && num(r) == null) ? ' · “not out”: never dismissed there' : ''}`,
     };
   }
 
@@ -269,8 +286,8 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
     const order = { powerplay: 0, middle: 1, death: 2, new_ball: 0, old_ball: 1, second_new_ball: 2 };
     const rows = [...all].sort((a, b) => (g[0] === 'phase' ? (order[a.phase] ?? 9) - (order[b.phase] ?? 9)
       : g[0] === 'innings' ? a.innings - b.innings : b.balls - a.balls));
-    const best = rows.reduce((p, r) => ((lowerBetter ? metricOf(r, mKey) < metricOf(p, mKey) : metricOf(r, mKey) > metricOf(p, mKey)) ? r : p), rows[0]);
-    const worst = rows.reduce((p, r) => ((lowerBetter ? metricOf(r, mKey) > metricOf(p, mKey) : metricOf(r, mKey) < metricOf(p, mKey)) ? r : p), rows[0]);
+    const best = extreme(rows, mKey, lowerBetter) || rows[0];
+    const worst = extreme(rows, mKey, !lowerBetter) || rows[0];
     const lab = (r) => rowLabel(r, g);
     const sentence = mKey === 'economy'
       ? [S(`${subject ? `${subject}: ` : ''}`), S(`${lab(best)} went for ${val(best)} an over`, true), S(best !== worst ? `, ${lab(worst)} ${val(worst)}.` : '.')]
@@ -282,7 +299,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
         visual: 'metric_bars',
         payload: {
           metric: { label: M.label, format: M.format === 'dec2' ? 'dec2' : 'int' }, label_width: 130,
-          rows: rows.map((r) => ({ name: rowLabel(r, g), value: Number(metricOf(r, mKey).toFixed(2)), detail: detailOf(r, persp, mKey), highlight: r === best })),
+          rows: rows.map((r) => ({ name: rowLabel(r, g), value: num(r), detail: detailOf(r, persp, mKey), highlight: r === best })),
         },
       },
       rows: [],
