@@ -189,10 +189,9 @@ const FilterSheet = ({ fmt, open, onClose, filters, groupBy, options, focus, onA
   }, [search, fmt]);
   const isSet = (i) => {
     if (i.key === 'dates') return Boolean(draft.start_date || draft.end_date);
-    if (i.key === 'group_by') return gb.length > 0;
+    if (i.key === 'group_by') return gb.length > 0 && !isCatchMap(gb);
     if (i.type === 'fielder') return fieldersOf(draft).length > 0;
     if (i.type === 'catchmap') return isCatchMap(gb);
-    if (i.key === 'group_by' && isCatchMap(gb)) return false;
     if (i.type === 'phase') return draft.over_min != null || draft.over_max != null;
     if (i.type === 'condition') return conditionValue(draft, i.key) != null;
     const v = draft[i.key];
