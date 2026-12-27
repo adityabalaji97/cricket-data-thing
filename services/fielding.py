@@ -92,7 +92,7 @@ def _pid(db, player: str) -> Optional[int]:
 
 
 def player(db, name: str, fmt: str = "T20") -> Optional[Dict[str, Any]]:
-    """A fielder's counts, year by year, and where the catches were taken."""
+    """A fielder's counts, year by year, and where the catches were taken (not those as a substitute, which no record counts)."""
     pid = _pid(db, name)
     if pid is None:
         return None
@@ -106,7 +106,7 @@ def player(db, name: str, fmt: str = "T20") -> Optional[Dict[str, Any]]:
     spots = db.execute(text(f"""
         SELECT dd.wagon_x AS x, dd.wagon_y AS y, {BAND_SQL} AS band, COUNT(*) AS n
         FROM wicket_fielders w JOIN delivery_details dd ON dd.p_match = w.match_id AND dd.inns = w.inns AND dd.p_out = w.out_pid
-        WHERE w.pid = :p AND w.kind = 'caught' AND dd.dismissal = 'caught' AND dd.format = :f AND {_SPOT}
+        WHERE w.pid = :p AND w.kind = 'caught' AND NOT w.substitute AND dd.dismissal = 'caught' AND dd.format = :f AND {_SPOT}
         GROUP BY 1, 2, 3"""), {"p": pid, "f": fmt}).mappings().all()
     plotted = sum(s["n"] for s in spots)
     bands = {k: sum(s["n"] for s in spots if s["band"] == k) for k, _ in BANDS}

@@ -107,11 +107,12 @@ const ErrorCard = ({ message, onRetry }) => (
 
 // The page's formats and what their buttons say.
 const PAGE_FORMATS = { ALL: 'All', T20: 'T20', ODI: 'ODI', TEST: 'Test' };
+const LINK_FORMATS = { 'mens-odi': 'ODI', 'mens-test': 'TEST' };
 
 const QueryPage = ({ isMobile }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { formats, active, selectFormat, formatParams } = useFormat();
+  const { formats, loading: formatsLoading, active, selectFormat, formatParams } = useFormat();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const question = params.get('q') || '';
   // A link without ?m= (saved before measures like Impact existed, or from "Recently asked") reads the measure
@@ -139,10 +140,13 @@ const QueryPage = ({ isMobile }) => {
   // question that compares formats, or a link with fmt=all. Otherwise the page starts on T20.
   const [allChosen, setAllChosen] = useState(params.get('fmt') === 'all');
   useEffect(() => { if (params.get('fmt')) setAllChosen(params.get('fmt') === 'all'); }, [params]);
-  const fmt = formatParams.format === 'ALL' && !allChosen ? 'T20' : formatParams.format;
+  // Until GET /formats answers the site knows only T20 and All, so a link's own format is read from its address. Settling on
+  // T20 in that gap stuck: a shared Test link gave T20 numbers (27 Dec 2026).
+  const linked = formatsLoading && !(formats || []).some((f) => f.slug === params.get('fmt')) ? LINK_FORMATS[params.get('fmt')] : null;
+  const fmt = linked || (formatParams.format === 'ALL' && !allChosen ? 'T20' : formatParams.format);
   useEffect(() => {
-    if (formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
-  }, [formatParams.format, allChosen, selectFormat]);
+    if (!formatsLoading && formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
+  }, [formatsLoading, formatParams.format, allChosen, selectFormat]);
   const filters = useMemo(() => forFormat(parseUrlParams(location.search), fmt), [location.search, fmt]);
   const groupBy = useMemo(() => params.getAll('group_by').filter((g) => (CONDITION_FORMATS[g] || [fmt]).includes(fmt)), [params, fmt]);
   const live = hasQuery(filters, groupBy);
