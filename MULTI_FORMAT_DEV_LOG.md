@@ -565,6 +565,16 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-27 — Team pages for Tests (Claude Code) — built, not live
+
+- `/team?team=India&format=TEST`: a Test tab for the 12 sides with Tests. `GET /team-page?format=TEST` builds from
+  `services/test_team_page.py`: rating, runs a wicket (batting and bowling, overall and by pace and spin, ranked among sides
+  with 5+ Tests), home, away and by country, batting first and second, last 10 Tests' batting order, top players, against each side.
+- The rating is after the latest Test. `matches.team1_elo` is from *before* each match; the T20 and ODI team pages still show
+  that one under "after each match".
+- The home page's Test card links a side to its Test page. `scripts/warm_pages.py` builds every Test side (2-6 s each).
+- Shared cards moved to `src/components/pages/teamCards.jsx`. The page no longer draws a new tab from the last tab's data.
+
 ### 2026-12-27 — A Test day by day, and two nightly steps (Claude Code) — live 27 Dec
 
 - **Score on the home page:** a Test fixture carries `team1_score`, `team2_score`, `day`, `stumps`, `batting` (services/

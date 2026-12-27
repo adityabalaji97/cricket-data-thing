@@ -73,7 +73,7 @@ const toDateLabel = (value) => {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-const routeTeam = (team) => `/team?team=${encodeURIComponent(team || '')}&autoload=true`;
+const routeTeam = (team, test = false) => `/team?team=${encodeURIComponent(team || '')}${test ? '&format=TEST' : ''}&autoload=true`;
 const routePlayer = (player) => `/player?name=${encodeURIComponent(player || '')}&autoload=true`;
 const scrollTrack = (ref, direction) => {
   const node = ref.current;
@@ -513,8 +513,8 @@ const TodayMatchCard = ({ match }) => {
         <Typography sx={seriesChipSx} title={match.series || ''}>{['ODI', 'TEST'].includes(match.format) ? `${match.format === 'ODI' ? 'ODI' : 'Test'} · ${shortSeries(match.series)}` : (shortSeries(match.series) || 'T20')}</Typography>
         <Typography sx={{ ...monoSx, color: live ? C.red : C.soft, flexShrink: 0, maxWidth: '62%', overflow: 'hidden', textOverflow: 'ellipsis' }} title={status}>{status}</Typography>
       </Box>
-      <TeamFixtureRow color={team1Color} abbr={match.team1Abbr || match.team1} name={match.team1} score={match.team1Score} />
-      <TeamFixtureRow color={team2Color} abbr={match.team2Abbr || match.team2} name={match.team2} score={match.team2Score} />
+      <TeamFixtureRow color={team1Color} abbr={match.team1Abbr || match.team1} name={match.team1} score={match.team1Score} test={match.format === 'TEST'} />
+      <TeamFixtureRow color={team2Color} abbr={match.team2Abbr || match.team2} name={match.team2} score={match.team2Score} test={match.format === 'TEST'} />
       {testDay && match.statusText && (
         <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13 }}>{match.statusText}</Typography>
       )}
@@ -530,10 +530,10 @@ const TodayMatchCard = ({ match }) => {
   );
 };
 
-const TeamFixtureRow = ({ color, abbr, name, score }) => (
+const TeamFixtureRow = ({ color, abbr, name, score, test }) => (
   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
     <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
-    <Typography component={Link} to={routeTeam(abbr)} sx={teamLinkSx}>
+    <Typography component={Link} to={routeTeam(abbr, test)} sx={teamLinkSx}>
       {abbr}
     </Typography>
     <Typography sx={{ color: C.soft, fontFamily: fonts.body, fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

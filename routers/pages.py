@@ -85,7 +85,7 @@ def venue_page(
 def team_page(
     response: Response,
     team: str = Query(..., description="The side's full name, as the teams list names it"),
-    format: Literal["T20", "ODI"] = Query(default="T20"),
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"),
     period: Literal["recent", "career"] = Query(default="recent"),
     start_date: Optional[date] = Query(default=None),
     end_date: Optional[date] = Query(default=None),
@@ -100,7 +100,7 @@ def team_page(
     except PageBuilding:
         raise HTTPException(status_code=503, detail="Building this page; try again in a few seconds", headers=BUSY)
     if not page.get("played"):
-        raise HTTPException(status_code=404, detail=f"No {format} matches for {team} in this window")
+        raise HTTPException(status_code=404, detail=f"No {'Test' if format == 'TEST' else format} matches for {team} in this window")
     response.headers["Cache-Control"] = CACHE
     return page
 
