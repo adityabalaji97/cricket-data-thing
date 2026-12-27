@@ -219,6 +219,10 @@ def _user_message(exc: Exception, fallback: str) -> str:
     text_ = str(exc).lower()
     if isinstance(exc, _Busy) or "queuepool limit" in text_:
         return "Hindsight is busy right now (too many queries at once). Please try again shortly."
+    from services.slow_queries import QueryBuilding
+
+    if isinstance(exc, QueryBuilding):
+        return exc.detail
     if "statement timeout" in text_ or "canceling statement" in text_:
         return "That query took too long. Narrow it (a player, team, season or competition) and try again."
     detail = getattr(exc, "detail", None)

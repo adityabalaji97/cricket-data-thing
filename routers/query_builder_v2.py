@@ -347,7 +347,8 @@ def query_deliveries(
         _record_run(nl_ref, "error", started, error=f"422: {e}")
         raise HTTPException(status_code=422, detail=str(e))
     except HTTPException as e:
-        _record_run(nl_ref, "error", started, error=f"{e.status_code}: {e.detail}")
+        if e.status_code != 503:  # still being worked out: the page asks again, and that run is the one to record
+            _record_run(nl_ref, "error", started, error=f"{e.status_code}: {e.detail}")
         raise
     except Exception as e:
         _record_run(nl_ref, "error", started, error=f"500: {e}")

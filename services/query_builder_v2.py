@@ -3640,6 +3640,11 @@ def _primer_metric_fields(values, innings_count, perspective: str, leverage_valu
     }
 
 
+def _allow_working_memory(db) -> None:
+    """More memory for this transaction's grouping: at the server's 4 MB, a query over every ball groups on disk."""
+    db.execute(text("SET LOCAL work_mem = '64MB'"))
+
+
 def handle_grouped_query(
     where_clause, params, group_by, min_balls, max_balls,
     min_runs, max_runs, limit, offset, db, filters_applied=None,
@@ -3662,15 +3667,10 @@ def handle_grouped_query(
     'bowling', bowler-charged runs); None keeps the inferred view (bowling when grouped by bowler
     and not batter).
 
-    Single-statement plan with two scans of delivery_details:
-      Stage 1 (CTE all_groups): cheap aggregates per group (balls, innings,
-        runs, wickets) — needed to evaluate HAVING and the metadata window
-        functions (universe_balls, parent_balls, total_groups, total_innings).
-      Stage 2 (final SELECT): rich aggregates (dots, boundaries, fours,
-        sixes, control_pct) computed only for the LIMIT-survivor groups.
-    Replaces five separate queries (total_balls + parent_totals + main agg +
-    count + innings_total) with one combined CTE plus a cheap fallback for
-    the empty-result case.
+    One statement, one scan of delivery_details: every count and sum is taken per (group, innings),
+    then rolled up per group. A second scan used to fetch the rich columns (dots, sixes, control,
+    Primer metrics) for the groups on the page and join them back by name; over every ball that wrote
+    all of them to disk and took 34 s (27 Dec 2026), against 12-16 s for the one scan.
     """
 
     grouping_columns = get_grouping_columns_map(fmt, gender)
@@ -3808,26 +3808,14 @@ def handle_grouped_query(
             "batter_wickets_through_ball" if (src == "bs" and use_runs_off_bat_only) else "wickets_through_ball"
         )
         wickets_expr = f"SUM({src}.{wickets_column})"
-        stage2_extra_select = (
-            f"{src}.dots_through_ball, "
-            f"{src}.boundaries_through_ball, "
-            f"{src}.fours_through_ball, "
-            f"{src}.sixes_through_ball, "
-            f"{src}.controlled_through_ball, "
-            f"{src}.control_balls_through_ball, "
-            # Primer metrics are per-ball quantities; running totals of them are not defined here.
-            "NULL::real AS m_raa, NULL::real AS m_waa, NULL::real AS m_impact, NULL::real AS m_wpa, "
-            "NULL::real AS m_leverage, 1 AS wide"
-        )
-        dots_expr = "SUM(s.dots_through_ball)"
-        boundaries_expr = "SUM(s.boundaries_through_ball)"
-        fours_expr = "SUM(s.fours_through_ball)"
-        sixes_expr = "SUM(s.sixes_through_ball)"
-        control_num_expr = "SUM(s.controlled_through_ball)"
-        control_den_expr = "SUM(s.control_balls_through_ball)"
+        dots_expr = f"SUM({src}.dots_through_ball)"
+        boundaries_expr = f"SUM({src}.boundaries_through_ball)"
+        fours_expr = f"SUM({src}.fours_through_ball)"
+        sixes_expr = f"SUM({src}.sixes_through_ball)"
+        control_num_expr = f"SUM({src}.controlled_through_ball)"
+        control_den_expr = f"SUM({src}.control_balls_through_ball)"
         # Running totals: coverage per ball position is not defined, so none is reported.
         extra_tags = []
-        coverage_selects = "NULL::bigint AS control_tagged"
     else:
         # ball_metrics covers men's T20 only: skip the join elsewhere (an ODI query joined 1.4M
         # metric rows for nothing).
@@ -3837,30 +3825,18 @@ def handle_grouped_query(
         runs_calculation = ball_defs.runs_sum
         balls_expr = ball_defs.balls_sum
         wickets_expr = ball_defs.wickets_sum
-        # The shot-control flag is carried as control_flag: grouping by `control` also puts a
-        # `control` column in stage2_source, and two of them made every such query fail (500).
-        stage2_extra_select = "dd.batruns, dd.wide, dd.noball, dd.control AS control_flag, " + (
-            "bm.raa AS m_raa, bm.waa AS m_waa, bm.impact AS m_impact, bm.wpa AS m_wpa, bm.leverage AS m_leverage"
-            if metrics_enabled else
-            "NULL::real AS m_raa, NULL::real AS m_waa, NULL::real AS m_impact, NULL::real AS m_wpa, NULL::real AS m_leverage"
-        )
-        dots_expr = sql_defs.delivery_details_defs(perspective, "s").dots_sum
-        boundaries_expr = "SUM(CASE WHEN s.batruns IN (4, 6) THEN 1 ELSE 0 END)"
-        fours_expr = "SUM(CASE WHEN s.batruns = 4 THEN 1 ELSE 0 END)"
-        sixes_expr = "SUM(CASE WHEN s.batruns = 6 THEN 1 ELSE 0 END)"
+        dots_expr = sql_defs.delivery_details_defs(perspective, "dd").dots_sum
+        boundaries_expr = "SUM(CASE WHEN dd.batruns IN (4, 6) THEN 1 ELSE 0 END)"
+        fours_expr = "SUM(CASE WHEN dd.batruns = 4 THEN 1 ELSE 0 END)"
+        sixes_expr = "SUM(CASE WHEN dd.batruns = 6 THEN 1 ELSE 0 END)"
         # Control over the row's own balls: the same legal-ball rule as `balls` (a batter's balls
         # exclude wides; a bowler's and a team's exclude no-balls too). Counting every tagged row put
         # wides in the denominator: Gill's ODI control read 87.64% (3,183 of 3,632) against 87.98%
         # (3,156 of 3,587) from group_by=control. docs/query_builder_metrics.md.
-        legal_s = sql_defs.delivery_details_defs(perspective, "s").legal_ball
-        control_num_expr = f"SUM(CASE WHEN {legal_s} AND s.control_flag = 1 THEN 1 ELSE 0 END)"
-        control_den_expr = f"SUM(CASE WHEN {legal_s} AND s.control_flag IS NOT NULL THEN 1 ELSE 0 END)"
+        legal_ball = ball_defs.legal_ball
+        control_num_expr = f"SUM(CASE WHEN {legal_ball} AND dd.control = 1 THEN 1 ELSE 0 END)"
+        control_den_expr = f"SUM(CASE WHEN {legal_ball} AND dd.control IS NOT NULL THEN 1 ELSE 0 END)"
         extra_tags = [t for t in (coverage_tags or []) if t in TAG_COLUMNS and t != "control"]
-        stage2_extra_select += "".join(f", dd.{TAG_COLUMNS[t]} AS cov_{t}" for t in extra_tags)
-        coverage_selects = ",\n            ".join(
-            [f"{control_den_expr} AS control_tagged"]
-            + [f"SUM(CASE WHEN {legal_s} AND {_tagged_sql(t, 's.cov_' + t)} THEN 1 ELSE 0 END) AS {t}_tagged"
-               for t in extra_tags])
 
     # HAVING in the new pattern is a WHERE on the aggregated CTE; predicates
     # reference the aggregated column aliases (balls/runs/wickets) rather
@@ -3900,18 +3876,8 @@ def handle_grouped_query(
     else:
         parent_partition_sql = "NULL::bigint"
 
-    # Stage 2 join: compute grouping expressions once in stage2_source (with
-    # the same joins/filters as Stage 1), then match against qualifying groups.
-    # NULL group keys must still match, but IS NOT DISTINCT FROM cannot be hashed: Postgres fell
-    # back to a nested loop over every ball x every group (ODI partnerships: 73M comparisons,
-    # 30s+ timeouts). An equality on a NULL-safe text key hashes and keeps NULL = NULL.
-    stage2_join_conditions = " AND ".join(
-        f"COALESCE(s.{col}::text, '~~null~~') = COALESCE(q.{col}::text, '~~null~~')"
-        for col in group_by
-    )
-
     final_select_groups = ", ".join(f"q.{col} as {col}" for col in group_by)
-    final_group_by_carry = ", ".join(f"q.{col}" for col in group_by)
+    final_order_by = ", ".join(f"q.{col}" for col in group_by)
 
     # T20 Primer metrics (services/metrics, table ball_metrics). Stored from the batting side;
     # grouped by bowler (and not batter) they are shown from the bowling side, as the Primer's
@@ -3928,18 +3894,48 @@ def handle_grouped_query(
     else:
         metric_sign = -1 if ("bowler" in group_by and "batter" not in group_by) else 1
     metrics_perspective = "bowling" if metric_sign == -1 else "batting"
-    metric_ball = "s.wide = 0 AND s.m_impact IS NOT NULL"
+    metric_ball = "dd.wide = 0 AND bm.impact IS NOT NULL"
     impact_role = sql_defs.BOWLER if metric_sign == -1 else sql_defs.BATTER
-    metric_selects = f"""
-            SUM(CASE WHEN {metric_ball} THEN 1 ELSE 0 END) as metric_balls,
-            {metric_sign} * SUM(CASE WHEN {sql_defs.impact_wpa_ball(impact_role, 's')} THEN s.m_impact::double precision END) as impact,
-            {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_raa::double precision END) as raa,
-            {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_waa::double precision END) as waa,
-            {metric_sign} * SUM(CASE WHEN {sql_defs.impact_wpa_ball(impact_role, 's')} THEN s.m_wpa::double precision END) as wpa,
-            AVG(CASE WHEN {metric_ball} THEN s.m_leverage::double precision END) as avg_leverage,
-            -- Leverage-weighted RAA: each ball's RAA weighted by its stakes (see _primer_metric_fields).
-            {metric_sign} * SUM(CASE WHEN {metric_ball} THEN s.m_raa::double precision * s.m_leverage::double precision END) as raa_lev,
-            SUM(CASE WHEN {metric_ball} THEN s.m_leverage::double precision END) as lev_sum"""
+    charged_ball = sql_defs.impact_wpa_ball(impact_role, "dd")
+
+    # The rich columns, summed per (group, innings) and then per group: (name, per-ball SUM, outer type).
+    # Totals only; the shares and averages are taken from them in the final SELECT.
+    rich = [
+        ("r_dots", dots_expr, "::bigint"), ("r_boundaries", boundaries_expr, "::bigint"),
+        ("r_fours", fours_expr, "::bigint"), ("r_sixes", sixes_expr, "::bigint"),
+        ("r_control_num", control_num_expr, "::bigint"), ("r_control_den", control_den_expr, "::bigint"),
+    ]
+    rich += [(f"r_{t}_tagged", f"SUM(CASE WHEN {legal_ball} AND {_tagged_sql(t, 'dd.' + TAG_COLUMNS[t])} THEN 1 ELSE 0 END)",
+              "::bigint") for t in extra_tags]
+    if metrics_enabled:
+        rich += [
+            ("r_metric_balls", f"SUM(CASE WHEN {metric_ball} THEN 1 ELSE 0 END)", "::bigint"),
+            ("r_impact", f"SUM(CASE WHEN {charged_ball} THEN bm.impact::double precision END)", ""),
+            ("r_raa", f"SUM(CASE WHEN {metric_ball} THEN bm.raa::double precision END)", ""),
+            ("r_waa", f"SUM(CASE WHEN {metric_ball} THEN bm.waa::double precision END)", ""),
+            ("r_wpa", f"SUM(CASE WHEN {charged_ball} THEN bm.wpa::double precision END)", ""),
+            # Leverage-weighted RAA: each ball's RAA weighted by its stakes (see _primer_metric_fields).
+            ("r_raa_lev", f"SUM(CASE WHEN {metric_ball} THEN bm.raa::double precision * bm.leverage::double precision END)", ""),
+            ("r_lev_sum", f"SUM(CASE WHEN {metric_ball} THEN bm.leverage::double precision END)", ""),
+            ("r_lev_n", f"COUNT(CASE WHEN {metric_ball} THEN bm.leverage END)", "::bigint"),
+        ]
+        metric_selects = f"""
+            q.r_metric_balls as metric_balls,
+            {metric_sign} * q.r_impact as impact,
+            {metric_sign} * q.r_raa as raa,
+            {metric_sign} * q.r_waa as waa,
+            {metric_sign} * q.r_wpa as wpa,
+            q.r_lev_sum / NULLIF(q.r_lev_n, 0) as avg_leverage,
+            {metric_sign} * q.r_raa_lev as raa_lev,
+            q.r_lev_sum as lev_sum"""
+    else:
+        metric_selects = """
+            0 as metric_balls, NULL::float8 as impact, NULL::float8 as raa, NULL::float8 as waa, NULL::float8 as wpa,
+            NULL::float8 as avg_leverage, NULL::float8 as raa_lev, NULL::float8 as lev_sum"""
+    # Running totals: coverage per ball position is not defined, so none is reported.
+    coverage_selects = ", ".join(
+        ["NULL::bigint AS control_tagged" if cumulative_source else "q.r_control_den AS control_tagged"]
+        + [f"q.r_{t}_tagged AS {t}_tagged" for t in extra_tags])
 
     # Metric thresholds on stage-2 metrics (dot/boundary/control %, Impact...) need those totals in
     # stage 1, before ORDER BY / LIMIT. Added only when a threshold asks for them; definitions match
@@ -3947,7 +3943,6 @@ def handle_grouped_query(
     from services.metric_thresholds import needs as threshold_needs
     extra_needs = threshold_needs(metric_thresholds or [])
     inner_extra, outer_extra = [], []
-    stage1_metrics_join = ""
     if "dots" in extra_needs:
         inner_extra.append(f"{ball_defs.dots_sum} as t_dots")
         outer_extra.append("SUM(t_dots)::bigint as t_dots")
@@ -3962,7 +3957,6 @@ def handle_grouped_query(
         outer_extra.append("SUM(t_ctrl_num)::bigint as t_ctrl_num")
         outer_extra.append("SUM(t_ctrl_den)::bigint as t_ctrl_den")
     if "metrics" in extra_needs and metrics_enabled:
-        stage1_metrics_join = "LEFT JOIN ball_metrics bm ON bm.delivery_id = dd.id"
         mb = "dd.wide = 0 AND bm.impact IS NOT NULL"
         inner_extra += [
             f"SUM(CASE WHEN {mb} THEN 1 ELSE 0 END) as t_metric_balls",
@@ -3978,6 +3972,8 @@ def handle_grouped_query(
             "SUM(t_waa) as t_waa", "SUM(t_wpa) as t_wpa", "SUM(t_lev_sum) as t_lev_sum",
             "SUM(t_lev_n)::bigint as t_lev_n",
         ]
+    inner_extra += [f"{expr} as {name}" for name, expr, _ in rich]
+    outer_extra += [f"SUM({name}){cast} as {name}" for name, _, cast in rich]
     stage1_inner_extra = "".join(f",\n                {c}" for c in inner_extra)
     stage1_outer_extra = "".join(f",\n                {c}" for c in outer_extra)
 
@@ -3996,7 +3992,7 @@ def handle_grouped_query(
             {pa_join}
             {computed_join}
             {join_clause}
-            {stage1_metrics_join}
+            {metrics_join}
             {where_clause}
             GROUP BY {group_by_clause}, dd.p_match, dd.inns
         ),
@@ -4025,54 +4021,35 @@ def handle_grouped_query(
             -- Group columns break ties, so which tied groups make a page is not left to the plan.
             ORDER BY balls DESC, {group_cols_plain}
             LIMIT :limit OFFSET :offset
-        ),
-        -- MATERIALIZED: computed once, with its group keys, before joining to the qualifying groups.
-        -- Inlined, the planner could only hash on the keys it could see before the alias join (e.g.
-        -- year for batter x year), joined every ball to every group sharing that key, then filtered:
-        -- 1.7M intermediate rows for 52k IPL balls, growing with groups-per-key at production scale.
-        stage2_source AS MATERIALIZED (
-            SELECT
-                {select_group_clause},
-                {stage2_extra_select}
-            FROM delivery_details dd
-            {bat_pos_join}
-            {pa_join}
-            {computed_join}
-            {join_clause}
-            {metrics_join}
-            {where_clause}
         )
         SELECT
             {final_select_groups},
             q.balls, q.innings_count, q.runs, q.wickets,
             q.universe_balls, q.parent_balls,
             q.total_groups_after_having, q.total_innings_after_having,
-            {dots_expr} as dots,
-            {boundaries_expr} as boundaries,
-            {fours_expr} as fours,
-            {sixes_expr} as sixes,
+            q.r_dots as dots,
+            q.r_boundaries as boundaries,
+            q.r_fours as fours,
+            q.r_sixes as sixes,
             CASE WHEN q.wickets > 0 THEN CAST(q.runs AS DECIMAL) / q.wickets ELSE NULL END as average,
             CASE WHEN q.balls > 0 THEN (CAST(q.runs AS DECIMAL) * 100.0) / q.balls ELSE 0 END as strike_rate,
             CASE WHEN q.wickets > 0 THEN CAST(q.balls AS DECIMAL) / q.wickets ELSE NULL END as balls_per_dismissal,
             CASE WHEN q.balls > 0
-                THEN (CAST({dots_expr} AS DECIMAL) * 100.0) / q.balls
+                THEN (CAST(q.r_dots AS DECIMAL) * 100.0) / q.balls
                 ELSE 0 END as dot_percentage,
             CASE WHEN q.balls > 0
-                THEN (CAST({boundaries_expr} AS DECIMAL) * 100.0) / q.balls
+                THEN (CAST(q.r_boundaries AS DECIMAL) * 100.0) / q.balls
                 ELSE 0 END as boundary_percentage,
-            CASE WHEN {control_den_expr} > 0
-                THEN (CAST({control_num_expr} AS DECIMAL) * 100.0) / {control_den_expr}
+            CASE WHEN q.r_control_den > 0
+                THEN (CAST(q.r_control_num AS DECIMAL) * 100.0) / q.r_control_den
                 ELSE NULL END as control_percentage,
             {metric_selects},
             {coverage_selects}
         FROM qualifying q
-        JOIN stage2_source s ON {stage2_join_conditions}
-        GROUP BY {final_group_by_carry}, q.balls, q.innings_count, q.runs, q.wickets,
-                 q.universe_balls, q.parent_balls,
-                 q.total_groups_after_having, q.total_innings_after_having
-        ORDER BY q.balls DESC, {final_group_by_carry}
+        ORDER BY q.balls DESC, {final_order_by}
     """
 
+    _allow_working_memory(db)
     result = db.execute(text(combined_query), params).fetchall()
 
     universe_balls = 0
@@ -4645,11 +4622,11 @@ def run_deliveries_query(db, **kwargs):
 
     from database import format_tables
 
-    def run():
-        with format_tables(db, kwargs.get("fmt")):
-            return _run_deliveries_query_uncached(db, **kwargs)
+    def run(session):
+        with format_tables(session, kwargs.get("fmt")):
+            return _run_deliveries_query_uncached(session, **kwargs)
 
     # "ALL" asked for by name is T20s, ODIs and Tests; a caller that leaves the format out gets T20s and ODIs, as it always
     # has. The marker keeps answers cached before "ALL" held Tests from being served.
     key = {**kwargs, "tests_in_all": 1} if kwargs.get("fmt") == "ALL" else kwargs
-    return cached_run(db, key, run)
+    return cached_run(db, key, lambda: run(db), later=run)

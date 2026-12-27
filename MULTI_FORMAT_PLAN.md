@@ -40,11 +40,11 @@ explicit promotion steps.
 | **A11** | Landing page multi-format | [~] 2026-07-26 (ELO + breakpoint done; recent-matches and featured-innings endpoints still T20-shaped) |
 | **B1** | WT20 load + player name collisions | [ ] |
 | **B2** | WT20 pipeline leg + UI enable | [ ] |
-| **C0** | Test data recon (read-only) | [x] 2026-12-26 (local; not promoted) |
-| **C1** | Test config + load | [x] 2026-12-26 (local; not promoted) |
-| **C2** | Query builder Tests | [x] 2026-12-26 (local; not promoted) |
-| **C3** | Scorecard Tests | [x] 2026-12-26 (local; not promoted) |
-| **C4** | Test match preview variant | [x] 2026-12-26 (local; not promoted) |
+| **C0** | Test data recon (read-only) | [x] 2026-12-26 (live, v699) |
+| **C1** | Test config + load | [x] 2026-12-26 (live, v699) |
+| **C2** | Query builder Tests | [x] 2026-12-26 (live, v699) |
+| **C3** | Scorecard Tests | [x] 2026-12-26 (live, v699) |
+| **C4** | Test match preview variant | [x] 2026-12-26 (live, v699) |
 | **C5** | Tests ELO + final sweep | [ ] |
 
 ---

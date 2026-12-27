@@ -21,6 +21,7 @@ import time
 from datetime import date, datetime
 from typing import Any, Callable, Dict, Optional
 
+from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import text
 
@@ -84,9 +85,13 @@ def cached_get(db, params: Dict[str, Any]) -> Any:
         return None
 
 
-def cached_run(db, params: Dict[str, Any], run: Callable[[], Any]) -> Any:
+def cached_run(db, params: Dict[str, Any], run: Callable[[], Any], later: Optional[Callable[[Any], Any]] = None) -> Any:
+    """The cached result, or run it and keep it. `later(db)`: how to run it in the background if it outlasts the
+    request's statement timeout (services/slow_queries.py)."""
     if not enabled():
         return run()
+    from services import slow_queries
+
     try:
         version = data_version(db)
         key = cache_key(params, version)
@@ -94,6 +99,10 @@ def cached_run(db, params: Dict[str, Any], run: Callable[[], Any]) -> Any:
         if row is not None and isinstance(row[0], dict):
             _write("UPDATE query_cache SET hits = hits + 1 WHERE key = :k", {"k": key})
             return row[0]
+        if later is not None:
+            slow_queries.check(db, key)
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.warning("query cache read failed: %r", exc)
         try:
@@ -102,20 +111,44 @@ def cached_run(db, params: Dict[str, Any], run: Callable[[], Any]) -> Any:
             pass
         return run()
 
-    result = run()
     try:
-        encoded = jsonable_encoder(result)
-        blob = json.dumps(encoded)
-        if len(blob) <= MAX_RESULT_BYTES:
-            _write("""
-                INSERT INTO query_cache (key, params, result, data_version)
-                VALUES (:k, CAST(:p AS jsonb), CAST(:r AS json), :v)
-                ON CONFLICT (key) DO NOTHING
-            """, {"k": key, "p": json.dumps(normalize(params), default=str), "r": blob, "v": version})
-        return encoded
+        result = run()
+    except Exception as exc:
+        if later is None or not slow_queries.timed_out(exc):
+            raise
+        db.rollback()  # give the connection back while the query runs elsewhere
+        slow_queries.finish_later(key, version, params, later)
+        raise slow_queries.QueryBuilding() from exc
+    encoded = _encode(result)
+    if encoded is None:
+        return result
+    store(key, params, encoded, version)
+    return encoded
+
+
+def _encode(result: Any) -> Any:
+    try:
+        return jsonable_encoder(result)
     except Exception as exc:
         logger.warning("query cache encode failed: %r", exc)
-        return result
+        return None
+
+
+def store(key: str, params: Dict[str, Any], result: Any, version: str, max_bytes: int = MAX_RESULT_BYTES) -> bool:
+    """Keep a result under its key; False when it is too big to keep."""
+    try:
+        blob = json.dumps(jsonable_encoder(result))
+        if len(blob) > max_bytes:
+            return False
+        _write("""
+            INSERT INTO query_cache (key, params, result, data_version)
+            VALUES (:k, CAST(:p AS jsonb), CAST(:r AS json), :v)
+            ON CONFLICT (key) DO NOTHING
+        """, {"k": key, "p": json.dumps(normalize(params), default=str), "r": blob, "v": version})
+        return True
+    except Exception as exc:
+        logger.warning("query cache encode failed: %r", exc)
+        return False
 
 
 def _write(sql: str, params: Dict[str, Any]) -> None:
