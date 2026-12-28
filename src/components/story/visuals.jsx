@@ -315,7 +315,7 @@ const PaceSpin = ({ payload, motion }) => (
 /** B6: share of boundaries to each zone; behind the batter at the top, leg side on the right. */
 const BoundaryZones = ({ payload, motion }) => {
   const cx = 150; const cy = 120; const R = 104;
-  // Zones are stored from the batter's side. A right-hander: third man top-left, fine leg top-right, round to point.
+  // The server puts the zones from the batter's side (services/wagon_zones.py). A right-hander: third man top-left, fine leg top-right, round to point.
   // A left-hander is drawn mirrored (leg side on the left), so their shots point the way they went.
   const lefty = payload.hand === 'LHB';
   const order = lefty ? [1, 8, 7, 6, 5, 4, 3, 2] : [8, 1, 2, 3, 4, 5, 6, 7];

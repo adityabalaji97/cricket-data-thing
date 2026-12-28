@@ -104,7 +104,7 @@ def batter_hand(db, name: Optional[str]) -> Optional[str]:
 
 
 def zones_help(hand: Optional[str]) -> str:
-    """Wagon zones are stored from the batter's side: a left-hander's chart is drawn mirrored."""
+    """The zones are put from the batter's side (services/wagon_zones.py), and a left-hander's chart is drawn mirrored."""
     return ("Share of boundaries to each part of the ground, as a left-hander (leg side on the left)" if hand == "LHB"
             else "Share of boundaries to each part of the ground, as a right-hander")
 
@@ -168,11 +168,10 @@ def zones(ctx: QuestionContext, name: str, sample_scope: str) -> Optional[Dict[s
     """Where the named batter's boundaries go, against the field's (same scope)."""
     if ctx.role != "batter":
         return None
-    def counts(rows):
-        return {int(r["wagon_zone"]): (r.get("fours") or 0) + (r.get("sixes") or 0)
-                for r in rows if r.get("wagon_zone") is not None and int(r["wagon_zone"]) in ZONES}
-    mine = counts(ctx.query(group_by=["wagon_zone"], batters=[name], min_balls=1))
-    field = counts(ctx.query(group_by=["wagon_zone"], min_balls=1))
+    from services.wagon_zones import boundaries_by_zone
+
+    mine = boundaries_by_zone(ctx.query(group_by=["wagon_zone", "bat_hand"], batters=[name], min_balls=1))
+    field = boundaries_by_zone(ctx.query(group_by=["wagon_zone", "bat_hand"], min_balls=1))
     n, nf = sum(mine.values()), sum(field.values())
     if n < 40 or not nf:
         return None

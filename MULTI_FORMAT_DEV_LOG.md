@@ -565,6 +565,13 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — Left-handers' scoring areas were named wrongly (Claude Code) — live
+
+**Done:** the feed numbers wagon zones by where they are on the plot, whoever bats, so a left-hander's zone z is a right-hander's 9 - z. The site used 1-7, 2-6, 3-5, 4-4, 8-8, so a left-hander's cover read "long off" and midwicket "square leg". The social charts did not flip at all, so their leg and off sides were swapped.
+- `services/wagon_zones.py` (new) and `src/utils/wagonZones.js` hold the one mapping; used by the scoring wheel, the query answer, `LEG_SQUARE` in `player_cards.py` (`CARDS_VERSION` c7), and the social charts in `ig_posts/cards.py`, `record_profile.py` and `deep_cut.py`.
+- The ground's boundary card never flipped left-handers, though its text said so: the text is corrected, the numbers are unchanged.
+**Verified:** 14 shot types since 2023, right v left: with 9 - z they differ by 1 to 14%, with the old map by 24 to 87%. New `tests/test_wagon_zones.py`; Python failures are the same with and without this change (they need the local database).
+
 ### 2026-12-28 — The ground page in the new look (Claude Code) — live
 
 **Done:** `/venue` with no teams is redrawn: a short question and a picture a card, in Scorebook (light) or Floodlit (dark), switched at the top of the page and kept on the device (`hs-look`). Website only; `GET /venue-page` is unchanged.

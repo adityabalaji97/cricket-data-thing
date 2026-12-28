@@ -9,15 +9,10 @@ export const SCORING_ZONE_LABELS_RHB = Object.freeze({
   8: 'Behind',
 });
 
+// The feed numbers zones by where they are on the plot (1 just right of straight behind the bat, 8 just left), whoever
+// bats, so a left-hander's zone z is a right-hander's 9 - z. The server's copy: services/wagon_zones.py.
 export const SCORING_ZONE_VERTICAL_MIRROR_MAP = Object.freeze({
-  1: 7,
-  2: 6,
-  3: 5,
-  4: 4,
-  5: 3,
-  6: 2,
-  7: 1,
-  8: 8,
+  1: 8, 2: 7, 3: 6, 4: 5, 5: 4, 6: 3, 7: 2, 8: 1,
 });
 
 export const SCORING_ZONE_LABELS = SCORING_ZONE_LABELS_RHB;
