@@ -87,16 +87,17 @@ export const swing = (points, { note, value, from, to, label } = {}) => {
     + text(12, 18, note) + text(372, 18, value, `text-anchor="end" ${INK}`, 16) + text(8, 242, from) + text(372, 242, to, 'text-anchor="end"'), label);
 };
 
-/* The ground, seen from above with the batter facing down the page. wedges: 8 from third man round to fine leg, as a right-hander sees it: {size, tone}. */
+/* The ground, seen from above with the batter facing down the page. wedges: 8 from third man round to fine leg, as a right-hander sees it:
+   {size, tone}. A left-hander's is the mirror image. total: what the shares are of, when some areas are left out. */
 const G = { x: 190, y: 143, r: 124 }; const BAT = { x: G.x - 0.68, y: G.y - 11.5 };
-export const wheel = (wedges, label) => {
-  const rad = (deg) => (deg - 180) * Math.PI / 180;
+export const wheel = (wedges, label, { hand, total: whole } = {}) => {
+  const rad = (deg) => (deg - 180) * (hand === 'LHB' ? -1 : 1) * Math.PI / 180;
   const at = (deg, r) => [BAT.x + Math.sin(rad(deg)) * r, BAT.y + Math.cos(rad(deg)) * r];
   // How far the rope is from the bat in a direction.
   const rope = (deg) => { const vx = Math.sin(rad(deg)); const vy = Math.cos(rad(deg)); const cx = BAT.x - G.x; const cy = BAT.y - G.y; const b = cx * vx + cy * vy; return -b + Math.sqrt(b * b - cx * cx - cy * cy + G.r * G.r); };
   const reach = wedges.map((_, i) => Math.min(...[0, 9, 18, 27, 36, 45].map((d) => rope(i * 45 + d))));
   const q = Math.min(...wedges.map((w, i) => (w.size ? 0.95 * reach[i] / Math.sqrt(w.size) : Infinity)));
-  const total = wedges.reduce((t, w) => t + w.size, 0) || 1; const big = Math.max(...wedges.map((w) => w.size));
+  const total = whole || wedges.reduce((t, w) => t + w.size, 0) || 1; const big = Math.max(...wedges.map((w) => w.size));
   const petals = wedges.map((w, i) => {
     const r = q * Math.sqrt(w.size);
     const arc = Array.from({ length: 11 }, (_, e) => at(i * 45 + e * 4.5, r).map(f1).join());
@@ -110,3 +111,30 @@ export const wheel = (wedges, label) => {
   }).join('');
   return svg('0 0 380 290', `<circle cx="${G.x}" cy="${G.y}" r="${G.r}" fill="var(--field)" stroke="var(--ring)" stroke-width="1.2"/>${petals}${gapsBetween}${labels}<circle cx="${BAT.x}" cy="${BAT.y}" r="2.8" fill="var(--ink)"/>`, label);
 };
+
+/* The pitch from behind the bowler, stumps at the top. cell(line, length) gives {v, sub, tone} or null; lines 0-4 run from wide outside off to
+   wide down leg, lengths 0-5 from short to full toss, and a left-hander's off side is on the other side. */
+const LENGTH_WORDS = ['Short', '', 'Good', 'Full', 'Yorker', 'Full toss']; const LINE_WORDS = ['Wide', 'Off', 'Stumps', 'Leg', 'Wide'];
+export const pitch = (cell, { hand, scale, label } = {}) => {
+  const top = 30; const row = 43; const edge = (y, f) => { const h = 88 + (y - top) / 258 * 62; return 214 - h + 2 * h * f; };
+  const left = hand === 'LHB'; const pad = 0.007; let s = ''; uid += 1; const u = `hs${uid}`;
+  for (let r = 0; r < 6; r += 1) {
+    const y = top + r * row; const len = 5 - r;
+    for (let c = 0; c < 5; c += 1) {
+      const q = cell(left ? 4 - c : c, len); const k = q ? clamp(Math.abs(q.tone), 0, 1) : 0;
+      const at = [[y, c / 5 + pad, 1], [y, (c + 1) / 5 - pad, 1], [y + row, (c + 1) / 5 - pad, -1], [y + row, c / 5 + pad, -1]].map(([yy, f, d]) => `${f1(edge(yy, f))},${yy + d}`).join(' ');
+      const x = f1((edge(y, (c + 0.5) / 5) + edge(y + row, (c + 0.5) / 5)) / 2); const ink = k > 0.6 ? '#fff' : 'var(--ink)';
+      s += `<polygon points="${at}" fill="${k ? `color-mix(in oklab,var(--${q.tone > 0 ? 'good' : 'bad'}) ${Math.round(k * 92)}%,var(--mid))` : 'var(--mid)'}"/>`
+        + (q ? text(x, y + 20, q.v, `text-anchor="middle" font-weight="600" style="fill:${ink}"`, 16) + text(x, y + 36, q.sub, `text-anchor="middle" style="fill:${k > 0.6 ? '#fff' : 'var(--med)'}"`, 13) : '');
+    }
+    s += len === 1 ? text(0, y + 19, 'Back of') + text(0, y + 34, 'a length') : text(0, y + 26, LENGTH_WORDS[len]);
+  }
+  s += `<line x1="${f1(edge(top + row, -0.03))}" x2="${f1(edge(top + row, 1.03))}" y1="${top + row}" y2="${top + row}" stroke="var(--ink)" stroke-width="2"/>`
+    + [-8, 0, 8].map((d) => `<line x1="${214 + d}" x2="${214 + d}" y1="4" y2="27" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`).join('')
+    + LINE_WORDS.map((w, i) => text(f1(edge(288, ((left ? 4 - i : i) + 0.5) / 5)), 306, w, 'text-anchor="middle"')).join('');
+  const w0 = scale[0].length * 7 + 5;
+  s += `<linearGradient id="${u}"><stop stop-color="var(--bad)"/><stop offset=".5" stop-color="var(--mid)"/><stop offset="1" stop-color="var(--good)"/></linearGradient>${text(0, 14, scale[0])}<rect x="${w0}" y="6" width="46" height="9" rx="4" fill="url(#${u})"/>${text(w0 + 52, 14, scale[1])}`;
+  return svg('0 0 380 312', s, label);
+};
+export const LINES = ['WIDE_OUTSIDE_OFFSTUMP', 'OUTSIDE_OFFSTUMP', 'ON_THE_STUMPS', 'DOWN_LEG', 'WIDE_DOWN_LEG'];
+export const LENGTHS = ['SHORT', 'SHORT_OF_A_GOOD_LENGTH', 'GOOD_LENGTH', 'FULL', 'YORKER', 'FULL_TOSS'];

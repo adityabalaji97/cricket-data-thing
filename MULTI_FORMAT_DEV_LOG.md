@@ -565,6 +565,13 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — Batter v bowler in the new look (Claude Code) — NOT merged, for the owner to see first
+
+**Done:** `/compare?tab=matchup` is redrawn as `pages/MatchupPage.jsx` with `look/matchupCards.js`; `MatchupView.jsx` is gone. `GET /matchup` is unchanged. The card, switch and icons moved out of `VenuePage.jsx` to `look/Card.jsx`; `kit.js` gained a pitch and a mirrored wheel. "Two players" keeps the old look.
+- Built on the left-hander fix below, which must go live first or with it.
+- The card on dismissals now reads "How X got out" and says when a run-out is in it: the old page's outs include them too.
+**Verified:** `look/__tests__/matchupCards.test.js`; live data at 360, 390 and 1280 wide, six pairs in three formats, sharing, choosing and clearing players, a pair that never met.
+
 ### 2026-12-28 — Left-handers' scoring areas were named wrongly (Claude Code) — live
 
 **Done:** the feed numbers wagon zones by where they are on the plot, whoever bats, so a left-hander's zone z is a right-hander's 9 - z. The site used 1-7, 2-6, 3-5, 4-4, 8-8, so a left-hander's cover read "long off" and midwicket "square leg". The social charts did not flip at all, so their leg and off sides were swapped.

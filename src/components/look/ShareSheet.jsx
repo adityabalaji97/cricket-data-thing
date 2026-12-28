@@ -4,7 +4,7 @@ import { track } from '../../utils/analytics';
 import { cardPng } from './picture';
 
 /** One card as a picture to post: the phone's share sheet where it takes images, otherwise a download, otherwise the picture to hold. */
-const ShareSheet = ({ card, name, look, link, onClose }) => {
+const ShareSheet = ({ card, name, look, link, onClose, kind = 'venue_card' }) => {
   const [wide, setWide] = useState(false);
   const [say, setSay] = useState(null);
   const [made, setMade] = useState(null);
@@ -22,7 +22,7 @@ const ShareSheet = ({ card, name, look, link, onClose }) => {
   }, [onClose]);
 
   const send = async () => {
-    track('share', { kind: 'venue_card', card: card.id });
+    track('share', { kind, card: card.id });
     setSay('Making it…');
     try {
       const blob = await cardPng(sheet.current.querySelector('.hs-sc'));

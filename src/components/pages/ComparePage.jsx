@@ -6,11 +6,11 @@ import { colors, fonts } from '../../theme/hindsightDark';
 import ProfileCard from '../playerProfile/cards/ProfileCard';
 import { ordinal, signed } from '../playerProfile/verdict/verdictFormat';
 import { Eyebrow, PageFooter, PageSkeleton, usePageData } from '../pageKit/pageKit';
-import MatchupView, { matchupQuery } from './MatchupView';
+import MatchupPage from './MatchupPage';
 
 // Compare (the menu overhaul, 5 Nov 2026): one page in place of Batter Comparison, Matchups, Team Comparison and the
 // Doppelgangers leaderboard. Two players side by side on every ranked measure from /player-compare (overall, by phase,
-// by opponent; same pool, same window, so both dots sit on one spread), or a batter against a bowler from /matchup (MatchupView).
+// by opponent; same pool, same window, so both dots sit on one spread), or a batter against a bowler from /matchup (MatchupPage).
 
 const A_COL = colors.accent;
 const B_COL = '#5b9bf0';
@@ -228,23 +228,6 @@ const PlayersTab = ({ a, b, fmt, setParams, players }) => {
   );
 };
 
-const MatchupTab = ({ bat, bowl, fmt, setParams, players }) => {
-  const m = usePageData(bat && bowl ? '/matchup' : null, `batter=${encodeURIComponent(bat || '')}&bowler=${encodeURIComponent(bowl || '')}&format=${fmt}`);
-  return (
-    <>
-      <Box sx={{ display: 'flex', gap: 1 }}>
-        <Picker label="Batter" value={bat} onChange={(v) => setParams({ bat: v || '' })} options={players} colour={A_COL} />
-        <Picker label="Bowler" value={bowl} onChange={(v) => setParams({ bowl: v || '' })} options={players} colour={B_COL} />
-      </Box>
-      {(!bat || !bowl) && <Box sx={{ color: colors.textLo, fontSize: 14 }}>Pick a batter and a bowler: every ball between them.</Box>}
-      {bat && bowl && (m.status === 'loading' || m.status === 'building') && <PageSkeleton note={m.status === 'building' ? 'Gathering every ball between them…' : null} />}
-      {bat && bowl && m.status === 'empty' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>{`They haven't met in a ${fmt === 'TEST' ? 'Test' : fmt} in the data.`}</Box>}
-      {bat && bowl && m.status === 'error' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>This couldn't load just now. Try again shortly.</Box>}
-      {m.status === 'ready' && <MatchupView d={m.data} A={A_COL} B={B_COL} />}
-    </>
-  );
-};
-
 const ComparePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -257,7 +240,8 @@ const ComparePage = () => {
     Object.entries(patch).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     navigate({ search: `?${next.toString()}` }, { replace: true });
   };
-  useEffect(() => { document.title = 'Compare · Hindsight'; }, []);
+  useEffect(() => { if (tab === 'players') document.title = 'Compare · Hindsight'; }, [tab]);
+  if (tab === 'matchup') return <MatchupPage bat={q.get('bat')} bowl={q.get('bowl')} fmt={fmt} setParams={setParams} players={players} />;
 
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', px: 2, pt: 1.5, pb: 3, display: 'flex', flexDirection: 'column', gap: 1.5, color: colors.textHi }}>
@@ -266,10 +250,8 @@ const ComparePage = () => {
         <Pills label="Compare" items={[['players', 'Two players'], ['matchup', 'Batter v bowler']]} value={tab} onChange={(t) => setParams({ tab: t === 'players' ? '' : t })} />
         <Pills label="Format" items={[['T20', 'T20'], ['ODI', 'ODI'], ['TEST', 'Test']]} value={fmt} onChange={(f) => setParams({ format: f === 'T20' ? '' : f })} />
       </Box>
-      {tab === 'players'
-        ? <PlayersTab a={q.get('a')} b={q.get('b')} fmt={fmt} setParams={setParams} players={players} />
-        : <MatchupTab bat={q.get('bat')} bowl={q.get('bowl')} fmt={fmt} setParams={setParams} players={players} />}
-      <PageFooter queryLink={tab === 'matchup' && q.get('bat') && q.get('bowl') ? matchupQuery(q.get('bat'), q.get('bowl'), fmt) : '/query'} primer={fmt === 'T20'} />
+      <PlayersTab a={q.get('a')} b={q.get('b')} fmt={fmt} setParams={setParams} players={players} />
+      <PageFooter queryLink="/query" primer={fmt === 'T20'} />
     </Box>
   );
 };

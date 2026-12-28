@@ -18,6 +18,12 @@
 .hs-top h1{font:var(--wt) calc(25px*var(--hs))/1.08 var(--fd);color:var(--ink);margin:12px 0 0;min-width:0;overflow-wrap:anywhere;text-wrap:balance}
 .hs-top div{display:flex;flex:none;margin-right:-10px}
 .hs-icon{width:44px;height:44px;display:grid;place-items:center;color:var(--ink)}.hs-icon svg{width:22px;height:22px}
+/* Choosing players: the search boxes are MUI's, in the page's colours; the list opens outside the page, so it carries .hs itself. */
+.hs-who{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;max-width:620px}.hs-who input{scroll-margin:120px}.hs-who label{font-size:13px;display:block;margin-bottom:2px}
+.hs-who .hs-box2{display:flex;border:1px solid var(--line);border-bottom:3px solid var(--a);border-radius:var(--rad);background:var(--card)}.hs-who>:last-child .hs-box2{border-bottom-color:var(--b)}
+.hs-who input{flex:1;min-width:0;width:100%;min-height:46px;border:0;background:none;color:var(--ink);font:600 16px var(--fb);padding:0 0 0 12px;text-overflow:ellipsis}.hs-who input:focus{outline:0}.hs-who .hs-box2:focus-within{border-color:var(--accent)}
+.hs-who .hs-clear{width:36px;min-height:46px;text-align:center;color:var(--lo);font-size:18px}
+.hs.hs-list{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:var(--rad)!important}.hs-list li{min-height:44px!important;font-size:16px}
 .hs-ask{font-size:17px;line-height:1.7;margin:2px 0 0}
 .hs-word{appearance:none;-webkit-appearance:none;background:none;border:0;border-bottom:2px solid var(--accent);border-radius:0;color:var(--ink)!important;font-weight:600!important;font-size:17px;padding:6px 0 3px;cursor:pointer;field-sizing:content;max-width:100%}
 .hs-word option{color:#111;background:#fff}
@@ -29,6 +35,7 @@
 .hs-head h2{font:600 17px/1.2 var(--fb);color:var(--ink);margin:0}
 .hs-head div{display:flex;margin-right:-12px}.hs-head .hs-icon{color:var(--med)}.hs-head .hs-icon svg{width:18px;height:18px}
 .hs-fig{font:var(--wt) calc(40px*var(--hs))/1 var(--fd);color:var(--ink);margin:0 0 4px}
+.hs-figs{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}.hs-figs div{display:grid;font-size:14px;line-height:1.3}.hs-figs div:nth-child(n+2){text-align:center}.hs-figs div:last-child{text-align:right}.hs-figs b{font:var(--wt) calc(32px*var(--hs))/1.05 var(--fd);color:var(--ink)}
 .hs-keys{display:flex;gap:14px;font-size:14px;margin:0 0 4px}.hs-keys span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--a)}.hs-keys span+span::before{background:var(--b)}
 .hs-keys em{font-style:normal;margin-left:auto}
 .hs-extra{font-size:14px}
@@ -61,7 +68,7 @@ body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c11,-30vw 0 0 #0a0c11}
 .hs-sc i{font-style:normal;font-size:4cqw;font-weight:600;color:var(--med)}
 .hs-sc h2{font:var(--wt) calc(7.6cqw*var(--hs))/1.04 var(--fd);color:var(--ink);margin:.6cqw 0 0;letter-spacing:-.01em;text-wrap:balance}
 .hs-sc .hs-pic{flex:1;min-height:0;position:relative;margin:3cqw 0 2cqw}.hs-sc .hs-pic>svg{position:absolute;inset:0;width:100%;height:100%}
-.hs-sc .hs-keys,.hs-sc p{font-size:3.5cqw;margin:0}.hs-sc footer{display:flex;justify-content:space-between;gap:3cqw;font-size:2.7cqw;line-height:1.35;margin-top:2cqw;color:var(--lo)}.hs-sc footer b{color:var(--ink);font-size:3.2cqw;font-weight:600}.hs-sc footer span{text-align:right}
+.hs-sc .hs-keys,.hs-sc p{font-size:3.5cqw;margin:0}.hs-sc .hs-keys{flex-wrap:wrap;gap:0 3cqw}.hs-sc .hs-keys>*{white-space:nowrap}.hs-sc footer{display:flex;justify-content:space-between;gap:3cqw;font-size:2.7cqw;line-height:1.35;margin-top:2cqw;color:var(--lo)}.hs-sc footer b{color:var(--ink);font-size:3.2cqw;font-weight:600}.hs-sc footer span{text-align:right}
 .wide .hs-sc{aspect-ratio:16/9;display:grid;grid-template-columns:36% 1fr;grid-template-rows:auto auto 1fr auto auto;column-gap:4cqw;padding:3.4cqw}.wide .hs-sc>*{grid-column:1}.wide .hs-sc .hs-pic{grid-column:2;grid-row:1/6;margin:0}
 .wide .hs-sc i{font-size:2.3cqw}.wide .hs-sc h2{font-size:calc(4.1cqw*var(--hs))}.wide .hs-sc p,.wide .hs-sc .hs-keys{font-size:2.1cqw;grid-row:4}.wide .hs-sc footer{grid-row:5;display:grid;font-size:1.6cqw}.wide .hs-sc footer b{font-size:2cqw}.wide .hs-sc footer span{text-align:left}
 @media(prefers-reduced-motion:reduce){.hs *{animation:none!important;transition:none!important}}
