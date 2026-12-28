@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-28 — Batter v bowler in the new look (Claude Code) — NOT merged, for the owner to see first
+### 2026-12-28 — Batter v bowler in the new look (Claude Code) — live
 
 **Done:** `/compare?tab=matchup` is redrawn as `pages/MatchupPage.jsx` with `look/matchupCards.js`; `MatchupView.jsx` is gone. `GET /matchup` is unchanged. The card, switch and icons moved out of `VenuePage.jsx` to `look/Card.jsx`; `kit.js` gained a pitch and a mirrored wheel. "Two players" keeps the old look.
 - Built on the left-hander fix below, which must go live first or with it.
