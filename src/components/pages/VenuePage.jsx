@@ -1,83 +1,54 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Autocomplete, Box, TextField } from '@mui/material';
-import SportsCricketRoundedIcon from '@mui/icons-material/SportsCricketRounded';
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
 import { rememberEntity } from '../../utils/recentEntities';
-import { colors } from '../../theme/hindsightDark';
-import ProfileCard from '../playerProfile/cards/ProfileCard';
-import ProfileFilters from '../playerProfile/cards/ProfileFilters';
-import StoryCard from '../story/StoryCard';
-import { toStoryChapters } from '../story/visuals';
-import {
-  Eyebrow, PageFooter, PageHeader, PageSkeleton, SummaryRows, ValueList, ordinal, readWindow, signed, usePageData, windowChip,
-  windowQuery, writeSearch, FORMAT_WORDS, WITH_TESTS,
-} from '../pageKit/pageKit';
+import ShareButton from '../ui/ShareButton';
+import { groundCards } from '../look/groundCards';
+import ShareSheet from '../look/ShareSheet';
+import { useLook } from '../look/useLook';
+import '../look/look.css';
+import { readWindow, usePageData, windowQuery, writeSearch, FORMAT_WORDS, WITH_TESTS } from '../pageKit/pageKit';
 
-// The venue page (TEAM_VENUE_PLAN.md G2): the match preview with no teams picked. A summary ranked against the grounds
-// of its main competition, the preview's own ground cards for the page's window, and who does well here, from one
-// cached call (GET /venue-page). Picking two teams opens the full preview (/venue?venue=…&team1=…&team2=…).
+// The ground page (GET /venue-page), and the first page in the new look: a short question and a picture a card, each
+// card its own picture to share, in Scorebook (light) or Floodlit (dark). Picking two teams opens the match preview
+// (/venue?venue=…&team1=…&team2=…).
 
 const norm = (s) => (s || '').toLowerCase().split(',')[0].replace(/[^a-z0-9 ]/g, '').trim();
+const Icon = ({ d }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+const SUN = 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4';
+const MOON = 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z';
+const UP = 'M12 15V4m0 0L8 8m4-4l4 4M5 13v6h14v-6';
+const INFO = 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5M12 8v.01';
+const day = (iso) => { const d = new Date(`${iso}T00:00:00`); return `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} ${d.getFullYear()}`; };
 
-/** The ground cards at the column's width, 4:5 as in the preview. */
-const GroundCards = ({ cards }) => {
-  const ref = useRef(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const measure = () => setWidth(Math.round(el.getBoundingClientRect().width));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <Box ref={ref} sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-      {width > 0 && cards.map((c) => (
-        <Box key={c.id} id={c.id} sx={{ scrollMarginTop: '72px' }}>
-          <StoryCard card={c} width={width} height={Math.round(width * 1.25)} onPage />
-        </Box>
-      ))}
-    </Box>
-  );
-};
-
-const TeamsPicker = ({ venue, onClose }) => {
+const TeamsPicker = ({ venue, fmt }) => {
   const navigate = useNavigate();
   const [teams, setTeams] = useState([]);
-  const [t1, setT1] = useState(null);
-  const [t2, setT2] = useState(null);
+  const [t1, setT1] = useState('');
+  const [t2, setT2] = useState('');
   useEffect(() => {
     fetch(`${config.API_URL}/teams/`).then((r) => r.json())
       .then((d) => setTeams((Array.isArray(d) ? d : []).sort((a, b) => a.full_name.localeCompare(b.full_name))))
       .catch(() => setTeams([]));
   }, []);
-  useEffect(() => {
-    if (t1 && t2) {
-      navigate(`/venue?venue=${encodeURIComponent(venue)}&team1=${encodeURIComponent(t1.abbreviated_name)}`
-        + `&team2=${encodeURIComponent(t2.abbreviated_name)}&autoload=true`);
-    }
-  }, [t1, t2, venue, navigate]);
-  const field = (label, value, set, other) => (
-    <Autocomplete size="small" options={teams.filter((t) => t !== other)} value={value} onChange={(_, v) => set(v)}
-      getOptionLabel={(t) => t.full_name} isOptionEqualToValue={(a, b) => a.full_name === b.full_name}
-      renderInput={(params) => <TextField {...params} label={label} />} sx={{ flex: 1, minWidth: 0 }} />
+  const pick = (label, value, set, other) => (
+    <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
+      <option value="">{label}</option>
+      {teams.filter((t) => t.abbreviated_name !== other || !other).map((t) => <option key={t.full_name} value={t.abbreviated_name}>{t.full_name}</option>)}
+    </select>
   );
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, border: `1px solid ${colors.borderStrong}`, borderRadius: '14px', p: 1.25 }}>
-      <Box sx={{ display: 'flex', gap: 1 }}>
-        {field('Team 1', t1, setT1, t2)}
-        {field('Team 2', t2, setT2, t1)}
-      </Box>
-      <Box component="button" type="button" onClick={onClose}
-        sx={{ all: 'unset', cursor: 'pointer', alignSelf: 'flex-end', fontSize: 13, color: colors.textLo }}>Cancel</Box>
-    </Box>
+    <div className="hs-pick">
+      {pick('First team', t1, setT1, t2)}{pick('Second team', t2, setT2, t1)}
+      <button type="button" className="hs-btn on" style={{ justifyContent: 'center' }} disabled={!t1 || !t2}
+        onClick={() => navigate(`/venue?venue=${encodeURIComponent(venue)}&team1=${encodeURIComponent(t1)}&team2=${encodeURIComponent(t2)}&autoload=true${{ TEST: '&fmt=mens-test', ODI: '&fmt=mens-odi' }[fmt] || ''}`)}>
+        Preview
+      </button>
+    </div>
   );
 };
 
+/** The next fixture at this ground, when there is one. */
 const NextHere = ({ venue, test }) => {
   const [next, setNext] = useState(undefined);
   useEffect(() => {
@@ -95,145 +66,157 @@ const NextHere = ({ venue, test }) => {
     return () => { cancelled = true; };
   }, [venue, test]);
   if (next === undefined) return null;
-  if (!next) return <Box sx={{ color: colors.textLo, fontSize: 12.5, whiteSpace: 'nowrap' }}>Next here: none scheduled</Box>;
+  if (!next) return null;
   const d = new Date(`${next.date}T00:00:00`);
   const to = `/venue?venue=${encodeURIComponent(venue)}&team1=${encodeURIComponent(next.team1_abbr || next.team1)}`
     + `&team2=${encodeURIComponent(next.team2_abbr || next.team2)}&autoload=true${{ TEST: '&fmt=mens-test', ODI: '&fmt=mens-odi' }[next.format] || ''}${next.match_id ? `&matchId=${next.match_id}` : ''}`;
   return (
-    <Box component={Link} to={to} sx={{ color: colors.accent, fontSize: 13, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-      Next here: {next.team1_abbr || next.team1} v {next.team2_abbr || next.team2}, {d.getDate()} {d.toLocaleString('en', { month: 'short' })} · preview →
-    </Box>
+    <Link className="hs-btn" to={to}>
+      {next.team1_abbr || next.team1} v {next.team2_abbr || next.team2}, {d.getDate()} {d.toLocaleString('en', { month: 'short' })}
+    </Link>
   );
 };
 
-const LeadersCard = ({ venue, leaders }) => {
-  const par = (leaders?.bat || []).some((r) => r.raa != null);  // ODIs have no par yet: runs instead
-  const bat = (leaders?.bat || []).slice(0, 4).map((r) => (par
-    ? { name: r.name, detail: `${r.runs} runs · SR ${r.strike_rate}`, value: r.raa == null ? '–' : signed(r.raa), tone: r.raa > 0 ? 'pos' : r.raa < 0 ? 'neg' : null }
-    : { name: r.name, detail: `${r.balls} balls · SR ${r.strike_rate}`, value: `${r.runs}` }));
-  const bowl = (leaders?.bowl || []).slice(0, 4).map((r) => ({
-    name: r.name, detail: `${r.wickets} wkts · ${r.dot_percentage}% dots`, value: r.economy?.toFixed(2),
-  }));
-  if (!bat.length && !bowl.length) return null;
+const Match = ({ m }) => {
+  const inside = (
+    <>
+      {m.sides.map((s) => <React.Fragment key={s.team}>{s.won ? <b>{s.team}</b> : <span>{s.team}</span>}{s.won ? <b>{s.score}</b> : <span>{s.score}</span>}</React.Fragment>)}
+      <small>{m.result}, {day(m.date)}</small>
+    </>
+  );
+  return m.id ? <Link className="hs-match" to={`/scorecard/${m.id}`}>{inside}</Link> : <div className="hs-match">{inside}</div>;
+};
+
+const Card = ({ card, onShare }) => {
+  const [open, setOpen] = useState(false);
+  const [dot, setDot] = useState(null);
+  const html = useMemo(() => ({ __html: card.svg }), [card.svg]);
+  const touch = (e) => {
+    const c = card.points && e.target.closest?.('[data-dot]');
+    if (c) setDot((was) => (was === card.points[c.dataset.dot] ? null : card.points[c.dataset.dot]));
+  };
+  const about = card.about?.what || card.query;
   return (
-    <ProfileCard id="leaders" title="Who does well here" player={venue}
-      note={`${leaders.min_balls.bat}+ balls faced, ${leaders.min_balls.bowl}+ bowled`}>
-      {bat.length > 0 && <><Eyebrow>{par ? 'Batting · runs above par' : 'Batting · runs'}</Eyebrow><ValueList rows={bat} label="Batters" /></>}
-      {bowl.length > 0 && <Box sx={{ mt: 1 }}><Eyebrow>Bowling · runs an over</Eyebrow><ValueList rows={bowl} label="Bowlers" /></Box>}
-    </ProfileCard>
+    <section className="hs-card" id={card.id}>
+      <div className="hs-head">
+        <h2>{card.title}</h2>
+        <div>
+          {about && <button type="button" className="hs-icon" aria-label={`About: ${card.title}`} aria-expanded={open} onClick={() => setOpen(!open)}><Icon d={INFO} /></button>}
+          {card.svg && <button type="button" className="hs-icon" aria-label={`Share: ${card.title}`} onClick={() => onShare(card)}><Icon d={UP} /></button>}
+        </div>
+      </div>
+      {card.figure && <div className="hs-fig">{card.figure}</div>}
+      {card.keys && <div className="hs-keys">{card.keys.map((k) => <span key={k}>{k}</span>)}</div>}
+      {/* The picture is our own markup, with everything from the data escaped (kit.js). */}
+      {card.svg && <div className="hs-pic" onClick={touch} dangerouslySetInnerHTML={html} />}
+      {dot && <div className="hs-dot" role="status"><span>{dot.total} in {dot.year}, {dot.won ? 'defended' : 'chased down'}</span>{dot.match_id && <Link to={`/scorecard/${dot.match_id}`}>Scorecard</Link>}</div>}
+      {card.extra && <div className="hs-extra">{card.extra}</div>}
+      {card.rows?.map((m) => <Match key={m.id || m.date + m.sides[0].team} m={m} />)}
+      {open && (
+        <div className="hs-about">
+          {card.about?.what && <p>{card.about.what}</p>}
+          {card.about?.method && <p>{card.about.method}</p>}
+          {(card.about?.definitions || []).map((d) => <p key={d.term}>{d.term}: {d.meaning}</p>)}
+          {card.query && <Link to={card.query.replace(/^https?:\/\/[^/]+/, '')}>Open in the query builder</Link>}
+        </div>
+      )}
+      <div className="hs-foot"><span>{card.note}</span><span>{card.sample}{card.small ? ', small sample' : ''}</span></div>
+    </section>
   );
-};
-
-const TestLeadersCard = ({ venue, leaders }) => {
-  const bat = (leaders?.bat || []).slice(0, 4).map((r) => ({ name: r.name, detail: `average ${r.average == null ? '–' : r.average.toFixed(1)}, out ${r.outs}`, value: r.runs.toLocaleString('en-US') }));
-  const bowl = (leaders?.bowl || []).slice(0, 4).map((r) => ({ name: r.name, detail: `average ${r.average.toFixed(1)}`, value: `${r.wickets}` }));
-  if (!bat.length && !bowl.length) return null;
-  return (
-    <ProfileCard id="leaders" title="Who does well here" player={venue} note={`${leaders.min_balls.bat}+ balls faced, ${leaders.min_balls.bowl}+ bowled`}>
-      {bat.length > 0 && <><Eyebrow>Batting · runs</Eyebrow><ValueList rows={bat} label="Batters" /></>}
-      {bowl.length > 0 && <Box sx={{ mt: 1 }}><Eyebrow>Bowling · wickets</Eyebrow><ValueList rows={bowl} label="Bowlers" /></Box>}
-    </ProfileCard>
-  );
-};
-
-const summaryRows = (p) => {
-  const rows = [];
-  if (p.par?.value) rows.push({ rank: `${p.par.value}`, what: 'Par, first innings', lead: true });
-  const r = p.ranks;
-  if (r && p.format === 'TEST') {
-    const of = (x) => `${ordinal(x.rank)} of ${x.of}`;
-    rows.push({ rank: `${r.won} of ${r.matches}`, what: 'Tests with a winner', lead: true });
-    rows.push({ rank: of(r.average), what: `Runs a wicket · ${r.average.value.toFixed(1)}` });
-    rows.push({ rank: of(r.spin), what: `Spin's share of wickets · ${Math.round(r.spin.value)}%` });
-  } else if (r) {
-    const of = (x) => `${ordinal(x.rank)} of ${x.of}`;
-    if (r.rate) rows.push({ rank: of(r.rate), what: `Runs an over · ${r.rate.value.toFixed(2)}` });
-    if (r.chase) rows.push({ rank: of(r.chase), what: `Chases won · ${r.chased} of ${r.decided}` });
-    if (r.spin) rows.push({ rank: of(r.spin), what: `Spin's share of balls · ${Math.round(r.spin.value)}%` });
-  }
-  return rows;
 };
 
 const VenuePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [look, flip] = useLook();
   const venue = new URLSearchParams(location.search).get('venue');
   const win = useMemo(() => readWindow(location.search, WITH_TESTS), [location.search]);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [dates, setDates] = useState(null); // {start, end} while they are being chosen
+  const [sharing, setSharing] = useState(null);
+  const stopSharing = useCallback(() => setSharing(null), []);
 
   const changeWindow = useCallback((patch) => {
     const next = { ...win, ...patch };
     if (patch.period && patch.period !== 'custom') { next.start = null; next.end = null; }
     navigate({ search: writeSearch({ venue }, next), hash: '' }, { replace: true });
   }, [win, venue, navigate]);
+  const setPeriod = (period) => {
+    if (period === 'dates') { setDates({ start: win.start || data?.window?.start_date || '', end: win.end || '' }); return; }
+    setDates(null);
+    if (period !== 'custom') changeWindow({ period });
+  };
 
   useEffect(() => { if (venue) { document.title = `${venue} · Hindsight`; rememberEntity('venue', venue); } }, [venue]);
   const { status, data } = usePageData(venue ? '/venue-page' : null, `venue=${encodeURIComponent(venue || '')}&${windowQuery(win)}`);
-
-  const cards = useMemo(() => {
-    if (!data?.cards) return [];
-    return toStoryChapters({ fixture: { params: {} }, chapters: [{ id: 'ground', title: 'The ground', cards: data.cards }] })
-      .flatMap((ch) => ch.cards);
-  }, [data]);
+  const cards = useMemo(() => (data ? groundCards(data) : []), [data]);
 
   // A shared card link (#totals, #leaders…) scrolls to its card once the page is drawn.
   useEffect(() => {
     if (status !== 'ready' || !location.hash) return;
-    const el = document.getElementById(location.hash.slice(1));
-    if (el) el.scrollIntoView({ block: 'start' });
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
   }, [status, location.hash]);
 
-  const meta = data ? [data.identity?.city, data.identity?.home && `home of ${data.identity.home}`].filter(Boolean).join(' · ') : null;
-  const chip = data ? windowChip(data.window, `${data.matches} matches`) : null;
-  const qb = `/query?venue=${encodeURIComponent(venue || '')}${win.fmt === 'TEST' ? '&fmt=mens-test' : ''}`;
-
+  const recent = win.period === 'recent' && data?.window?.start_date ? `since ${data.window.start_date.slice(0, 4)}` : 'recent years';
+  const [name, ...where] = (venue || '').split(', ');
+  const ok = dates && dates.start && (!dates.end || dates.end >= dates.start);
   return (
-    <Box sx={{ maxWidth: 560, mx: 'auto', pb: 3, color: colors.textHi }}>
-      <Box sx={{ px: 2, pt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <PageHeader name={venue} meta={meta} win={win} onWindow={changeWindow} onFilters={() => setFiltersOpen(true)} chip={chip}
-          formats={WITH_TESTS} shareKind="venue" shareTitle={`${venue} on Hindsight`} />
-        {status === 'ready' && (
-          <>
-            {data.ranks?.label && <Eyebrow>{`Ranked among ${data.ranks.label}`}</Eyebrow>}
-            <SummaryRows rows={summaryRows(data)} label="How the ground plays" />
-            {picking ? <TeamsPicker venue={venue} onClose={() => setPicking(false)} /> : (
-              <Box component="button" type="button" onClick={() => setPicking(true)}
-                sx={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 1, border: `1px solid ${colors.accent}`,
-                  color: colors.accent, borderRadius: '999px', px: 1.75, py: 0.9, fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap',
-                  '&:focus-visible': { outline: `2px solid ${colors.accent}`, outlineOffset: 2 } }}>
-                <SportsCricketRoundedIcon fontSize="small" />
-                <Box component="span" sx={{ flex: 1 }}>Add two teams for a match preview</Box>
-                <ChevronRightRoundedIcon fontSize="small" />
-              </Box>
-            )}
-            <NextHere venue={venue} test={win.fmt === 'TEST'} />
-          </>
+    <div className="hs" data-look={look}>
+      <div className="hs-page">
+        <div className="hs-top">
+          <h1>{name}</h1>
+          <div>
+            <button type="button" className="hs-icon" role="switch" aria-checked={look === 'night'} aria-label="Dark" onClick={flip}><Icon d={look === 'night' ? SUN : MOON} /></button>
+            <ShareButton variant="icon" kind="venue" title={`${venue} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
+          </div>
+        </div>
+        <div className="hs-ask">
+          {where.length > 0 && `${where.join(', ')}, `}
+          <select className="hs-word" aria-label="Format" value={win.fmt} onChange={(e) => changeWindow({ fmt: e.target.value })}>
+            {WITH_TESTS.map((f) => <option key={f} value={f}>{FORMAT_WORDS[f]}s</option>)}
+          </select>{' '}
+          <select className="hs-word" aria-label="Period" value={dates ? 'dates' : win.period} onChange={(e) => setPeriod(e.target.value)}>
+            <option value="recent">{recent}</option>
+            <option value="career">all years</option>
+            {win.period === 'custom' && <option value="custom">{`${win.start}${win.end ? ` to ${win.end}` : ' on'}`}</option>}
+            <option value="dates">choose dates</option>
+          </select>
+        </div>
+        {dates && (
+          <div className="hs-pick" style={{ marginTop: 8 }}>
+            {[['start', 'From'], ['end', 'To']].map(([k, l]) => <input key={k} type="date" aria-label={l} value={dates[k]} onChange={(e) => setDates({ ...dates, [k]: e.target.value })} />)}
+            <button type="button" className="hs-btn on" style={{ justifyContent: 'center' }} disabled={!ok}
+              onClick={() => { changeWindow({ period: 'custom', start: dates.start, end: dates.end || null }); setDates(null); }}>Show</button>
+          </div>
         )}
-      </Box>
+        <div className="hs-acts">
+          <NextHere venue={venue} test={win.fmt === 'TEST'} />
+          <button type="button" className="hs-btn" aria-pressed={picking} aria-expanded={picking} onClick={() => setPicking(!picking)}>Preview a match here</button>
+          {picking && <TeamsPicker venue={venue} fmt={win.fmt} />}
+        </div>
 
-      <Box sx={{ px: 2, pt: 1.75, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
         {(status === 'loading' || status === 'building') && (
-          <PageSkeleton note={status === 'building' ? 'Building this ground’s page. It takes about half a minute the first time.' : null} />
+          <>
+            {status === 'building' && <p className="hs-msg" style={{ paddingBottom: 0 }}>Building this page. It takes about half a minute the first time.</p>}
+            <div className="hs-grid" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="hs-wait" />)}</div>
+          </>
         )}
         {status === 'empty' && (
-          <Box sx={{ color: colors.textLo, fontSize: 14 }}>
-            No {FORMAT_WORDS[win.fmt]} matches here in this window.{win.period === 'recent' && <> Try <Box component="button" type="button" onClick={() => changeWindow({ period: 'career' })} sx={{ all: 'unset', cursor: 'pointer', color: colors.accent }}>Career</Box>.</>}
-          </Box>
+          <div className="hs-msg">
+            <p>No {FORMAT_WORDS[win.fmt]}s here in that time.</p>
+            {win.period !== 'career' && <button type="button" className="hs-btn" onClick={() => setPeriod('career')}>All years</button>}
+          </div>
         )}
-        {status === 'error' && <Box sx={{ color: colors.textLo, fontSize: 14 }}>This page couldn't load just now. Try again shortly.</Box>}
-        {status === 'ready' && (
-          <>
-            <GroundCards cards={cards} />
-            {win.fmt === 'TEST' ? <TestLeadersCard venue={venue} leaders={data.leaders} /> : <LeadersCard venue={venue} leaders={data.leaders} />}
-          </>
-        )}
-        <PageFooter queryLink={qb} primer={win.fmt === 'T20'} />
-      </Box>
+        {status === 'error' && <p className="hs-msg">This page couldn’t load just now. Try again shortly.</p>}
+        {status === 'ready' && <div className="hs-grid">{cards.map((c) => <Card key={`${win.fmt}-${c.id}`} card={c} onShare={setSharing} />)}</div>}
 
-      <ProfileFilters open={filtersOpen} onClose={() => setFiltersOpen(false)} value={{ ...win, scope: 'strong' }}
-        onApply={({ fmt, period, start, end }) => changeWindow({ fmt, period, start, end })} showScope={false} tests />
-    </Box>
+        <div className="hs-acts">
+          <Link className="hs-btn" to={`/query?venue=${encodeURIComponent(venue || '')}${{ TEST: '&fmt=mens-test', ODI: '&fmt=mens-odi' }[win.fmt] || ''}`}>Ask more about this ground</Link>
+        </div>
+        <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet{win.fmt === 'T20' && <><br />Metrics: Himanish Ganjoo’s T20 Primer</>}</div>
+      </div>
+      {sharing && <ShareSheet card={sharing} name={`${name}, ${FORMAT_WORDS[win.fmt]}s`} look={look} link={window.location.href.split('#')[0]} onClose={stopSharing} />}
+    </div>
   );
 };
 
