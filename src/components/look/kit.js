@@ -87,10 +87,34 @@ export const swing = (points, { note, value, from, to, label } = {}) => {
     + text(12, 18, note) + text(372, 18, value, `text-anchor="end" ${INK}`, 16) + text(8, 242, from) + text(372, 242, to, 'text-anchor="end"'), label);
 };
 
+const cross = (x, y, r) => { const d = `M${f1(x - r)} ${f1(y - r)}l${2 * r} ${2 * r}m0 ${-2 * r}l${-2 * r} ${2 * r}`; return `<path d="${d}" stroke="var(--field)" stroke-width="4.8" fill="none"/><path d="${d}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" fill="none"/>`; };
+
 /* The ground, seen from above with the batter facing down the page. wedges: 8 from third man round to fine leg, as a right-hander sees it:
-   {size, tone}. A left-hander's is the mirror image. total: what the shares are of, when some areas are left out. */
-const G = { x: 190, y: 143, r: 124 }; const BAT = { x: G.x - 0.68, y: G.y - 11.5 };
-export const wheel = (wedges, label, { hand, total: whole } = {}) => {
+   {size, tone}. A left-hander's is the mirror image. total: what the shares are of, when some areas are left out. catches: [[x, y]], as in lines(). */
+const G = { x: 190, y: 143, r: 124 }; const BAT = { x: G.x - 0.68, y: G.y - 11.5 }; const GRID = G.r / 183;
+const spot = ([x, y]) => [G.x + (x - 181) * GRID, G.y + (y - 181) * GRID];
+const caught = (catches) => (catches.length ? `${catches.map((c) => cross(...spot(c), 4)).join('')}${cross(6, 11, 4)}${text(17, 16, `${catches.length} caught`)}` : '');
+const key = (items) => { // one row under the ground: [[mark, words]]
+  let x = 0; const all = items.map(([mark, words]) => { const at = x; x += 17 + words.length * 6.7 + 13; return [mark, words, at]; }); const from = Math.max(0, (380 - x + 13) / 2);
+  return all.map(([mark, words, at]) => `<g transform="translate(${f1(from + at)} 0)"><line x1="0" x2="11" y1="294" y2="294" stroke="var(--${mark})" stroke-width="4" stroke-linecap="round"/></g>${text(f1(from + at + 17), 299, words, '', 13.5)}`).join('');
+};
+
+/* A line for every scoring shot, coloured by its runs, and a cross for every catch. shots: [[x, y, runs]], catches: [[x, y]], on the feed's 0-363
+   grid, a fixed view of the ground, so a left-hander needs no mirroring. Fours stop at the rope and sixes clear it. */
+export const lines = (shots, catches, label) => {
+  const kinds = [[1, 'one', 'ones'], [2, '2s, 3s', '2s, 3s'], [4, 'four', 'fours'], [6, 'six', 'sixes']]; const kind = (r) => (r >= 6 ? 6 : r >= 4 ? 4 : r >= 2 ? 2 : 1);
+  const by = kinds.map(([k]) => shots.filter((b) => kind(b[2]) === k)); const thin = clamp((shots.length - 50) / 150, 0, 1);
+  const width = { 1: 1.8 - 0.8 * thin, 2: 2 - 0.6 * thin, 4: 2.4 - 0.7 * thin, 6: 3 - 0.8 * thin };
+  const drawn = kinds.map(([k], i) => `<g stroke="var(--r${k})" stroke-width="${width[k].toFixed(2)}" stroke-opacity="${k === 1 ? (0.9 - 0.35 * thin).toFixed(2) : 1}" stroke-linecap="round">${by[i].map(([x, y]) => {
+    const dx = x - 181; const dy = y - 181; const d = Math.hypot(dx, dy) || 1; const t = k === 6 ? (G.r + 10) / GRID / d : k === 4 ? 183 / d : Math.min(1, 178 / d);
+    const X = G.x + dx * t * GRID; const Y = G.y + dy * t * GRID;
+    return Math.hypot(X - BAT.x, Y - BAT.y) < 6 ? '' : `<line x1="${f1(BAT.x)}" y1="${f1(BAT.y)}" x2="${f1(X)}" y2="${f1(Y)}"/>`;
+  }).join('')}</g>`).join('');
+  const words = kinds.map(([k, one, many], i) => [`r${k}`, `${by[i].length} ${by[i].length === 1 ? one : many}`]).filter((_, i) => by[i].length);
+  return svg('0 0 380 304', `<circle cx="${G.x}" cy="${G.y}" r="${G.r}" fill="var(--field)" stroke="var(--ring)" stroke-width="1.2"/>${drawn}${caught(catches)}<circle cx="${BAT.x}" cy="${BAT.y}" r="2.8" fill="var(--ink)"/>${key(words)}`, label);
+};
+
+export const wheel = (wedges, label, { hand, total: whole, catches = [] } = {}) => {
   const rad = (deg) => (deg - 180) * (hand === 'LHB' ? -1 : 1) * Math.PI / 180;
   const at = (deg, r) => [BAT.x + Math.sin(rad(deg)) * r, BAT.y + Math.cos(rad(deg)) * r];
   // How far the rope is from the bat in a direction.
@@ -106,15 +130,16 @@ export const wheel = (wedges, label, { hand, total: whole } = {}) => {
   const gapsBetween = wedges.map((_, i) => { const [x, y] = at(i * 45, rope(i * 45)); return `<line x1="${f1(BAT.x)}" y1="${f1(BAT.y)}" x2="${f1(x)}" y2="${f1(y)}" stroke="var(--field)" stroke-width="2.4"/>`; }).join('');
   const labels = wedges.map((w, i) => {
     if (w.size / total < 0.1) return '';
-    const top = w.size === big; const [x, y] = at(i * 45 + 22.5, rope(i * 45 + 22.5) + (top ? 17 : 14));
+    const top = w.size === big; const mid = i * 45 + 22.5; const [x, y] = at(mid, rope(mid) + (top ? 15 + 12 * Math.abs(Math.sin(rad(mid))) : 14));
     return text(f1(x), f1(y + 6), `${Math.round(100 * w.size / total)}${top ? '%' : ''}`, `text-anchor="middle" font-weight="600" style="fill:var(--${top ? 'ink' : 'med'})"`, top ? 20 : 15);
   }).join('');
-  return svg('0 0 380 290', `<circle cx="${G.x}" cy="${G.y}" r="${G.r}" fill="var(--field)" stroke="var(--ring)" stroke-width="1.2"/>${petals}${gapsBetween}${labels}<circle cx="${BAT.x}" cy="${BAT.y}" r="2.8" fill="var(--ink)"/>`, label);
+  return svg('0 0 380 290', `<circle cx="${G.x}" cy="${G.y}" r="${G.r}" fill="var(--field)" stroke="var(--ring)" stroke-width="1.2"/>${petals}${gapsBetween}${labels}${caught(catches)}<circle cx="${BAT.x}" cy="${BAT.y}" r="2.8" fill="var(--ink)"/>`, label);
 };
 
-/* The pitch from behind the bowler, stumps at the top. cell(line, length) gives {v, sub, tone} or null; lines 0-4 run from wide outside off to
+/* The pitch from behind the bowler, stumps at the top. cell(line, length) gives {v, sub, tone, outs} or null, a cross for each out; lines 0-4 run from wide outside off to
    wide down leg, lengths 0-5 from short to full toss, and a left-hander's off side is on the other side. */
 const LENGTH_WORDS = ['Short', '', 'Good', 'Full', 'Yorker', 'Full toss']; const LINE_WORDS = ['Wide', 'Off', 'Stumps', 'Leg', 'Wide'];
+const outs = (x, y, n, ink) => { const step = Math.min(9, 38 / Math.max(1, n)); return Array.from({ length: n || 0 }, (_, i) => `<path d="M${f1(x + (i - (n - 1) / 2) * step - 2.6)} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`).join(''); };
 export const pitch = (cell, { hand, scale, label } = {}) => {
   const top = 30; const row = 43; const edge = (y, f) => { const h = 88 + (y - top) / 258 * 62; return 214 - h + 2 * h * f; };
   const left = hand === 'LHB'; const pad = 0.007; let s = ''; uid += 1; const u = `hs${uid}`;
@@ -125,7 +150,7 @@ export const pitch = (cell, { hand, scale, label } = {}) => {
       const at = [[y, c / 5 + pad, 1], [y, (c + 1) / 5 - pad, 1], [y + row, (c + 1) / 5 - pad, -1], [y + row, c / 5 + pad, -1]].map(([yy, f, d]) => `${f1(edge(yy, f))},${yy + d}`).join(' ');
       const x = f1((edge(y, (c + 0.5) / 5) + edge(y + row, (c + 0.5) / 5)) / 2); const ink = k > 0.6 ? '#fff' : 'var(--ink)';
       s += `<polygon points="${at}" fill="${k ? `color-mix(in oklab,var(--${q.tone > 0 ? 'good' : 'bad'}) ${Math.round(k * 92)}%,var(--mid))` : 'var(--mid)'}"/>`
-        + (q ? text(x, y + 20, q.v, `text-anchor="middle" font-weight="600" style="fill:${ink}"`, 16) + text(x, y + 36, q.sub, `text-anchor="middle" style="fill:${k > 0.6 ? '#fff' : 'var(--med)'}"`, 13) : '');
+        + (q ? text(x, y + 23, q.v, `text-anchor="middle" font-weight="600" style="fill:${ink}"`, 16) + text(x, y + 38, q.sub, `text-anchor="middle" style="fill:${k > 0.6 ? '#fff' : 'var(--med)'}"`, 12.5) + outs(+x, y + 6, q.outs, ink) : '');
     }
     s += len === 1 ? text(0, y + 19, 'Back of') + text(0, y + 34, 'a length') : text(0, y + 26, LENGTH_WORDS[len]);
   }

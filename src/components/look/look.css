@@ -1,8 +1,8 @@
 /* The new look: Scorebook (light) and Floodlit (dark), switched by data-look. Scoped to .hs so no other page changes. One job per colour. */
-.hs{--bg:#e9efec;--card:#fbfdfb;--ink:#17233b;--med:#45526b;--lo:#5d6980;--line:#c8d3ce;--accent:#17233b;--on:#fff;--mid:#e4ebe7;--field:#f1f5f2;--ring:#a9bab0;--good:#2a62c4;--bad:#c2264a;--a:#2a62c4;--b:#1c8a5a;
+.hs{--bg:#e9efec;--card:#fbfdfb;--ink:#17233b;--med:#45526b;--lo:#5d6980;--line:#c8d3ce;--accent:#17233b;--on:#fff;--mid:#e4ebe7;--field:#f1f5f2;--ring:#a9bab0;--good:#2a62c4;--bad:#c2264a;--a:#2a62c4;--b:#1c8a5a;--r1:#66758a;--r2:#0f8a8a;--r4:#7440c4;--r6:#d67c00;
   --fd:'Bricolage Grotesque','Trebuchet MS',sans-serif;--fb:'Instrument Sans',system-ui,sans-serif;--wt:700;--rad:8px;--hs:1;color-scheme:light;
   background:var(--bg);color:var(--med);font:400 16px/1.45 var(--fb);font-variant-numeric:tabular-nums}
-.hs[data-look=night]{--bg:#07171c;--card:#0d2229;--ink:#f0fafc;--med:#b3cad1;--lo:#8fabb4;--line:#26444d;--accent:#ffdf6b;--on:#0a1a1f;--mid:#1b373f;--field:#0a1d23;--ring:#38616d;--good:#4d8df0;--bad:#e5484d;--a:#4d8df0;--b:#2fa36f;
+.hs[data-look=night]{--bg:#07171c;--card:#0d2229;--ink:#f0fafc;--med:#b3cad1;--lo:#8fabb4;--line:#26444d;--accent:#ffdf6b;--on:#0a1a1f;--mid:#1b373f;--field:#0a1d23;--ring:#38616d;--good:#4d8df0;--bad:#e5484d;--a:#4d8df0;--b:#2fa36f;--r1:#9db6be;--r2:#3fc7b8;--r4:#a88bff;--r6:#ffa62b;
   --fd:'Big Shoulders Display','Arial Narrow',sans-serif;--fb:'Barlow',system-ui,sans-serif;--wt:800;--rad:16px;--hs:1.18;color-scheme:dark}
 .hs *,.hs *::before{box-sizing:border-box}
 .hs button,.hs select{font:inherit;color:inherit}
@@ -36,8 +36,10 @@
 .hs-head div{display:flex;margin-right:-12px}.hs-head .hs-icon{color:var(--med)}.hs-head .hs-icon svg{width:18px;height:18px}
 .hs-fig{font:var(--wt) calc(40px*var(--hs))/1 var(--fd);color:var(--ink);margin:0 0 4px}
 .hs-figs{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}.hs-figs div{display:grid;font-size:14px;line-height:1.3}.hs-figs div:nth-child(n+2){text-align:center}.hs-figs div:last-child{text-align:right}.hs-figs b{font:var(--wt) calc(32px*var(--hs))/1.05 var(--fd);color:var(--ink)}
-.hs-keys{display:flex;gap:14px;font-size:14px;margin:0 0 4px}.hs-keys span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--a)}.hs-keys span+span::before{background:var(--b)}
+.hs-keys{display:flex;flex-wrap:wrap;gap:0 14px;font-size:14px;margin:0 0 4px}.hs-keys span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--a)}.hs-keys span+span::before{background:var(--b)}
+.hs-keys span.bar{order:-1;color:var(--ink);font-weight:600}.hs-keys span.bar::before{width:4px;height:14px;border-radius:2px;background:var(--ink);vertical-align:-2px}
 .hs-keys em{font-style:normal;margin-left:auto}
+.hs-views{display:flex;justify-content:center;gap:4px}.hs .hs-views button{min-height:44px;min-width:76px;text-align:center;font-size:15px;font-weight:600;color:var(--lo)}.hs .hs-views [aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
 .hs-extra{font-size:14px}
 .hs-foot{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--lo);margin-top:auto;padding-top:8px;line-height:1.35}.hs-foot span+span{text-align:right}
 .hs-about{font-size:14px;line-height:1.45;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.hs-about p{margin:0 0 6px}.hs-about a{color:var(--ink);font-weight:600;display:inline-block;padding:8px 0}

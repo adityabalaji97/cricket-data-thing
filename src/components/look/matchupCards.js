@@ -1,5 +1,5 @@
 import { getMirroredZone } from '../../utils/wagonZones';
-import { INK, LENGTHS, LINES, bars, clamp, gaps, num, pitch, sign, svg, text, wheel } from './kit';
+import { INK, LENGTHS, LINES, bars, clamp, gaps, lines, num, pitch, sign, svg, text, wheel } from './kit';
 
 /** The batter v bowler page's pictures, from GET /matchup. Same card shape as groundCards.js. */
 
@@ -12,26 +12,50 @@ export const call = (name) => {
   return /^[A-Z]{1,3}$/.test(w[0]) || last === 'Smith' || last === 'Marsh' ? name : w[0];
 };
 
-const MEASURES = [ // key, name, +1 when higher suits the batter, decimals, unit, narrowest span worth drawing apart
-  ['average', 'Average', 1, 1, '', 16], ['strike_rate', 'Strike rate', 1, 0, '', 30], ['dot_percentage', 'Dots', -1, 0, '%', 14],
-  ['boundary_percentage', 'Boundaries', 1, 0, '%', 10], ['false_shot_percentage', 'False shots', -1, 0, '%', 12], ['balls_per_dismissal', 'Balls a wicket', 1, 0, '', 14],
+const MEASURES = [ // key, name, decimals, unit, narrowest span worth drawing apart
+  ['average', 'Average', 1, '', 16], ['strike_rate', 'Strike rate', 0, '', 30], ['dot_percentage', 'Dots', 0, '%', 14],
+  ['boundary_percentage', 'Boundaries', 0, '%', 10], ['false_shot_percentage', 'False shots', 0, '%', 12], ['balls_per_dismissal', 'Balls a wicket', 0, '', 14],
 ];
 
-/** Each measure on one line: the batter's usual, the bowler's usual, and a bar for when they meet. The batter's good side is the right. */
+/** One line a row, every number on its own marker: the white bar is when they meet, the dots what each is used to. rows: [{name, o, a, b, X, f, under}];
+    under: they meet it less than this, so the bar is a stretch from nothing. */
+const FROM = 118; const TO = 366;
+const tracks = (rows, label) => {
+  const H = 56;
+  return svg(`0 0 380 ${rows.length * H}`, rows.map(({ name, o, a, b, X, f, under }, i) => {
+    const y = i * H; const dot = (v, c) => `<circle cx="${X(v).toFixed(1)}" cy="${y + 28}" r="6.5" fill="var(--${c})" stroke="var(--card)" stroke-width="2"/>`;
+    // The two usual figures sit under their dots, nudged apart when the dots are close.
+    const low = [[X(a), a, 'a'], [X(b), b, 'b']].sort((p, q) => p[0] - q[0]); const push = Math.max(0, 40 - (low[1][0] - low[0][0])) / 2;
+    low[0][0] -= push; low[1][0] += push; const at = o == null ? (X(0) + X(under)) / 2 : X(o);
+    return text(0, y + 33, name, INK, 14.5) + text(Math.min(at, 362).toFixed(1), y + 14, o == null ? `<${f(Math.ceil(under))}` : f(o), `text-anchor="middle" ${INK}`, 16)
+      + `<line x1="${FROM}" x2="${TO}" y1="${y + 28}" y2="${y + 28}" stroke="var(--line)" stroke-width="2"/>${dot(a, 'a')}${dot(b, 'b')}`
+      + (o == null ? `<path d="M${X(0).toFixed(1)} ${y + 28}H${X(under).toFixed(1)}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>` : `<path d="M${at.toFixed(1)} ${y + 20}v16" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>`)
+      + low.map(([x, v, c]) => text(x.toFixed(1), y + 49, f(v), `text-anchor="middle" font-weight="600" style="fill:var(--${c})"`)).join('');
+  }).join(''), label);
+};
+
+/** Each measure on its own scale, more on the right. */
 const usual = (d, bat, bowl) => {
   const [o, a, b] = [d.overall, d.batter_usual, d.bowler_usual];
   const rows = MEASURES.filter(([k]) => [o, a, b].every((q) => q[k] != null));
-  if (!rows.length) return '';
-  return svg(`0 0 380 ${rows.length * 54 + 18}`, rows.map(([k, name, side, dp, unit, span], i) => {
-    const y = i * 54; const V = [a[k], b[k], o[k]]; const wide = Math.max(...V) - Math.min(...V);
-    const extra = Math.max(0, span - wide) / 2; const lo = Math.min(...V) - extra; const hi = Math.max(...V) + extra; const pad = (hi - lo) * 0.14;
-    const X = (v) => { const t = (v - lo + pad) / (hi - lo + 2 * pad); return (12 + (side > 0 ? t : 1 - t) * 356).toFixed(1); };
-    const f = (v) => v.toFixed(dp) + unit; const dot = (v, c) => `<circle cx="${X(v)}" cy="${y + 33}" r="6.5" fill="var(--${c})" stroke="var(--card)" stroke-width="2"/>`;
-    return text(0, y + 15, name, INK, 15) + text(290, y + 15, f(o[k]), `text-anchor="end" ${INK}`, 16)
-      + text(335, y + 15, f(a[k]), 'text-anchor="end" font-weight="600" style="fill:var(--a)"') + text(380, y + 15, f(b[k]), 'text-anchor="end" font-weight="600" style="fill:var(--b)"')
-      + `<line x1="4" x2="376" y1="${y + 33}" y2="${y + 33}" stroke="var(--line)" stroke-width="2"/>${dot(a[k], 'a')}${dot(b[k], 'b')}<path d="M${X(o[k])} ${y + 24}v18" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>`;
-  }).join('') + text(4, rows.length * 54 + 12, `${bowl}’s way`) + text(376, rows.length * 54 + 12, `${bat}’s way`, 'text-anchor="end"'),
-  rows.map(([k, name]) => `${name} ${o[k]}, ${bat} usually ${a[k]}, ${bowl} usually ${b[k]}`).join('; '));
+  return !rows.length ? '' : tracks(rows.map(([k, name, dp, unit, span]) => {
+    const V = [a[k], b[k], o[k]]; const wide = Math.max(...V) - Math.min(...V);
+    const extra = Math.max(0, span - wide) / 2; const lo = Math.min(...V) - extra; const hi = Math.max(...V) + extra; const pad = (hi - lo) * 0.08;
+    return { name, o: o[k], a: a[k], b: b[k], f: (v) => v.toFixed(dp) + unit, X: (v) => FROM + (v - lo + pad) / (hi - lo + 2 * pad) * (TO - FROM) };
+  }), rows.map(([k, name]) => `${name} ${o[k]}, ${bat} usually ${a[k]}, ${bowl} usually ${b[k]}`).join('; '));
+};
+
+const SHOT = { PULL_HOOK: ['Pull, hook', 'pulls'], CUT: ['Cut', 'cuts'], DRIVE: ['Drive', 'drives'], FLICK_GLANCE: ['Flick, glance', 'flicks'], SWEEP: ['Sweep', 'sweeps'], REVERSE: ['Reverse', 'reverses'],
+  RAMP_SCOOP: ['Ramp, scoop', 'ramps'], SLOG: ['Slog', 'slogs'], WORK_PUSH: ['Push, dab', 'pushes'], DEFENCE: ['Defence', 'blocks'], LEAVE: ['Leave', 'leaves'] };
+/** The shots played, all on one scale of balls, the ones clearly off somebody's usual first. */
+const shotCard = (mix, bat, bowl) => {
+  const gap = (r) => (r.share == null ? mix.under / 2 : r.share); const far = (r) => Math.abs(gap(r) - r.batter) + Math.abs(gap(r) - r.bowler);
+  const rows = mix.rows.filter((r) => r.share != null || r.more.some(Boolean)).sort((p, q) => q.more.filter(Boolean).length - p.more.filter(Boolean).length || far(q) - far(p)).slice(0, 7);
+  const max = Math.max(...rows.flatMap((r) => [r.share || 0, r.batter, r.bowler, r.share == null ? mix.under : 0])); const X = (v) => FROM + 8 + v / max * (TO - FROM - 16);
+  const top = rows.find((r) => r.more[0] && r.more[0] === r.more[1]); const name = (r) => SHOT[r.shot][0];
+  return { claim: top ? `${top.more[0] > 0 ? 'More' : 'Fewer'} ${SHOT[top.shot][1]} than either is used to` : `The shots ${bat} plays to ${bowl}`,
+    svg: tracks(rows.map((r) => ({ name: name(r), o: r.share, a: r.batter, b: r.bowler, under: mix.under, X, f: (v) => `${Math.round(v)}%` })),
+      rows.map((r) => `${name(r)} ${r.share == null ? `under ${Math.ceil(mix.under)}` : r.share}%, ${bat} usually ${r.batter}%, ${bowl} usually faces ${r.bowler}%`).join('; ')) };
 };
 
 /** Runs a year with a cross for every time out, the empty years kept. */
@@ -47,6 +71,10 @@ const byYear = (years) => {
   }).join('')}`, years.map((y) => `${y.year}: ${y.runs} off ${y.balls}, out ${y.wickets}`).join('; '));
 };
 
+// Fewest balls that make a square. The feed's licence keeps out anything under six; a Test average needs more to mean something.
+const LEAST = { TEST: 15 }; const least = (f) => LEAST[f] || 6;
+const LINES_UP_TO = 250; // scoring shots; past this the areas come first
+
 export const matchupCards = (d) => {
   const o = d.overall; const bat = call(d.batter); const bowl = call(d.bowler); const test = d.format === 'TEST'; const cards = [];
   const who = `${bat} v ${bowl}`; const sample = `${num(o.balls)} balls, ${d.since}–${String(d.until).slice(2)}`;
@@ -60,30 +88,44 @@ export const matchupCards = (d) => {
     note: `${o.innings} innings, ${o.fours} fours, ${o.sixes} sixes`,
     about: rated ? { what: `From ${bat}’s side. RAA is runs above an average batter in the same state of the game; Impact also counts what the wickets were worth; 100 points of win chance is a match won.` } : null });
 
-  if (d.batter_usual && d.bowler_usual) {
-    add({ id: 'usual', title: 'Against what each is used to', claim: 'Against what each is used to', svg: usual(d, bat, bowl), keys: [`${bat} v ${d.batter_usual.against}`, `${bowl} v ${d.bowler_usual.against}`], note: 'bar: when they meet' });
+  // The bar is this pair; the dots are what each is used to.
+  const keys = d.batter_usual && d.bowler_usual ? [`${bat} v ${d.batter_usual.against}`, `${bowl} v ${d.bowler_usual.against}`, { bar: who }] : null;
+  if (keys) {
+    add({ id: 'usual', title: 'Against what each is used to', claim: 'Against what each is used to', svg: usual(d, bat, bowl), keys, note: 'over the same years' });
   }
 
-  const cells = {}; (d.cells || []).forEach((c) => { cells[`${LINES.indexOf(c.line)},${LENGTHS.indexOf(c.length)}`] = c; });
+  const min = least(d.format); const cells = {}; (d.cells || []).forEach((c) => { cells[`${LINES.indexOf(c.line)},${LENGTHS.indexOf(c.length)}`] = c; });
   const own = test ? o.average ?? o.runs : o.strike_rate;
-  if (Object.values(cells).some((c) => c.balls >= 15)) {
-    add({ id: 'pitch', title: `Where ${bowl} bowls to ${bat}`, claim: `Where ${bowl} bowls`, note: test ? `average; ${o.average == null ? 'never out' : `${Math.round(o.average)} overall`}` : `strike rate; ${Math.round(own)} overall`,
-      about: { what: `Squares with 15 balls or more. Colour is ${bat}’s ${test ? 'average' : 'strike rate'} there against their overall figure off ${bowl}, stronger with more ${test ? 'wickets' : 'balls'}.` },
+  if (Object.values(cells).some((c) => c.balls >= min)) {
+    add({ id: 'pitch', title: `Where ${bowl} bowls to ${bat}`, claim: `Where ${bowl} bowls`, note: test ? `average; ${o.average == null ? 'never out' : `${Math.round(o.average)} overall`}; b: balls` : `strike rate; ${Math.round(own)} overall; b: balls`,
+      about: { what: `Squares with ${min} balls or more; a cross is a time out. Colour is ${bat}’s ${test ? 'average' : 'strike rate'} there against their overall figure off ${bowl}, stronger with more ${test ? 'wickets' : 'balls'}.` },
       svg: pitch((l, e) => {
-        const c = cells[`${l},${e}`]; if (!c || c.balls < 15) return null;
-        const v = test ? (c.wickets ? c.runs / c.wickets : null) : c.strike_rate; const outs = `${c.wickets} out`;
-        if (v == null) return { v: `${c.runs}*`, sub: '0 out', tone: 0 };
-        return { v: Math.round(v), sub: outs, tone: clamp((v - own) / (test ? 35 : 60), -1, 1) * Math.min(1, test ? c.wickets / 6 : c.balls / 60) };
-      }, { hand: d.hand, scale: ['worse', 'better'], label: Object.values(cells).filter((c) => c.balls >= 15).map((c) => `${c.length} ${c.line}: ${c.runs} off ${c.balls}, ${c.wickets} out`).join('; ').toLowerCase().replace(/_/g, ' ') }) });
+        const c = cells[`${l},${e}`]; if (!c || c.balls < min) return null;
+        const v = test ? (c.wickets ? c.runs / c.wickets : null) : c.strike_rate; const sub = `${c.balls}b`;
+        if (v == null) return { v: `${c.runs}*`, sub, tone: 0 };
+        return { v: Math.round(v), sub, outs: c.wickets, tone: clamp((v - own) / (test ? 35 : 60), -1, 1) * Math.min(1, test ? c.wickets / 6 : c.balls / (c.balls + 15)) };
+      }, { hand: d.hand, scale: ['worse', 'better'], label: Object.values(cells).filter((c) => c.balls >= min).map((c) => `${c.length} ${c.line}: ${c.runs} off ${c.balls}, ${c.wickets} out`).join('; ').toLowerCase().replace(/_/g, ' ') }) });
   }
 
-  const zones = d.zones || [];
+  // Where he scores: a line a shot, or the runs by area; the catches are on both.
+  const zones = d.zones || []; const shots = d.shots || []; const catches = d.catches || []; const views = [];
+  const placed = shots.reduce((t, q) => t + q[2], 0); const held = d.dismissals?.find((q) => q.how === 'Caught')?.count || 0;
+  if (shots.length + catches.length >= 5) views.push({ name: 'Lines', svg: lines(shots, catches, `${shots.length} scoring shots and ${catches.length} catches by where they went`), note: placed < 0.95 * o.runs ? `a spot for ${placed} of the ${num(o.runs)} runs` : 'one line per scoring shot' });
   if (zones.reduce((t, z) => t + z.balls, 0) >= 30 && zones.length > 3) {
     const wedges = Array.from({ length: 8 }, () => ({ size: 0, tone: 0 }));
     // Zones are numbered by their place on the plot; the wheel wants the batter's side, from third man.
     zones.forEach((z) => { const side = d.hand === 'LHB' ? getMirroredZone(z.zone) : z.zone; wedges[8 - side] = { size: z.runs, tone: clamp((z.strike_rate - o.strike_rate) / 50, -1, 1) }; });
-    add({ id: 'scoring', title: `Where ${bat} scores`, claim: `Where ${bat} scores`, svg: wheel(wedges, 'Share of runs by area', { hand: d.hand, total: o.runs }), note: 'size: runs; blue: faster',
-      about: { what: `Areas with six balls or more. Numbers are the share of ${bat}’s runs off ${bowl}.` } });
+    views.push({ name: 'Areas', svg: wheel(wedges, 'Share of runs by area', { hand: d.hand, total: o.runs, catches }), note: 'size: runs; blue: faster' });
+  }
+  if (views.length) {
+    if (shots.length > LINES_UP_TO) views.reverse();
+    add({ id: 'scoring', title: `Where ${bat} scores${held ? ' and is caught' : ''}`, claim: `Where ${bat} scores${held ? ' and is caught' : ''}`, svg: views[0].svg, note: views[0].note, views,
+      about: { what: `${held ? `${catches.length} of ${held} catches off ${bowl} have a spot. ` : ''}Areas need six balls; their numbers are the share of ${bat}’s runs off ${bowl}.` } });
+  }
+
+  if (d.shot_mix?.rows.some((r) => r.share != null) && keys) {
+    add({ id: 'shots', title: `The shots ${bat} plays to ${bowl}`, ...shotCard(d.shot_mix, bat, bowl), keys, note: 'share of balls',
+      about: { what: 'Shots clearly off what one of them is used to come first; the gaps lower down may be chance. A share with < is a shot played to fewer than six balls.' } });
   }
 
   if ((d.years || []).length > 1) add({ id: 'years', title: 'Year by year', claim: 'Year by year', svg: byYear(d.years), note: 'runs, and a cross for each time out' });

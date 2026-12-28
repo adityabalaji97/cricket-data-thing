@@ -20,9 +20,36 @@ describe('the batter v bowler cards', () => {
     expect(t20).toContain('+5'); expect(t20).toContain('−6'); expect(t20).toContain('−4');
   });
 
-  test('a square needs 15 balls, and one without a wicket has no average', () => {
+  test('a Test square needs 15 balls, and one without a wicket has no average', () => {
     const { svg } = get(pair(), 'pitch');
     expect(svg).toContain('45'); expect(svg).toContain('12*'); expect(svg).not.toContain('777');
+  });
+
+  test('a T20 square needs six balls and shows a cross for each time out', () => {
+    const cells = [6, 5].map((balls, i) => ({ line: 'ON_THE_STUMPS', length: ['FULL', 'YORKER'][i], balls, runs: 9, wickets: 2, strike_rate: [151, 777][i] }));
+    const { svg } = get(pair({ format: 'T20', cells }), 'pitch');
+    expect(svg).toContain('>151<'); expect(svg).toContain('>6b<'); expect(svg).not.toContain('777'); expect(svg.match(/stroke-width="1.7"/g)).toHaveLength(2);
+  });
+
+  test('every number sits on its own marker', () => {
+    const { svg } = get(pair(), 'usual'); const at = (word) => Number(svg.match(new RegExp(`<text x="([\\d.]+)"[^>]*>${word}<`))[1]);
+    const dots = [...svg.matchAll(/<circle cx="([\d.]+)" cy="28"[^>]*--(a|b)\)/g)].map((m) => Number(m[1])); // average: Smith 52.5, Broad 25
+    expect(Math.abs(at('25.0') - dots[1])).toBeLessThan(1); expect(at('25.0')).toBeLessThan(dots[0]);
+  });
+
+  test('shots are lines, catches are crosses on both drawings, and many shots open as areas', () => {
+    const shots = [[300, 181, 1], [310, 181, 1], [181, 364, 4], [20, 181, 6]]; const catches = [[250, 250]];
+    const few = get(pair({ shots, catches }), 'scoring');
+    expect(few.views.map((v) => v.name)).toEqual(['Lines', 'Areas']); expect(few.title).toBe('Where Steven Smith scores and is caught');
+    few.views.forEach((v) => expect(v.svg).toContain('1 caught')); expect(few.svg).toContain('1 four'); expect(few.about.what).toContain('1 of 9 catches');
+    expect(get(pair({ shots: Array(251).fill([300, 181, 1]), catches }), 'scoring').views[0].name).toBe('Areas');
+  });
+
+  test('the shots: a clear gap leads, a rare shot is only "under"', () => {
+    const shot_mix = { balls: 100, under: 6, rows: [{ shot: 'DRIVE', share: 30, batter: 30, bowler: 31, more: [0, 0] }, { shot: 'SWEEP', share: 36, batter: 16, bowler: 11, more: [1, 1] }, { shot: 'CUT', share: null, batter: 12, bowler: 9, more: [-1, 0] }, { shot: 'SLOG', share: null, batter: 5, bowler: 5, more: [0, 0] }] };
+    const c = get(pair({ shot_mix }), 'shots');
+    expect(c.claim).toBe('More sweeps than either is used to'); expect(c.svg.indexOf('>Sweep<')).toBeLessThan(c.svg.indexOf('>Drive<')); expect(c.svg).toContain('&lt;6%'); expect(c.svg).not.toContain('Slog'); expect(c.svg).not.toMatch(/NaN|null/);
+    expect(get(pair(), 'shots')).toBeUndefined();
   });
 
   test('a left-hander’s cover is drawn where a right-hander’s is mirrored', () => {

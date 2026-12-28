@@ -571,6 +571,10 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - Built on the left-hander fix below, which must go live first or with it.
 - The card on dismissals now reads "How X got out" and says when a run-out is in it: the old page's outs include them too.
 **Verified:** `look/__tests__/matchupCards.test.js`; live data at 360, 390 and 1280 wide, six pairs in three formats, sharing, choosing and clearing players, a pair that never met.
+**After the owner's first look:** `GET /matchup` (m4) adds `shots` ([x, y, runs] a scoring shot), `catches` ([x, y]) and `shot_mix` (share of balls by shot family: the pair, the batter v that kind of bowling, the bowler v that hand; a shot under 6 balls has no share).
+- Where he scores: lines or areas, catches on both; lines first up to 250 scoring shots. T20 and ODI pitch squares from 6 balls (was 15), Tests still 15 for the average.
+- "Used to" card: each number on its own marker, more always to the right, the pair named in the key. New card for the shots he plays.
+- Shot mix checked on 26 pairs, 180 shares: 35 clearly off the batter's usual, 46 off the bowler's, 15 off both (about 8 each expected by chance).
 
 ### 2026-12-28 — Left-handers' scoring areas were named wrongly (Claude Code) — live
 

@@ -31,3 +31,17 @@ def test_small_tracked_groups_are_left_out(monkeypatch):
 def test_control_is_hidden_for_a_pair_with_few_balls(monkeypatch):
     monkeypatch.setattr(matchup, "_query", _fake(_rows(5)))
     assert matchup.build_matchup(None, "A", "B")["overall"]["false_shot_percentage"] is None
+
+
+def test_shots_that_share_a_spot_keep_their_runs():
+    rows = [{"wagon_x": 10, "wagon_y": 20, "balls": 3, "runs": 7, "fours": 1, "sixes": 0},
+            {"wagon_x": 0, "wagon_y": 0, "balls": 9, "runs": 9}, {"wagon_x": 5, "wagon_y": 5, "balls": 2, "runs": 0}]
+    assert matchup._spots(rows) == [[10, 20, 4], [10, 20, 2], [10, 20, 1]]
+
+
+def test_a_shot_played_to_few_balls_has_no_share():
+    rows = lambda **n: [{"shot_family": k, "balls": v} for k, v in n.items()]
+    mix = matchup._shot_mix(rows(SWEEP=30, CUT=5, DRIVE=48), rows(SWEEP=330, CUT=230, DRIVE=1500), rows(SWEEP=700, CUT=400, DRIVE=5000))
+    by = {r["shot"]: r for r in mix["rows"]}
+    assert by["CUT"]["share"] is None and by["SWEEP"]["share"] == 36.1 and by["SWEEP"]["more"] == [1, 1]
+    assert matchup._shot_mix(rows(SWEEP=29), rows(SWEEP=900), rows(SWEEP=900)) is None

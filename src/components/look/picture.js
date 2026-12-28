@@ -50,8 +50,10 @@ export const cardPng = async (card) => {
     flush();
   }
   card.querySelectorAll('.hs-keys span').forEach((s) => { // the coloured spots are drawn by CSS
-    const b = s.getBoundingClientRect(); const dot = getComputedStyle(s, '::before'); const r = parseFloat(dot.width) / 2;
-    const [x, y] = at(b.left + r, b.top + b.height / 2); g.beginPath(); g.arc(x, y, r * k, 0, 7); g.fillStyle = dot.backgroundColor; g.fill();
+    const b = s.getBoundingClientRect(); const dot = getComputedStyle(s, '::before'); const r = parseFloat(dot.width) / 2; const h = parseFloat(dot.height) / 2;
+    const [x, y] = at(b.left + r, b.top + b.height / 2); g.beginPath(); g.fillStyle = dot.backgroundColor;
+    if (h > r) g.rect(x - r * k, y - h * k, 2 * r * k, 2 * h * k); else g.arc(x, y, r * k, 0, 7);
+    g.fill();
   });
   return new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
 };
