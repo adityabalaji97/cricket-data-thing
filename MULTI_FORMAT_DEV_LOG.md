@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-28 — Home page: recent big games first (Claude Code) — built, not live
+### 2026-12-28 — Home page: recent big games first (Claude Code) — live
 
 - Owner: no IPL ratings until near the IPL, no articles, big recent games instead of random leagues. Order now: ask box, Recent big
   games, Today's Matches, What you can look up, Play, Standout Innings, the day's post if there is one, connector, one credits line.
