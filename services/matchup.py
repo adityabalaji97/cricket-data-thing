@@ -43,7 +43,7 @@ def _line(row: Dict[str, Any]) -> Dict[str, Any]:
         "false_shot_percentage": _false_shots(row) if balls >= MIN_GROUP_BALLS else None, "balls_per_dismissal": _num(row.get("balls_per_dismissal")),
         "fours": row.get("fours"), "sixes": row.get("sixes"),
         "impact": _num(row.get("impact")), "raa": _num(row.get("raa")), "raa_per_100": _num(row.get("raa_per_100")),
-        "wpa": _num(row.get("wpa")),
+        "waa": _num(row.get("waa")), "wpa": _num(row.get("wpa")), "dots": row.get("dots"),
     }
 
 
@@ -148,7 +148,7 @@ def build_matchup(db, batter: str, bowler: str, fmt: str = "T20") -> Dict[str, A
             # Runs, dots and false shots off his bowling; Impact and par are the batters' side, so they're left off.
             line = _line(max(rows, key=lambda r: r.get("balls") or 0))
             bowl_usual = {"against": HAND_WORDS.get(hand, hand),
-                          **{k: v for k, v in line.items() if k not in ("impact", "raa", "raa_per_100", "wpa")}}
+                          **{k: v for k, v in line.items() if k not in ("impact", "raa", "raa_per_100", "waa", "wpa")}}
 
     mix = None
     if kind and hand:

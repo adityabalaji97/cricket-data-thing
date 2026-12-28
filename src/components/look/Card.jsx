@@ -25,10 +25,10 @@ const Match = ({ m }) => {
 
 /**
  * One question and its picture. card: {id, title, svg, note, sample, claim, keys? (names, or {bar: name}), figure?, figs?, top?, rows?, points?, extra?, about?, query?, small?,
- * views?: [{name, svg, note}], drawings of the same thing to switch between}.
+ * views?: [{name, svg, note}], drawings of the same thing to switch between, start?: which first}.
  */
 const Card = ({ card: given, onShare }) => {
-  const [view, setView] = useState(0);
+  const [view, setView] = useState(given.start || 0);
   const card = given.views ? { ...given, ...given.views[view] } : given;
   const [open, setOpen] = useState(false);
   const [dot, setDot] = useState(null);

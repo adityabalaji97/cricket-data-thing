@@ -575,6 +575,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - Where he scores: lines or areas, catches on both; lines first up to 250 scoring shots. T20 and ODI pitch squares from 6 balls (was 15), Tests still 15 for the average.
 - "Used to" card: each number on its own marker, more always to the right, the pair named in the key. New card for the shots he plays.
 - Shot mix checked on 26 pairs, 180 shares: 35 clearly off the batter's usual, 46 off the bowler's, 15 off both (about 8 each expected by chance).
+- After a UI/UX review: T20s lead with Impact, RAA, WAA and win chance (`waa` and `dots` added to the totals); rates against the usual only from 30 balls; Off and Leg named on the ground; Lines always the first button; a single wicket is said with the runs. Not taken: a ball list with line and length for tiny samples (the licence). Left for later: runs per shot, blue's several meanings, the wide share picture, stronger light-look tints.
 
 ### 2026-12-28 — Left-handers' scoring areas were named wrongly (Claude Code) — live
 
