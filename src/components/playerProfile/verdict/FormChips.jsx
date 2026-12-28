@@ -4,12 +4,18 @@ import { Link as RouterLink } from 'react-router-dom';
 import { colors, fonts } from '../../../theme/hindsightDark';
 import { getTeamAbbr } from '../../../utils/teamAbbreviations';
 
-const BAND = 2; // runs above par either side of zero that count as level
+const BAND = 2; // points of win chance either side of zero that count as level
 
-const tone = (raa) => {
-  if (raa === null || raa === undefined) return 'none';
-  if (raa > BAND) return 'up';
-  if (raa < -BAND) return 'down';
+/** Win chance a player added in a match, bat and ball together, in points out of 100; null where there is no win model. */
+export const winChance = (g) => {
+  const parts = [g.bowl?.wpa, g.bat?.wpa].filter((v) => v !== null && v !== undefined);
+  return parts.length ? 100 * parts.reduce((a, v) => a + v, 0) : null;
+};
+
+export const tone = (points) => {
+  if (points === null) return 'none';
+  if (points > BAND) return 'up';
+  if (points < -BAND) return 'down';
   return 'flat';
 };
 
@@ -25,22 +31,23 @@ const short = (team) => {
   return a && a !== team ? a : (team || '?').replace(/\s*\(.*\)$/, '').slice(0, 4).toUpperCase();
 };
 
-// The last 8 games, coloured by runs above par (bat and ball together), never by wickets alone: a 0/16 in four overs
-// is a good spell. Games with no par (The Hundred, ODIs) stay neutral with a dashed edge. Each chip opens the match's
+// The last 8 games, coloured by win chance added (bat and ball together), which counts both runs and wickets: a 0/16 in
+// four overs can be a good spell, and so is a 2/7. Games with no win model (The Hundred, ODIs) stay neutral with a dashed edge. Each chip opens the match's
 // scorecard.
 const FormChips = ({ games }) => {
   if (!games || !games.length) return null;
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${games.length}, minmax(0, 1fr))`, gap: '4px' }}>
       {games.map((g) => {
-        const t = tone(g.raa);
+        const points = winChance(g);
+        const t = tone(points);
         const st = STYLE[t];
         const parts = [];
         if (g.bowl) parts.push(`Bowling ${g.bowl.wickets}/${g.bowl.runs} (${g.bowl.balls} balls)`);
         if (g.bat) parts.push(`Batting ${g.bat.runs}${g.bat.wickets ? '' : '*'} off ${g.bat.balls}`);
-        const par = g.raa === null || g.raa === undefined
-          ? 'No par for this match'
-          : `${g.raa > 0 ? '+' : ''}${g.raa.toFixed(1)} runs above par`;
+        const par = points === null
+          ? 'No win model for this match'
+          : `${points > 0.5 ? '+' : ''}${Math.round(points) || 0} points of win chance`;
         return (
           <Tooltip key={g.match_id} placement="top"
             title={`v ${g.opponent} · ${g.date} · ${g.competition}. ${parts.join('; ')}. ${par}. Tap for the scorecard.`}>

@@ -565,6 +565,11 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — The last 8 count wickets (Claude Code) — live
+
+A player's last 8 T20s are coloured by win chance added (2 points either side is level), not runs above par, which left wickets out:
+Bumrah's 2/7 v Sri Lanka was +0.9 and level, his 0/35 v Punjab +10 and green. Website only (`FormChips.jsx`); wpa was in the data.
+
 ### 2026-12-28 — Impact on the scorecard tabs, and a team sheet for the fantasy 11 (Claude Code) — live
 
 **Done:** the scorecard's Batting and Bowling tabs show each player's Impact beside their figures (`MatchScorecardPage.jsx`).
