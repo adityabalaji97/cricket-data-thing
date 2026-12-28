@@ -15,14 +15,14 @@ describe('the batter v bowler cards', () => {
   });
 
   test('Impact, RAA and win chance only where the format has them', () => {
-    expect(get(pair(), 'matchup').svg).not.toContain('Impact'); expect(get(pair(), 'matchup').claim).toBe('577 runs off 1,101 balls, out 11 times');
+    expect(get(pair(), 'matchup').svg).not.toContain('Impact'); expect(get(pair(), 'matchup').claim).toBe('Broad gets Steven Smith every 100 balls');
     const t20 = get(pair({ format: 'T20', overall: line({ impact: 5.05, raa: -5.5, waa: 1.515, wpa: -0.037 }) }), 'matchup').svg;
     expect(t20).toContain('+5'); expect(t20).toContain('−6'); expect(t20).toContain('−4%'); expect(t20).toContain('+1.5'); expect(t20.indexOf('Impact')).toBeLessThan(t20.indexOf('runs'));
   });
 
   test('a Test square needs 15 balls, and one without a wicket has no average', () => {
     const { svg } = get(pair(), 'pitch');
-    expect(svg).toContain('45'); expect(svg).toContain('12*'); expect(svg).not.toContain('777');
+    expect(svg).toContain('45'); expect(svg).toContain('12*'); expect(get(pair(), 'pitch').note).toContain('*: never out there'); expect(svg).not.toContain('777');
   });
 
   test('a T20 square needs six balls and shows a cross for each time out', () => {
@@ -49,6 +49,7 @@ describe('the batter v bowler cards', () => {
     const shot_mix = { balls: 100, under: 6, rows: [{ shot: 'DRIVE', share: 30, batter: 30, bowler: 31, more: [0, 0] }, { shot: 'SWEEP', share: 36, balls: 36, runs: 51, wickets: 2, batter: 16, bowler: 11, more: [1, 1] }, { shot: 'CUT', share: null, batter: 12, bowler: 9, more: [-1, 0] }, { shot: 'SLOG', share: null, batter: 5, bowler: 5, more: [0, 0] }] };
     const c = get(pair({ shot_mix }), 'shots');
     expect(c.claim).toBe('More sweeps than either is used to'); expect(c.svg.indexOf('>Sweep<')).toBeLessThan(c.svg.indexOf('>Drive<')); expect(c.svg).toContain('51 off 36'); expect(c.svg.match(/stroke-width="1.7"/g)).toHaveLength(2); expect(c.svg).toContain('&lt;6%'); expect(c.svg).not.toContain('Slog'); expect(c.svg).not.toMatch(/NaN|null/);
+    expect(c.note).toBe('share of the 100 balls with a shot recorded; crosses: out');
     expect(get(pair(), 'shots')).toBeUndefined();
   });
 
@@ -78,6 +79,16 @@ describe('the batter v bowler cards', () => {
     const cards = matchupCards(pair()); cards.forEach((c) => expect(c.svg).not.toMatch(/var\(--[ab]\)/));
     expect(get(pair(), 'usual').keys.map((k) => k.mark)).toEqual(['good', 'bad', 'bar']);
     expect(cards.find((c) => c.id === 'years').score).toEqual(['577 off 1,101', 'out 11 times']);
+  });
+
+  test('Impact says where it starts when they met before it', () => {
+    const t20 = (since) => get(pair({ format: 'T20', since, overall: line({ impact: 5, raa: 1, wpa: 0.1 }) }), 'matchup').note;
+    expect(t20(2013)).toContain('Impact from 2015'); expect(t20(2016)).not.toContain('from 2015');
+  });
+
+  test('more than five times out is a number, not a row of crosses', () => {
+    const cells = [{ line: 'ON_THE_STUMPS', length: 'FULL', balls: 90, runs: 90, wickets: 7, strike_rate: 100 }]; const { svg } = get(pair({ cells }), 'pitch');
+    expect(svg).toContain('7 out'); expect(svg).not.toContain('stroke-width="1.7"');
   });
 
   test('names people use', () => {

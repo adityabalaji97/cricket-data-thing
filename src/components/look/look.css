@@ -21,17 +21,18 @@
 /* Choosing players: the search boxes are MUI's, in the page's colours; the list opens outside the page, so it carries .hs itself. */
 .hs-who{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;max-width:620px}.hs-who input{scroll-margin:120px}.hs-who label{font-size:13px;display:block;margin-bottom:2px}
 .hs-who .hs-box2{display:flex;border:1px solid var(--line);border-bottom:3px solid var(--good);border-radius:var(--rad);background:var(--card)}.hs-who>:last-child .hs-box2{border-bottom-color:var(--bad)}
-.hs-who input::placeholder{color:var(--lo)}@media(max-width:420px){.hs .hs-who input{font-size:16px;letter-spacing:-.02em;padding-left:8px}.hs .hs-who .hs-clear{width:28px}}
+.hs-who input::placeholder{color:var(--lo)}@media(max-width:420px){.hs .hs-who input{font-size:16px;letter-spacing:-.02em;padding-left:8px}.hs .hs-who .hs-clear{display:none}}
 .hs-who input{flex:1;min-width:0;width:100%;min-height:46px;border:0;background:none;color:var(--ink);font:600 16px var(--fb);padding:0 0 0 12px;text-overflow:ellipsis}.hs-who input:focus{outline:0}.hs-who .hs-box2:focus-within{border-color:var(--accent)}
-.hs-who .hs-clear{width:36px;min-height:46px;text-align:center;color:var(--lo);font-size:18px}
+.hs-who .hs-clear{width:44px;min-height:46px;text-align:center;color:var(--lo);font-size:18px}
 .hs.hs-list{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:var(--rad)!important}.hs-list li{min-height:44px!important;font-size:16px}
 .hs-ask{font-size:17px;line-height:1.7;margin:2px 0 0}
-.hs-word{appearance:none;-webkit-appearance:none;background:none;border:0;border-bottom:2px solid var(--accent);border-radius:0;color:var(--ink)!important;font-weight:600!important;font-size:17px;padding:6px 0 3px;cursor:pointer;field-sizing:content;max-width:100%}
+.hs-word{appearance:none;-webkit-appearance:none;background:linear-gradient(var(--accent),var(--accent)) no-repeat 0 calc(100% - 7px)/100% 2px;border:0;border-radius:0;color:var(--ink)!important;font-weight:600!important;font-size:17px;min-width:44px;min-height:44px;padding:6px 0 3px;cursor:pointer;field-sizing:content;max-width:100%}
 .hs-word option{color:#111;background:#fff}
 .hs-grid{display:grid;gap:12px;margin-top:12px}.hs-grid>*{min-width:0}
 @media(min-width:760px){.hs-grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:1140px){.hs-grid{grid-template-columns:repeat(3,1fr)}}
 .hs-card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:4px 12px 10px;display:flex;flex-direction:column;scroll-margin-top:72px}
+.hs-card#matchup{align-self:start}
 .hs-head{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:8px}
 .hs-head h2{font:600 17px/1.2 var(--fb);color:var(--ink);margin:0}
 .hs-head div{display:flex;margin-right:-12px}.hs-head .hs-icon{color:var(--med)}.hs-head .hs-icon svg{width:18px;height:18px}
@@ -43,7 +44,7 @@
 .hs-keys em{font-style:normal;margin-left:auto}
 .hs-views{display:flex;justify-content:center;gap:4px}.hs .hs-views button{min-height:44px;min-width:76px;text-align:center;font-size:15px;font-weight:600;color:var(--lo)}.hs .hs-views [aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
 .hs-extra{font-size:14px}
-.hs-foot{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--lo);margin-top:auto;padding-top:8px;line-height:1.35}.hs-foot span+span{text-align:right}
+.hs-foot{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--lo);margin-top:auto;padding-top:8px;line-height:1.35}.hs-foot span+span{text-align:right;flex:none;max-width:55%}
 .hs-about{font-size:14px;line-height:1.45;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.hs-about p{margin:0 0 6px}.hs-about a{color:var(--ink);font-weight:600;display:inline-block;padding:8px 0}
 .hs-dot{font-size:14.5px;color:var(--ink);display:flex;justify-content:space-between;min-height:44px;align-items:center;gap:8px}.hs-dot a{font-weight:600;padding:10px 0}
 .hs [data-dot]{cursor:pointer}

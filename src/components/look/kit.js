@@ -15,6 +15,11 @@ const f1 = (v) => v.toFixed(1);
 /** A colour for -1 (bad) to 1 (good). Small gaps get a visible tint, and the strongest still carries dark or light ink. */
 const tint = (tone) => (tone ? `color-mix(in oklab,var(--${tone < 0 ? 'bad' : 'good'}) ${Math.round(clamp(Math.abs(tone), 0, 1) ** 0.65 * 72)}%,var(--mid))` : 'var(--mid)');
 let uid = 0;
+/** Whose colour is whose: the bowler's name, the scale, the batter's name. */
+const ramp = ([from, to], y, x) => {
+  uid += 1; const w0 = from.length * 7.6 + 11; const x0 = x ?? 190 - (w0 + 40 + to.length * 7.4) / 2;
+  return `<linearGradient id="hs${uid}"><stop stop-color="${tint(-1)}"/><stop offset=".5" stop-color="var(--mid)"/><stop offset="1" stop-color="${tint(1)}"/></linearGradient>${text(f1(x0), y, from)}<rect x="${f1(x0 + w0)}" y="${y - 8}" width="34" height="9" rx="4" fill="url(#hs${uid})"/>${text(f1(x0 + w0 + 40), y, to)}`;
+};
 
 /** Values by year, standing on `base`. rows: [{n, v, sure}]; sure=false fades a bar that rests on little. */
 export const columns = (rows, { format = (v) => v, base = 0, label } = {}) => {
@@ -126,7 +131,7 @@ export const lines = (shots, catches, label, hand) => {
   return svg('0 0 380 304', `<circle cx="${G.x}" cy="${G.y}" r="${G.r}" fill="var(--field)" stroke="var(--ring)" stroke-width="1.2"/>${drawn}${caught(catches)}${sides(hand)}<circle cx="${BAT.x}" cy="${BAT.y}" r="2.8" fill="var(--ink)"/>${key(words)}`, label);
 };
 
-export const wheel = (wedges, label, { hand, total: whole, catches = [] } = {}) => {
+export const wheel = (wedges, label, { hand, total: whole, catches = [], scale } = {}) => {
   const rad = (deg) => (deg - 180) * (hand === 'LHB' ? -1 : 1) * Math.PI / 180;
   const at = (deg, r) => [BAT.x + Math.sin(rad(deg)) * r, BAT.y + Math.cos(rad(deg)) * r];
   // How far the rope is from the bat in a direction.
@@ -145,17 +150,17 @@ export const wheel = (wedges, label, { hand, total: whole, catches = [] } = {}) 
     const top = w.size === big; const mid = i * 45 + 22.5; const [x, y] = at(mid, rope(mid) + (top ? 15 + 12 * Math.abs(Math.sin(rad(mid))) : 14));
     return text(f1(x), f1(y + 6), `${Math.round(100 * w.size / total)}%`, `text-anchor="middle" font-weight="600" style="fill:var(--${top ? 'ink' : 'med'})"`, top ? 20 : 15);
   }).join('');
-  return svg('0 0 380 290', `<circle cx="${G.x}" cy="${G.y}" r="${G.r}" fill="var(--field)" stroke="var(--ring)" stroke-width="1.2"/>${petals}${gapsBetween}${labels}${caught(catches)}${sides(hand)}<circle cx="${BAT.x}" cy="${BAT.y}" r="2.8" fill="var(--ink)"/>`, label);
+  return svg(`0 0 380 ${scale ? 304 : 290}`, `<circle cx="${G.x}" cy="${G.y}" r="${G.r}" fill="var(--field)" stroke="var(--ring)" stroke-width="1.2"/>${petals}${gapsBetween}${labels}${caught(catches)}${sides(hand)}<circle cx="${BAT.x}" cy="${BAT.y}" r="2.8" fill="var(--ink)"/>${scale ? ramp(scale, 299) : ''}`, label);
 };
 
 /* The pitch from behind the bowler, stumps at the top. cell(line, length) gives {v, sub, tone, outs} or null, a cross for each out; lines 0-4 run from wide outside off to
    wide down leg, lengths 0-5 from short to full toss, and a left-hander's off side is on the other side. */
 const LENGTH_WORDS = ['Short', '', 'Good', 'Full', 'Yorker', 'Full toss']; const LINE_WORDS = ['Wide', 'Off', 'Stumps', 'Leg', 'Wide'];
-/** A cross for each time out, centred on x. */
-export const outs = (x, y, n, room = 38) => { const step = Math.min(9, room / Math.max(1, n)); return Array.from({ length: n || 0 }, (_, i) => `<path d="M${f1(x + (i - (n - 1) / 2) * step - 2.6)} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2" stroke="var(--ink)" stroke-width="1.7" stroke-linecap="round"/>`).join(''); };
+/** A cross for each time out, centred on x; more than five are a number. */
+export const outs = (x, y, n, room = 38) => { if (n > 5) return text(f1(x), y + 4, `${n} out`, `text-anchor="middle" ${INK}`, 12); const step = Math.min(9, room / Math.max(1, n)); return Array.from({ length: n || 0 }, (_, i) => `<path d="M${f1(x + (i - (n - 1) / 2) * step - 2.6)} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2" stroke="var(--ink)" stroke-width="1.7" stroke-linecap="round"/>`).join(''); };
 export const pitch = (cell, { hand, scale, label } = {}) => {
   const top = 30; const row = 43; const edge = (y, f) => { const h = 88 + (y - top) / 258 * 62; return 214 - h + 2 * h * f; };
-  const left = hand === 'LHB'; const pad = 0.007; let s = ''; uid += 1; const u = `hs${uid}`;
+  const left = hand === 'LHB'; const pad = 0.007; let s = '';
   for (let r = 0; r < 6; r += 1) {
     const y = top + r * row; const len = 5 - r;
     for (let c = 0; c < 5; c += 1) {
@@ -170,8 +175,7 @@ export const pitch = (cell, { hand, scale, label } = {}) => {
   s += `<line x1="${f1(edge(top + row, -0.03))}" x2="${f1(edge(top + row, 1.03))}" y1="${top + row}" y2="${top + row}" stroke="var(--ink)" stroke-width="2"/>`
     + [-8, 0, 8].map((d) => `<line x1="${214 + d}" x2="${214 + d}" y1="4" y2="27" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`).join('')
     + LINE_WORDS.map((w, i) => text(f1(edge(288, ((left ? 4 - i : i) + 0.5) / 5)), 306, w, 'text-anchor="middle"')).join('');
-  const w0 = scale[0].length * 7.4 + 8;
-  s += `<linearGradient id="${u}"><stop stop-color="${tint(-1)}"/><stop offset=".5" stop-color="var(--mid)"/><stop offset="1" stop-color="${tint(1)}"/></linearGradient>${text(0, 14, scale[0])}<rect x="${w0}" y="6" width="34" height="9" rx="4" fill="url(#${u})"/>${text(w0 + 40, 14, scale[1])}`;
+  s += ramp(scale, 14, 0);
   return svg('0 0 380 312', s, label);
 };
 export const LINES = ['WIDE_OUTSIDE_OFFSTUMP', 'OUTSIDE_OFFSTUMP', 'ON_THE_STUMPS', 'DOWN_LEG', 'WIDE_DOWN_LEG'];
