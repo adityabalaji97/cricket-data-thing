@@ -33,7 +33,7 @@ describe('the batter v bowler cards', () => {
 
   test('every number sits on its own marker', () => {
     const { svg } = get(pair(), 'usual'); const at = (word) => Number(svg.match(new RegExp(`<text x="([\\d.]+)"[^>]*>${word}<`))[1]);
-    const dots = [...svg.matchAll(/<circle cx="([\d.]+)" cy="[\d.]+"[^>]*--(a|b)\)/g)].map((m) => Number(m[1])); // average: Smith 52.5, Broad 25
+    const dots = [...svg.matchAll(/<circle cx="([\d.]+)" cy="[\d.]+"[^>]*--(good|bad)\)/g)].map((m) => Number(m[1])); // average: Smith 52.5, Broad 25
     expect(Math.abs(at('25.0') - dots[1])).toBeLessThan(1); expect(at('25.0')).toBeLessThan(dots[0]);
   });
 
@@ -46,9 +46,9 @@ describe('the batter v bowler cards', () => {
   });
 
   test('the shots: a clear gap leads, a rare shot is only "under"', () => {
-    const shot_mix = { balls: 100, under: 6, rows: [{ shot: 'DRIVE', share: 30, batter: 30, bowler: 31, more: [0, 0] }, { shot: 'SWEEP', share: 36, batter: 16, bowler: 11, more: [1, 1] }, { shot: 'CUT', share: null, batter: 12, bowler: 9, more: [-1, 0] }, { shot: 'SLOG', share: null, batter: 5, bowler: 5, more: [0, 0] }] };
+    const shot_mix = { balls: 100, under: 6, rows: [{ shot: 'DRIVE', share: 30, batter: 30, bowler: 31, more: [0, 0] }, { shot: 'SWEEP', share: 36, balls: 36, runs: 51, wickets: 2, batter: 16, bowler: 11, more: [1, 1] }, { shot: 'CUT', share: null, batter: 12, bowler: 9, more: [-1, 0] }, { shot: 'SLOG', share: null, batter: 5, bowler: 5, more: [0, 0] }] };
     const c = get(pair({ shot_mix }), 'shots');
-    expect(c.claim).toBe('More sweeps than either is used to'); expect(c.svg.indexOf('>Sweep<')).toBeLessThan(c.svg.indexOf('>Drive<')); expect(c.svg).toContain('&lt;6%'); expect(c.svg).not.toContain('Slog'); expect(c.svg).not.toMatch(/NaN|null/);
+    expect(c.claim).toBe('More sweeps than either is used to'); expect(c.svg.indexOf('>Sweep<')).toBeLessThan(c.svg.indexOf('>Drive<')); expect(c.svg).toContain('51 off 36'); expect(c.svg.match(/stroke-width="1.7"/g)).toHaveLength(2); expect(c.svg).toContain('&lt;6%'); expect(c.svg).not.toContain('Slog'); expect(c.svg).not.toMatch(/NaN|null/);
     expect(get(pair(), 'shots')).toBeUndefined();
   });
 
@@ -72,6 +72,12 @@ describe('the batter v bowler cards', () => {
   test('a handful of balls gets no rates, and one wicket is said with the runs', () => {
     const d = pair({ since: 2023, until: 2023, overall: line({ balls: 5, runs: 1, wickets: 1 }), dismissals: [{ how: 'LBW', count: 1 }], years: [{ year: 2023, balls: 5, runs: 1, wickets: 1 }], cells: [], zones: [] });
     const cards = matchupCards(d); expect(cards.map((c) => c.id)).toEqual(['matchup']); expect(cards[0].svg).toContain('out, LBW'); expect(cards[0].sample).toBe('5 balls, 2023');
+  });
+
+  test('blue is the batter and red the bowler, and no other colour stands for either', () => {
+    const cards = matchupCards(pair()); cards.forEach((c) => expect(c.svg).not.toMatch(/var\(--[ab]\)/));
+    expect(get(pair(), 'usual').keys.map((k) => k.mark)).toEqual(['good', 'bad', 'bar']);
+    expect(cards.find((c) => c.id === 'years').score).toEqual(['577 off 1,101', 'out 11 times']);
   });
 
   test('names people use', () => {

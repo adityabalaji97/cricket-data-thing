@@ -73,10 +73,11 @@ USUAL_MIN = 200
 
 def _shot_mix(pair: List[Dict[str, Any]], bat: List[Dict[str, Any]], bowl: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Share of balls by kind of shot: to each other, the batter's usual, and what the bowler usually faces. A shot under
-    MIN_GROUP_BALLS between them has no share, only that it is `under`. more: +1 or -1 where the pair's share is clearly off
+    MIN_GROUP_BALLS between them has no share, runs or wickets, only that it is `under`. more: +1 or -1 where the pair's share is clearly off
     that usual (more than two standard errors, the pair's own balls left out of it), else 0."""
     counts = [{r["shot_family"]: r.get("balls") or 0 for r in rows if r.get("shot_family")} for rows in (pair, bat, bowl)]
     totals = [sum(c.values()) for c in counts]
+    got = {r["shot_family"]: r for r in pair if r.get("shot_family") and (r.get("balls") or 0) >= MIN_GROUP_BALLS}
     if totals[0] < SHOTS_MIN or min(totals[1] - totals[0], totals[2] - totals[0]) < USUAL_MIN:
         return None
     rows = []
@@ -91,7 +92,9 @@ def _shot_mix(pair: List[Dict[str, Any]], bat: List[Dict[str, Any]], bowl: List[
             p = min(0.999, max(0.001, (n[i] - n[0]) / rest))
             z = (n[0] / totals[0] - p) / (p * (1 - p) * (1 / totals[0] + 1 / rest)) ** 0.5
             more.append(0 if abs(z) < 2 else 1 if z > 0 else -1)
-        rows.append({"shot": shot, "share": round(share[0], 1) if n[0] >= MIN_GROUP_BALLS else None,
+        its = got.get(shot)
+        rows.append({"shot": shot, "share": round(share[0], 1) if its else None, "balls": n[0] if its else None,
+                     "runs": (its.get("runs") or 0) if its else None, "wickets": (its.get("wickets") or 0) if its else None,
                      "batter": round(share[1], 1), "bowler": round(share[2], 1), "more": more})
     return {"rows": rows, "balls": totals[0], "under": round(100 * MIN_GROUP_BALLS / totals[0], 1)} if rows else None
 

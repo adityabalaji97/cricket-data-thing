@@ -12,6 +12,8 @@ export const INK = 'font-weight="600" style="fill:var(--ink)"';
 export const text = (x, y, t, attrs = '', size = 14) => `<text x="${x}" y="${y}" font-size="${size}" ${attrs}>${esc(t)}</text>`;
 export const svg = (box, inner, label = '') => `<svg viewBox="${box}" role="img" aria-label="${esc(label)}">${inner}</svg>`;
 const f1 = (v) => v.toFixed(1);
+/** A colour for -1 (bad) to 1 (good). Small gaps get a visible tint, and the strongest still carries dark or light ink. */
+const tint = (tone) => (tone ? `color-mix(in oklab,var(--${tone < 0 ? 'bad' : 'good'}) ${Math.round(clamp(Math.abs(tone), 0, 1) ** 0.65 * 72)}%,var(--mid))` : 'var(--mid)');
 let uid = 0;
 
 /** Values by year, standing on `base`. rows: [{n, v, sure}]; sure=false fades a bar that rests on little. */
@@ -93,9 +95,9 @@ const cross = (x, y, r) => { const d = `M${f1(x - r)} ${f1(y - r)}l${2 * r} ${2 
 export const figures = (big, small, label) => {
   const row = (list, y, size, gap, font) => list.map(([v, words], i) => { // the ends sit on the card's edges
     const x = list.length > 1 ? i * 380 / (list.length - 1) : 0; const side = `text-anchor="${i === 0 ? 'start' : i === list.length - 1 ? 'end' : 'middle'}"`; const at = f1(i === 0 || i === list.length - 1 ? x : 380 * (i + 0.5) / list.length);
-    return `<text x="${at}" y="${y}" font-size="${size}" ${side} style="fill:var(--ink);${font}">${esc(v)}</text>${text(at, y + gap, words, side, 14.5)}`;
+    return `<text x="${at}" y="${y}" ${side} style="fill:var(--ink);font-size:${size};${font}">${esc(v)}</text>${text(at, y + gap, words, side, 14.5)}`;
   }).join('');
-  return svg(`0 0 380 ${small.length ? 134 : 66}`, row(big, 37, 41, 22, 'font-family:var(--fd);font-weight:var(--wt)') + (small.length ? `<line x2="380" y1="78" y2="78" stroke="var(--line)"/>${row(small, 106, 21, 20, 'font-weight:600')}` : ''), label);
+  return svg(`0 0 380 ${small.length ? 134 : 66}`, row(big, 36, 'calc(30.5px*var(--hs))', 22, 'font-family:var(--fd);font-weight:var(--wt)') + (small.length ? `<line x2="380" y1="78" y2="78" stroke="var(--line)"/>${row(small, 106, '21px', 20, 'font-weight:600')}` : ''), label);
 };
 
 /* The ground, seen from above with the batter facing down the page. wedges: 8 from third man round to fine leg, as a right-hander sees it:
@@ -135,7 +137,7 @@ export const wheel = (wedges, label, { hand, total: whole, catches = [] } = {}) 
   const petals = wedges.map((w, i) => {
     const r = q * Math.sqrt(w.size);
     const arc = Array.from({ length: 11 }, (_, e) => at(i * 45 + e * 4.5, r).map(f1).join());
-    return `<polygon points="${f1(BAT.x)},${f1(BAT.y)} ${arc.join(' ')}" fill="color-mix(in oklab,var(--${w.tone < 0 ? 'bad' : 'good'}) ${Math.round(clamp(Math.abs(w.tone), 0, 1) * 85)}%,var(--mid))"/>`;
+    return `<polygon points="${f1(BAT.x)},${f1(BAT.y)} ${arc.join(' ')}" fill="${tint(w.tone)}"/>`;
   }).join('');
   const gapsBetween = wedges.map((_, i) => { const [x, y] = at(i * 45, rope(i * 45)); return `<line x1="${f1(BAT.x)}" y1="${f1(BAT.y)}" x2="${f1(x)}" y2="${f1(y)}" stroke="var(--field)" stroke-width="2.4"/>`; }).join('');
   const labels = wedges.map((w, i) => {
@@ -149,7 +151,8 @@ export const wheel = (wedges, label, { hand, total: whole, catches = [] } = {}) 
 /* The pitch from behind the bowler, stumps at the top. cell(line, length) gives {v, sub, tone, outs} or null, a cross for each out; lines 0-4 run from wide outside off to
    wide down leg, lengths 0-5 from short to full toss, and a left-hander's off side is on the other side. */
 const LENGTH_WORDS = ['Short', '', 'Good', 'Full', 'Yorker', 'Full toss']; const LINE_WORDS = ['Wide', 'Off', 'Stumps', 'Leg', 'Wide'];
-const outs = (x, y, n, ink) => { const step = Math.min(9, 38 / Math.max(1, n)); return Array.from({ length: n || 0 }, (_, i) => `<path d="M${f1(x + (i - (n - 1) / 2) * step - 2.6)} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`).join(''); };
+/** A cross for each time out, centred on x. */
+export const outs = (x, y, n, room = 38) => { const step = Math.min(9, room / Math.max(1, n)); return Array.from({ length: n || 0 }, (_, i) => `<path d="M${f1(x + (i - (n - 1) / 2) * step - 2.6)} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2" stroke="var(--ink)" stroke-width="1.7" stroke-linecap="round"/>`).join(''); };
 export const pitch = (cell, { hand, scale, label } = {}) => {
   const top = 30; const row = 43; const edge = (y, f) => { const h = 88 + (y - top) / 258 * 62; return 214 - h + 2 * h * f; };
   const left = hand === 'LHB'; const pad = 0.007; let s = ''; uid += 1; const u = `hs${uid}`;
@@ -158,17 +161,17 @@ export const pitch = (cell, { hand, scale, label } = {}) => {
     for (let c = 0; c < 5; c += 1) {
       const q = cell(left ? 4 - c : c, len); const k = q ? clamp(Math.abs(q.tone), 0, 1) : 0;
       const at = [[y, c / 5 + pad, 1], [y, (c + 1) / 5 - pad, 1], [y + row, (c + 1) / 5 - pad, -1], [y + row, c / 5 + pad, -1]].map(([yy, f, d]) => `${f1(edge(yy, f))},${yy + d}`).join(' ');
-      const x = f1((edge(y, (c + 0.5) / 5) + edge(y + row, (c + 0.5) / 5)) / 2); const ink = k > 0.6 ? '#fff' : 'var(--ink)';
-      s += `<polygon points="${at}" fill="${k ? `color-mix(in oklab,var(--${q.tone > 0 ? 'good' : 'bad'}) ${Math.round(k * 92)}%,var(--mid))` : 'var(--mid)'}"/>`
-        + (q ? text(x, y + 23, q.v, `text-anchor="middle" font-weight="600" style="fill:${ink}"`, 16) + text(x, y + 38, q.sub, `text-anchor="middle" style="fill:${k > 0.6 ? '#fff' : 'var(--med)'}"`, 12.5) + outs(+x, y + 6, q.outs, ink) : '');
+      const x = f1((edge(y, (c + 0.5) / 5) + edge(y + row, (c + 0.5) / 5)) / 2);
+      s += `<polygon points="${at}" fill="${tint(q?.tone)}"/>`
+        + (q ? text(x, y + 23, q.v, `text-anchor="middle" ${INK}`, 16) + text(x, y + 38, q.sub, `text-anchor="middle" style="fill:var(--${k > 0.15 ? 'ink' : 'med'})"`, 12.5) + outs(+x, y + 6, q.outs) : '');
     }
     s += len === 1 ? text(0, y + 19, 'Back of') + text(0, y + 34, 'a length') : text(0, y + 26, LENGTH_WORDS[len]);
   }
   s += `<line x1="${f1(edge(top + row, -0.03))}" x2="${f1(edge(top + row, 1.03))}" y1="${top + row}" y2="${top + row}" stroke="var(--ink)" stroke-width="2"/>`
     + [-8, 0, 8].map((d) => `<line x1="${214 + d}" x2="${214 + d}" y1="4" y2="27" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`).join('')
     + LINE_WORDS.map((w, i) => text(f1(edge(288, ((left ? 4 - i : i) + 0.5) / 5)), 306, w, 'text-anchor="middle"')).join('');
-  const w0 = scale[0].length * 7 + 5;
-  s += `<linearGradient id="${u}"><stop stop-color="var(--bad)"/><stop offset=".5" stop-color="var(--mid)"/><stop offset="1" stop-color="var(--good)"/></linearGradient>${text(0, 14, scale[0])}<rect x="${w0}" y="6" width="46" height="9" rx="4" fill="url(#${u})"/>${text(w0 + 52, 14, scale[1])}`;
+  const w0 = scale[0].length * 7.4 + 8;
+  s += `<linearGradient id="${u}"><stop stop-color="${tint(-1)}"/><stop offset=".5" stop-color="var(--mid)"/><stop offset="1" stop-color="${tint(1)}"/></linearGradient>${text(0, 14, scale[0])}<rect x="${w0}" y="6" width="34" height="9" rx="4" fill="url(#${u})"/>${text(w0 + 40, 14, scale[1])}`;
   return svg('0 0 380 312', s, label);
 };
 export const LINES = ['WIDE_OUTSIDE_OFFSTUMP', 'OUTSIDE_OFFSTUMP', 'ON_THE_STUMPS', 'DOWN_LEG', 'WIDE_DOWN_LEG'];

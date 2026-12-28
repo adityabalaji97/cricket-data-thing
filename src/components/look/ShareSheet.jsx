@@ -46,8 +46,9 @@ const ShareSheet = ({ card, name, look, link, onClose, kind = 'venue_card' }) =>
             <div className="hs-sc">
               <i>{name}</i>
               <h2>{card.claim}</h2>
+              {card.score && <div className="hs-score"><b>{card.score[0]}</b><span>{card.score[1]}</span></div>}
               <div className="hs-pic" dangerouslySetInnerHTML={{ __html: card.svg }} />
-              {card.keys ? <div className="hs-keys">{card.keys.map((w) => <span key={w.bar || w} className={w.bar && 'bar'}>{w.bar || w}</span>)}<em>{card.note}</em></div> : <p>{card.note}</p>}
+              {card.keys ? <div className="hs-keys">{card.keys.map((w) => <span key={w.name || w} className={w.mark}>{w.name || w}</span>)}<em>{card.note}</em></div> : <p>{card.note}</p>}
               <footer><b>hindsightcricket.com</b><span>{card.sample}<br />Data: Ganjoo &amp; TechRadar, Cricsheet</span></footer>
             </div>
           </div>

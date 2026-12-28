@@ -24,7 +24,7 @@ const Match = ({ m }) => {
 };
 
 /**
- * One question and its picture. card: {id, title, svg, note, sample, claim, keys? (names, or {bar: name}), figure?, figs?, top?, rows?, points?, extra?, about?, query?, small?,
+ * One question and its picture. card: {id, title, svg, note, sample, claim, keys? (names, or {name, mark: good|bad|bar}), figure?, figs?, top?, rows?, points?, extra?, about?, query?, small?,
  * views?: [{name, svg, note}], drawings of the same thing to switch between, start?: which first}.
  */
 const Card = ({ card: given, onShare }) => {
@@ -49,7 +49,7 @@ const Card = ({ card: given, onShare }) => {
       </div>
       {card.figure && <div className="hs-fig">{card.figure}</div>}
       {card.figs && <div className="hs-figs">{card.figs.map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>}
-      {card.keys && <div className="hs-keys">{card.keys.map((k) => <span key={k.bar || k} className={k.bar && 'bar'}>{k.bar || k}</span>)}</div>}
+      {card.keys && <div className="hs-keys">{card.keys.map((k) => <span key={k.name || k} className={k.mark}>{k.name || k}</span>)}</div>}
       {/* The picture is our own markup, with everything from the data escaped (kit.js). */}
       {card.svg && <div className="hs-pic" onClick={touch} dangerouslySetInnerHTML={html} />}
       {dot && <div className="hs-dot" role="status"><span>{dot.total} in {dot.year}, {dot.won ? 'defended' : 'chased down'}</span>{dot.match_id && <Link to={`/scorecard/${dot.match_id}`}>Scorecard</Link>}</div>}

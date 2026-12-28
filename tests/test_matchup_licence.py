@@ -43,5 +43,6 @@ def test_a_shot_played_to_few_balls_has_no_share():
     rows = lambda **n: [{"shot_family": k, "balls": v} for k, v in n.items()]
     mix = matchup._shot_mix(rows(SWEEP=30, CUT=5, DRIVE=48), rows(SWEEP=330, CUT=230, DRIVE=1500), rows(SWEEP=700, CUT=400, DRIVE=5000))
     by = {r["shot"]: r for r in mix["rows"]}
-    assert by["CUT"]["share"] is None and by["SWEEP"]["share"] == 36.1 and by["SWEEP"]["more"] == [1, 1]
+    assert all(by["CUT"][k] is None for k in ("share", "balls", "runs", "wickets")) and by["SWEEP"]["balls"] == 30
+    assert by["SWEEP"]["share"] == 36.1 and by["SWEEP"]["more"] == [1, 1]
     assert matchup._shot_mix(rows(SWEEP=29), rows(SWEEP=900), rows(SWEEP=900)) is None
