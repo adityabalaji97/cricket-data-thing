@@ -565,6 +565,15 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — Home page: recent big games first (Claude Code) — live
+
+- Owner: no IPL ratings until near the IPL, no articles, big recent games instead of random leagues. Order now: ask box, Recent big
+  games, Today's Matches, What you can look up, Play, Standout Innings, the day's post if there is one, connector, one credits line.
+- `services/big_games.py` + `GET /recent-matches/big`: points for the sides, India, a close finish and how recent (its docstring has the
+  table). Results from the last five days come from ESPN's scoreboard until our balls load, under the same match ids.
+- `LookUp.jsx`: six questions, each opening a page that sat behind "More". Clicks: `landing_game`, `landing_lookup`.
+- IPL ratings show 1 March to 10 June (`ratingsInSeason`); notes stay at /notes; filters for old matches are on /scorecards.
+
 ### 2026-12-28 — What failed, and why (Claude Code) — live
 
 - `error_log` (migration 052, run before the deploy) and `services/error_log.py`: the API's 5xx answers, answers slower than

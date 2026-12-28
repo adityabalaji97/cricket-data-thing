@@ -1,4 +1,4 @@
-import { ratingsFrame, todaysPost } from '../LeadCard';
+import { ratingsFrame, ratingsInSeason, todaysPost } from '../LeadCard';
 import { currentSides, ratingsClaim } from '../TeamRatings';
 
 jest.mock('react-router-dom', () => ({ Link: () => null }), { virtual: true });
@@ -33,4 +33,10 @@ test('the auction claim names sides by city', () => {
     { team_name: 'Mumbai Indians', team_abbreviation: 'MI', current_elo: 1468, last_match_date: '2026-05-24' },
   ], 'ipl');
   expect(ratingsClaim(sides, 'ipl', 'auction')).toBe('Bengaluru go into the auction as the top-rated side. Mumbai are 2nd of 2.');
+});
+
+test('the IPL ratings show from March to the final, not in December', () => {
+  const on = (iso) => ratingsInSeason(Date.parse(iso));
+  expect([on('2026-12-28T06:00:00Z'), on('2027-02-27T06:00:00Z'), on('2027-03-01T06:00:00Z'), on('2027-05-20T06:00:00Z'), on('2027-06-20T06:00:00Z')])
+    .toEqual([false, false, true, true, false]);
 });

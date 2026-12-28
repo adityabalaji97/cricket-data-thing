@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 from database import get_session
@@ -26,6 +26,16 @@ def get_recent_matches_by_league(
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/big")
+def big_recent_games(response: Response, count: int = Query(6, ge=1, le=12), db: Session = Depends(get_session)):
+    """The recent games most visitors came for, best first (services/big_games.py), results from last night included."""
+    from services.big_games import big_games
+
+    games = big_games(db, count)
+    response.headers["Cache-Control"] = "public, max-age=60, s-maxage=600, stale-while-revalidate=86400"
+    return {"games": games}
 
 
 @router.get("/discover")
