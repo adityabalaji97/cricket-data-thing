@@ -565,6 +565,11 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — Batter v bowler keeps to the tracking licence (Claude Code) — live
+
+**Done:** `GET /matchup` gave line, length and zone groups of under 6 balls, and the page printed them. `services/matchup.py` now drops them with `tracking_guard.floor_groups`, as the query builder does, and hides false shots for a pair with under 6 balls (`MATCHUP_VERSION` m3). `MatchupView.jsx` draws only cells of 6+.
+**Verified:** `tests/test_matchup_licence.py`; three pairs built on production read-only: only the small groups go, every other field is the same. Player profiles checked: already 15+ balls a cell. Not a golden endpoint.
+
 ### 2026-12-28 — The last 8 count wickets (Claude Code) — live
 
 A player's last 8 T20s are coloured by win chance added (2 points either side is level), not runs above par, which left wickets out:

@@ -151,7 +151,8 @@ const UsualCard = ({ d, A, B }) => {
 
 /** Where the bowler pitched it to him: balls, and his strike rate, in each line and length; outs as dots. */
 const PitchMapCard = ({ d, A, B }) => {
-  const by = useMemo(() => Object.fromEntries((d.cells || []).map((c) => [`${c.line}|${c.length}`, c])), [d.cells]);
+  // Tracking is shared for groups of six or more balls only (services/tracking_guard.py): the API leaves smaller cells out.
+  const by = useMemo(() => Object.fromEntries((d.cells || []).filter((c) => c.balls >= CELL_MIN).map((c) => [`${c.line}|${c.length}`, c])), [d.cells]);
   const lengths = LENGTHS.filter((l) => LINES.some((ln) => by[`${ln}|${l}`]));
   const tagged = (d.cells || []).reduce((t, c) => t + c.balls, 0);
   if (!lengths.length || tagged < 20) return null;
@@ -161,7 +162,7 @@ const PitchMapCard = ({ d, A, B }) => {
     <ProfileCard id="pitch" title={`Where ${call(d.bowler)} bowled to him`} player={`${d.batter} v ${d.bowler}`}
       note={null}>
       <Box component="svg" viewBox={`0 0 ${W} ${H}`} role="img" sx={{ width: '100%' }}
-        aria-label={(d.cells || []).map((c) => `${LENGTH_NAMES[c.length] || c.length} ${c.line}: ${c.runs} off ${c.balls}`).join('; ')}>
+        aria-label={Object.values(by).map((c) => `${LENGTH_NAMES[c.length] || c.length} ${c.line}: ${c.runs} off ${c.balls}`).join('; ')}>
         {lengths.map((l, i) => (
           <text key={l} x={L - 8} y={24 + i * ch + ch / 2 + 2} textAnchor="end" style={{ fontFamily: fonts.body, fontSize: 11, fill: colors.textMed }}>{LENGTH_NAMES[l]}</text>
         ))}
@@ -194,7 +195,7 @@ const PitchMapCard = ({ d, A, B }) => {
         ))}
       </Box>
       <Legend items={[[`Faster than his ${Math.round(sr)}`, A], ['Slower', B], ['Out', colors.red]]} />
-      <Box sx={{ fontSize: 11.5, color: colors.textLo }}>{`Runs/balls in each cell · ${tagged} of ${d.overall.balls} balls tracked · faded under ${CELL_MIN} balls`}</Box>
+      <Box sx={{ fontSize: 11.5, color: colors.textLo }}>{`Runs/balls in each cell · blank under ${CELL_MIN} balls`}</Box>
     </ProfileCard>
   );
 };
@@ -205,7 +206,7 @@ const WheelCard = ({ d, A, B }) => {
   return (
     <ProfileCard id="scoring" title={`Where he scores off ${call(d.bowler)}`} player={`${d.batter} v ${d.bowler}`}>
       <ScoringWheel zones={d.zones} hand={d.hand} strikeRate={d.overall.strike_rate} faster={A} slower={B} />
-      <Box sx={{ fontSize: 11.5, color: colors.textLo }}>{`Share of runs by area (${d.hand === 'LHB' ? 'left' : 'right'}-handed)`}</Box>
+      <Box sx={{ fontSize: 11.5, color: colors.textLo }}>{`Share of runs by area (${d.hand === 'LHB' ? 'left' : 'right'}-handed), areas with ${CELL_MIN}+ balls`}</Box>
     </ProfileCard>
   );
 };
