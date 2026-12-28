@@ -520,6 +520,7 @@ const TopPerformers = ({ data, onSelect }) => (
 );
 
 const hasImpact = (innings) => innings.batting.some((row) => row.impact != null);
+const Impact = ({ value }) => <i className={impactClass(value)}>{value != null ? signed(value) : ''}</i>;
 const impactClass = (value) => (value == null ? '' : value >= 0 ? 'impact-pos' : 'impact-neg');
 
 const FullInnings = ({ data, innings }) => (
@@ -560,9 +561,9 @@ const BattingBreakdownScreen = ({ data, innings, searchParams, setSearchParams }
       <ScreenHeader
         kicker={`${innings.batting_team} innings - Scorecard`}
         title={<>{innings.batting_team} <span style={{ color: getAccent(data, innings.batting_team) }}>{innings.score.runs}/{innings.score.wickets}</span></>}
-        subtitle="Tap a batter for their ball-by-ball breakdown"
+        subtitle={`Tap a batter for their innings, split five ways.${hasImpact(innings) ? ' Impact is the runs they added to the projected total.' : ''}`}
       />
-      <div className="scorecard-row-header batting"><span>BATTER</span><span>R</span><span>B</span><span>SR</span></div>
+      <div className={`scorecard-row-header batting${hasImpact(innings) ? ' with-impact' : ''}`}><span>BATTER</span><span>R</span><span>B</span><span>SR</span>{hasImpact(innings) && <span>Impact</span>}</div>
       <div className="accordion-list">
         {innings.batting.map((player) => (
           <BatterAccordionRow
@@ -597,9 +598,9 @@ const BowlingBreakdownScreen = ({ data, innings, searchParams, setSearchParams }
       <ScreenHeader
         kicker={`${innings.bowling_team} bowling`}
         title={<>{innings.bowling_team} <span style={{ color: getAccent(data, innings.bowling_team) }}>bowling</span></>}
-        subtitle="Tap a bowler for their ball-by-ball breakdown"
+        subtitle={`Tap a bowler for their spell, split five ways.${hasImpact(innings) ? ' Impact is the runs they took off the projected total.' : ''}`}
       />
-      <div className="scorecard-row-header bowling"><span>BOWLER</span><span>O</span><span>R</span><span>W</span></div>
+      <div className={`scorecard-row-header bowling${hasImpact(innings) ? ' with-impact' : ''}`}><span>BOWLER</span><span>O</span><span>R</span><span>W</span>{hasImpact(innings) && <span>Impact</span>}</div>
       <div className="accordion-list">
         {innings.bowling.map((player) => (
           <BowlerAccordionRow
@@ -635,9 +636,10 @@ const ScreenHeader = ({ kicker, title, subtitle }) => (
 
 const BatterAccordionRow = ({ data, innings, player, open, lens, onToggle, onLens, onCrossLink }) => (
   <article id={`batter-${innings.innings}-${player.id}`} className="scorecard-accordion-row">
-    <button type="button" className="accordion-trigger batting" onClick={onToggle}>
+    <button type="button" className={`accordion-trigger batting${hasImpact(innings) ? ' with-impact' : ''}`} aria-expanded={open} onClick={onToggle}>
       <span className="player-name">{player.name}<small>{player.dismissal}</small></span>
       <b>{player.runs}</b><em>{player.balls}</em><strong>{player.strike_rate}</strong>
+      {hasImpact(innings) && <Impact value={player.impact} />}
       <span className={`row-chevron ${open ? 'open' : ''}`} aria-hidden="true" />
     </button>
     {open && (
@@ -655,9 +657,10 @@ const BatterAccordionRow = ({ data, innings, player, open, lens, onToggle, onLen
 
 const BowlerAccordionRow = ({ data, innings, player, open, lens, onToggle, onLens, onCrossLink }) => (
   <article id={`bowler-${innings.innings}-${player.id}`} className="scorecard-accordion-row">
-    <button type="button" className="accordion-trigger bowling" onClick={onToggle}>
+    <button type="button" className={`accordion-trigger bowling${hasImpact(innings) ? ' with-impact' : ''}`} aria-expanded={open} onClick={onToggle}>
       <span className="player-name">{player.name}<small>{player.style || 'Bowler'}</small></span>
       <b>{player.overs}</b><em>{player.runs}</em><strong>{player.wickets}</strong>
+      {hasImpact(innings) && <Impact value={player.impact} />}
       <span className={`row-chevron ${open ? 'open' : ''}`} aria-hidden="true" />
     </button>
     {open && (

@@ -565,7 +565,16 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-28 — The page that zoomed, and "in Australia" (Claude Code) — built, not live
+### 2026-12-28 — Impact on the scorecard tabs, and a team sheet for the fantasy 11 (Claude Code) — live
+
+**Done:** the scorecard's Batting and Bowling tabs show each player's Impact beside their figures (`MatchScorecardPage.jsx`).
+It was already in the data. Matches without it (ODIs, Tests) look as before. The fantasy picker (`PickPage.jsx`) shows the 11 as
+a team sheet: a line a player, Impact as a bar from zero, price, tap to drop. A phone keeps the small grid while picking, so the
+player list stays close, and gets the sheet at 11; a wide screen has the sheet throughout. Website only, no migration.
+**Verified:** website tests (one old failure, `FantasyPlanner.test.jsx`, also on main); T20, ODI and Test scorecards at 390, 360
+and 1280px; filling, dropping from deep in the list and picking the 11th at 390 and 360px without the list jumping.
+
+### 2026-12-28 — The page that zoomed, and "in Australia" (Claude Code) — live
 
 - iPhones zoom in on a text box under 16px and stay there (the ask box was 15.5px, the follow-up 14.5px). One rule in `src/index.css`
   holds every box on a touch screen to 16px or more.

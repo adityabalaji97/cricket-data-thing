@@ -238,3 +238,35 @@ test('a dropped player is one tap from coming back, and a refusal goes when you 
   fireEvent.click(screen.getByText('Bowlers'));
   expect(screen.getByRole('status')).not.toHaveTextContent('Dear Star');
 });
+
+describe('the team sheet', () => {
+  const media = window.matchMedia;
+  const screenIs = (phone) => { window.matchMedia = () => ({ matches: phone, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }); };
+  beforeEach(() => { window.scrollTo = jest.fn(); });
+  afterEach(() => { window.matchMedia = media; });
+
+  test('a phone keeps the small grid until there are 11, and goes back to it when one is dropped', async () => {
+    screenIs(true);
+    localStorage.setItem(DRAFT, JSON.stringify(ELEVEN.slice(0, 10)));
+    render(<PickPage />);
+    await headline('Pick 1 more');
+    expect(screen.queryByLabelText('Your 11')).toBeNull();
+    fireEvent.click(screen.getByText('Fill the rest'));
+    await headline('Your 11 is ready');
+    expect(screen.getByLabelText('Your 11')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/^Drop Man Number3, Impact −3, 8.0 credits/));
+    await headline('Pick 1 more');
+    expect(screen.queryByLabelText('Your 11')).toBeNull();
+  });
+
+  test('a wide screen shows the sheet from the start, with open lines that go to the right role', async () => {
+    screenIs(false);
+    localStorage.setItem(DRAFT, JSON.stringify([15, 1]));
+    render(<PickPage />);
+    await headline('Pick 9 more');
+    expect(screen.getByLabelText('Your 11').querySelectorAll('button')).toHaveLength(11);
+    expect(screen.getByText('Impact between them')).toHaveTextContent('+4 Impact between them');
+    fireEvent.click(screen.getByLabelText('Choose an all-rounder'));
+    expect(screen.getByRole('button', { name: /^All-rounders/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
