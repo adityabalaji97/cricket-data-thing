@@ -355,13 +355,23 @@ jobs:
           from sqlalchemy import create_engine, text
           url = os.environ["DATABASE_URL"].replace("postgres://", "postgresql://", 1)
           with create_engine(url).begin() as c:
-              for table in ("app_events", "mcp_call_log"):
+              for table in ("app_events", "mcp_call_log", "error_log"):
                   n = c.execute(text(f"DELETE FROM {table} WHERE ts < now() - interval '90 days'")).rowcount
                   print(f"{table}: pruned {n}")
           PY
 
       # Weekly adoption check-in (growth plan): on Mondays the usage report lands on this run's
       # summary page in the Actions tab.
+      - name: What failed for visitors in the last day
+        if: always()
+        run: |
+          {
+            echo '## What failed for visitors in the last day'
+            echo '```'
+            python scripts/usage_report.py --errors 1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Weekly usage report (Mondays)
         if: always()
         run: |

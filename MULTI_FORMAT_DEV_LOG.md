@@ -565,6 +565,16 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — What failed, and why (Claude Code) — live
+
+- `error_log` (migration 052, run before the deploy) and `services/error_log.py`: the API's 5xx answers, answers slower than
+  Heroku's 30 s, and pages or queries that failed in the background. Never a page still being built, a 4xx, or who asked.
+- The connector's `mcp_call_log` rows carry the reason (`error`) and how the query was grouped, ranked and in which format.
+- The browser sends `client_error` (`src/utils/reportErrors.js`): a broken page, an uncaught error, a request that got no answer.
+- `python scripts/usage_report.py --errors 7 --examples` lists them, one row a fault. The nightly job prints the last day's
+  (no examples: the repo is public), and the weekly report the last week's. 90 days are kept.
+- A failed query's answer no longer carries its SQL.
+
 ### 2026-12-28 — Team pages that never opened (Claude Code) — live
 
 - 13 of 21 team pages tried on the live site answered 503 and most kept doing so. The usual batting order's `bat_pos` CTE was run

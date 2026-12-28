@@ -39,6 +39,25 @@ _PEOPLE_7D = f"""
 """
 
 
+def recent_errors(db: Session, days: int = 7, limit: int = 40) -> List[Dict[str, Any]]:
+    """What failed for people, one row a fault, most often first: on the API, in pages built in the background, in the
+    connector (its caller's mistakes too: a tool that invites them is worth fixing), in a typed question's query, and in
+    the browser. `times` for the API stops at services/error_log.PER_HOUR an hour."""
+    parts = ["""
+        SELECT 'connector' AS source, tool AS place, COALESCE(error, outcome) AS error, ts, args::text AS example, client AS who
+        FROM mcp_call_log WHERE outcome <> 'ok'""", """
+        SELECT 'question', 'typed question', COALESCE(run_error, run_status), created_at::timestamptz, query_text, NULL
+        FROM nl_query_log WHERE run_status = 'error'""", """
+        SELECT 'browser', split_part(path, '?', 1), props->>'error', ts, path, anon_id FROM app_events WHERE event = 'client_error'"""]
+    if _has_table(db, "error_log"):
+        parts.append("SELECT source, place, error, ts, detail::text, NULL FROM error_log")
+    return [dict(r) for r in db.execute(text(f"""
+        SELECT source, place, error, COUNT(*) AS times, COUNT(DISTINCT who) AS visitors, MAX(ts) AS last,
+               (ARRAY_AGG(example ORDER BY ts DESC))[1] AS example
+        FROM ({' UNION ALL '.join(parts)}) x WHERE ts >= now() - make_interval(days => :days)
+        GROUP BY 1, 2, 3 ORDER BY times DESC, last DESC LIMIT :limit"""), {"days": days, "limit": limit}).mappings().all()]
+
+
 def build_usage_report(db: Session, weeks: int = 8) -> Dict[str, Any]:
     """Week-by-week adoption: web users and actions, games, NL searches, connector usage, and
     Notes reach (note views, embeds on other sites, packs posted and the visits they bring)."""
@@ -178,5 +197,6 @@ def build_usage_report(db: Session, weeks: int = 8) -> Dict[str, Any]:
             by_week[week].update(row)
     return {
         "weeks": [{"week": week, **values} for week, values in sorted(by_week.items(), reverse=True)],
-        "last_7_days": {"top_pages": top_pages, "referrers": referrers, "countries": countries},
+        "last_7_days": {"top_pages": top_pages, "referrers": referrers, "countries": countries,
+                        "errors": recent_errors(db)},
     }

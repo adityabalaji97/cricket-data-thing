@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { colors, fonts } from '../../theme/hindsightDark';
 import { CHUNK_ERROR } from '../../utils/lazyWithRetry';
+import { reportError } from '../../utils/reportErrors';
 
 // Around the lazily loaded pages (landing plan L6): if a page's code can't load (offline, or a stale chunk after a
 // deploy that one reload didn't fix), say so with a Reload button instead of leaving an empty page. A page that loaded and
@@ -18,6 +19,7 @@ class ChunkErrorBoundary extends React.Component {
 
   componentDidCatch(error) {
     console.error('Page failed:', error);
+    reportError('page', error);
   }
 
   componentDidUpdate(prev) {

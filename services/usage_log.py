@@ -29,8 +29,13 @@ _FLUSH_SECONDS = 2.0
 
 _INSERTS = {
     "mcp": (
-        "INSERT INTO mcp_call_log (tool, outcome, ms, client, caller_hash, session_hash, is_owner, args) "
-        "VALUES (%(tool)s, %(outcome)s, %(ms)s, %(client)s, %(caller_hash)s, %(session_hash)s, %(is_owner)s, %(args)s)"
+        "INSERT INTO mcp_call_log (tool, outcome, ms, client, caller_hash, session_hash, is_owner, args, error) "
+        "VALUES (%(tool)s, %(outcome)s, %(ms)s, %(client)s, %(caller_hash)s, %(session_hash)s, %(is_owner)s, %(args)s, %(error)s)"
+    ),
+    # What failed on the API (services/error_log.py).
+    "error": (
+        "INSERT INTO error_log (source, place, status, error, ms, detail) "
+        "VALUES (%(source)s, %(place)s, %(status)s, %(error)s, %(ms)s, %(detail)s)"
     ),
     "jev": (
         "INSERT INTO jev_usage_log (source, questions, input_tokens, output_tokens, ms, ok) "
@@ -111,11 +116,11 @@ def log_jev_call(questions: int, input_tokens: Optional[int], output_tokens: Opt
 
 
 def log_mcp_call(tool: str, outcome: str, ms: int, client: str, forwarded_for: Optional[str], args: Dict[str, Any],
-                 session_id: Optional[str] = None, is_owner: bool = False) -> None:
+                 session_id: Optional[str] = None, is_owner: bool = False, error: Optional[str] = None) -> None:
     enqueue("mcp", {
         "tool": tool[:48], "outcome": outcome[:16], "ms": ms, "client": (client or "")[:80],
         "caller_hash": caller_hash(forwarded_for), "session_hash": session_hash(session_id), "is_owner": bool(is_owner),
-        "args": json.dumps(args, default=str),
+        "args": json.dumps(args, default=str), "error": error,
     })
 
 
