@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-28 — Team pages that never opened (Claude Code) — built, not live
+### 2026-12-28 — Team pages that never opened (Claude Code) — live
 
 - 13 of 21 team pages tried on the live site answered 503 and most kept doing so. The usual batting order's `bat_pos` CTE was run
   again for every ball when Postgres expected one row (Seattle Orcas 38 s, over the 25 s limit), and one build runs at a time, so
