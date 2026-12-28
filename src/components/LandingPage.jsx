@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -12,26 +12,21 @@ import { Link, useNavigate } from 'react-router-dom';
 import SearchIcon from '@mui/icons-material/Search';
 import MenuIcon from '@mui/icons-material/Menu';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
 import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import XIcon from '@mui/icons-material/X';
 import config from '../config';
-import { siteOrigin } from './ui/ChartExportButton';
 import { fetchTestDay, fetchUpcomingMatches, localStart, routePreview, testDayLabel } from '../data/iplSchedule';
 import ExploreMenu from './nav/ExploreMenu';
 import MiniWagonWheel from './MiniWagonWheel';
 import { getTeamColor, readableOnDark } from '../utils/teamColors';
 import SearchBar from './search/SearchBar';
 import { colors as dark, fonts } from '../theme/hindsightDark';
-import { useFormat } from '../context/FormatContext';
 import playerProfileUrl from '../utils/playerProfileUrl';
-import { noteDateLabel, previewPassed } from '../utils/noteDates';
 import AskHero from './landing/AskHero';
 import { Kicker, SectionHeader, chipSx, monoSx, sectionTitleSx } from './landing/sectionKit';
-import TeamRatings from './landing/TeamRatings';
 import LeadCard from './landing/LeadCard';
+import BigGames from './landing/BigGames';
+import LookUp from './landing/LookUp';
 import { TAGLINE } from '../brand';
 import AuctionBanner from './auction/AuctionBanner';
 
@@ -58,21 +53,6 @@ const C = {
   red: dark.red,
 };
 
-const DATE_OPTIONS = [
-  { value: 'all', label: 'All time', mobileLabel: 'All' },
-  { value: '7', label: 'Last 7 days', mobileLabel: '7 days' },
-  { value: '30', label: 'Last 30 days', mobileLabel: '30 days' },
-  { value: '90', label: 'Last 3 months', mobileLabel: '3 months' },
-];
-
-
-const toDateLabel = (value) => {
-  if (!value) return '';
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
 const routeTeam = (team, test = false) => `/team?team=${encodeURIComponent(team || '')}${test ? '&format=TEST' : ''}&autoload=true`;
 const routePlayer = (player) => `/player?name=${encodeURIComponent(player || '')}&autoload=true`;
 const scrollTrack = (ref, direction) => {
@@ -83,15 +63,6 @@ const scrollTrack = (ref, direction) => {
     behavior: 'smooth',
   });
 };
-
-const flattenRecentMatches = (data) => {
-  if (!data) return [];
-  if (Array.isArray(data.matches)) return data.matches;
-  return (data.groups || []).flatMap((group) => group.matches || []);
-};
-
-
-
 
 const CarouselButtons = ({ trackRef, hide }) => {
   if (hide) return null;
@@ -126,89 +97,6 @@ const carouselSx = {
   px: { xs: 0.5, md: 0 },
   '&::-webkit-scrollbar': { height: 5 },
   '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.12)', borderRadius: 999 },
-};
-
-const LandingDropdown = ({ id, label, value, options, onChange, openDropdown, setOpenDropdown, compact }) => {
-  const selected = options.find((item) => item.value === value) || options[0];
-  const display = compact ? (selected?.mobileLabel || selected?.label) : `${label} ${selected?.label || ''}`;
-  const open = openDropdown === id;
-
-  return (
-    <Box sx={{ position: 'relative', minWidth: compact ? 0 : 154, flex: compact ? 1 : '0 0 auto' }}>
-      <Button
-        type="button"
-        onClick={() => setOpenDropdown(open ? null : id)}
-        endIcon={<KeyboardArrowDownIcon sx={{ fontSize: 17 }} />}
-        sx={{
-          justifyContent: 'space-between',
-          width: '100%',
-          minHeight: 44,
-          px: compact ? 1 : 1.3,
-          borderRadius: 2,
-          color: C.mid,
-          bgcolor: C.surface,
-          border: `1px solid ${open ? 'rgba(182,242,74,0.45)' : C.hairlineStrong}`,
-          fontFamily: fonts.mono,
-          fontSize: 12,
-          overflow: 'hidden',
-          '& .MuiButton-endIcon': { ml: 0.5 },
-          '&:hover': { bgcolor: C.raised, borderColor: 'rgba(182,242,74,0.35)' },
-        }}
-      >
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {display}
-        </Box>
-      </Button>
-      {open && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            left: 0,
-            minWidth: compact ? '100%' : 220,
-            maxHeight: 300,
-            overflowY: 'auto',
-            zIndex: 45,
-            p: 0.5,
-            bgcolor: C.muted,
-            border: `1px solid ${C.hairlineStrong}`,
-            borderRadius: 2,
-            boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
-          }}
-        >
-          {options.map((option) => (
-            <Box
-              key={option.value}
-              component="button"
-              type="button"
-              onClick={() => {
-                onChange(option.value);
-                setOpenDropdown(null);
-              }}
-              sx={{
-                width: '100%',
-                display: 'block',
-                textAlign: 'left',
-                border: 0,
-                borderRadius: 1.3,
-                px: 1.1,
-                py: 1,
-                cursor: 'pointer',
-                color: option.value === value ? C.lime : C.mid,
-                bgcolor: option.value === value ? 'rgba(182,242,74,0.08)' : 'transparent',
-                fontFamily: fonts.body,
-                fontWeight: option.value === value ? 700 : 500,
-                fontSize: 13,
-                '&:hover': { bgcolor: C.raised },
-              }}
-            >
-              {option.label}
-            </Box>
-          ))}
-        </Box>
-      )}
-    </Box>
-  );
 };
 
 const TopBar = ({ navOpen, setNavOpen, isMobile, hideExplore = false }) => {
@@ -607,213 +495,6 @@ const outlineButtonSx = {
 
 
 
-const RecentMatchesSection = ({
-  data,
-  loading,
-  error,
-  onRetry,
-  activeCompetition,
-  setActiveCompetition,
-  teamFilter,
-  setTeamFilter,
-  dateFilter,
-  setDateFilter,
-  openDropdown,
-  setOpenDropdown,
-  isMobile,
-}) => {
-  const trackRef = useRef(null);
-  const matches = useMemo(() => flattenRecentMatches(data), [data]);
-  const competitionOptions = useMemo(() => {
-    const source = data?.filter_options?.competitions || data?.filters || [];
-    return source.map((item) => ({
-      value: item.key,
-      label: item.label,
-      mobileLabel: item.label,
-      latest_date: item.latest_date,
-    }));
-  }, [data]);
-  const teamOptions = useMemo(() => {
-    const source = data?.filter_options?.teams || data?.team_filters || [];
-    const seen = new Set();
-    return [
-      { value: 'all', label: 'All teams', mobileLabel: 'All teams' },
-      ...source
-        .filter((item) => item.value && !seen.has(item.value) && seen.add(item.value))
-        .map((item) => ({ value: item.value, label: item.label || item.value, mobileLabel: item.label || item.value })),
-    ];
-  }, [data]);
-  const selectedCompetition = activeCompetition || competitionOptions[0]?.value || 'all';
-  const narrowed = teamFilter !== 'all' || dateFilter !== 'all';
-
-  return (
-    <Box component="section" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
-      <SectionHeader
-        title="Recent Matches"
-        subtitle={`${matches.length} matches - filter by team, competition & recency`}
-        action={<CarouselButtons trackRef={trackRef} hide={isMobile || loading || matches.length < 2} />}
-      />
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.7, flexWrap: isMobile ? 'nowrap' : 'wrap' }}>
-        <LandingDropdown
-          id="team"
-          label="Team"
-          value={teamFilter}
-          options={teamOptions}
-          onChange={setTeamFilter}
-          openDropdown={openDropdown}
-          setOpenDropdown={setOpenDropdown}
-          compact={isMobile}
-        />
-        <LandingDropdown
-          id="comp"
-          label="Competition"
-          value={selectedCompetition}
-          options={competitionOptions.length ? competitionOptions : [{ value: 'all', label: 'All' }]}
-          onChange={setActiveCompetition}
-          openDropdown={openDropdown}
-          setOpenDropdown={setOpenDropdown}
-          compact={isMobile}
-        />
-        <LandingDropdown
-          id="date"
-          label="When"
-          value={dateFilter}
-          options={DATE_OPTIONS}
-          onChange={setDateFilter}
-          openDropdown={openDropdown}
-          setOpenDropdown={setOpenDropdown}
-          compact={isMobile}
-        />
-        {narrowed && !isMobile && (
-          <Button
-            type="button"
-            onClick={() => {
-              setTeamFilter('all');
-              setDateFilter('all');
-            }}
-            sx={{
-              color: C.lime,
-              border: `1px solid rgba(182,242,74,0.35)`,
-              borderRadius: 2,
-              height: 44,
-              px: 1.3,
-              fontFamily: fonts.mono,
-              fontSize: 12,
-            }}
-          >
-            Clear filters
-          </Button>
-        )}
-      </Box>
-      {loading ? (
-        <LoadingCard label="Loading recent matches..." />
-      ) : error ? (
-        <ErrorCard label="Couldn't load recent matches." onRetry={onRetry} />
-      ) : matches.length ? (
-        <Box ref={trackRef} sx={carouselSx}>
-          {matches.map((match) => <RecentMatchTile key={match.match_id} match={match} />)}
-        </Box>
-      ) : (
-        <EmptyCard
-          label="No scorecards match these filters."
-          actionLabel="Reset"
-          onAction={() => {
-            setTeamFilter('all');
-            setDateFilter('all');
-            setActiveCompetition('all');
-          }}
-        />
-      )}
-    </Box>
-  );
-};
-
-const RecentMatchTile = ({ match }) => {
-  const winner = match.winner || '';
-  const winnerColor = readableOnDark(getTeamColor(winner) || C.lime);
-  const team1Won = winner && [match.team1, match.team1_full].some((team) => String(team || '').toLowerCase() === winner.toLowerCase());
-  const team2Won = winner && [match.team2, match.team2_full].some((team) => String(team || '').toLowerCase() === winner.toLowerCase());
-
-  return (
-    <Box
-      sx={{
-        scrollSnapAlign: 'start',
-        flex: '0 0 auto',
-        width: { xs: 234, md: 252 },
-        minHeight: 230,
-        p: 1.45,
-        borderRadius: 2.5,
-        bgcolor: C.surface,
-        border: `1px solid ${C.hairline}`,
-        borderLeft: `4px solid ${winnerColor}`,
-      }}
-    >
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 1.4 }}>
-        <Typography sx={{ ...chipSx, maxWidth: '58%' }}>{match.competition_abbr || match.competition_display || match.competition}</Typography>
-        <Typography sx={{ ...monoSx, color: C.low }}>{toDateLabel(match.date)}</Typography>
-      </Box>
-      <ScoreRow team={match.team1} score={match.innings1_score || match.team1_score} winner={team1Won} />
-      <ScoreRow team={match.team2} score={match.innings2_score || match.team2_score} winner={team2Won} />
-      <Box sx={{ height: '1px', bgcolor: C.hairline, my: 1.35 }} />
-      <Typography
-        component={Link}
-        to={`/scorecard/${match.match_id}`}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 0.75,
-          minHeight: 44,
-          color: C.mid,
-          fontFamily: fonts.body,
-          fontSize: 13,
-          lineHeight: 1.25,
-          fontWeight: 600,
-          textDecoration: 'none',
-          '&:hover': { color: C.lime },
-        }}
-      >
-        <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: winnerColor, flexShrink: 0 }} />
-        {match.result_text || (winner ? `${winner} won` : 'Result unavailable')}
-      </Typography>
-      <Typography sx={{ color: C.low, fontFamily: fonts.body, fontSize: 12, lineHeight: 1.25, minHeight: 32, mt: 0.4 }}>
-        {match.venue || 'Venue unavailable'}
-      </Typography>
-      <Button component={Link} to={`/scorecard/${match.match_id}`} fullWidth sx={outlineButtonSx}>
-        Scorecard
-      </Button>
-    </Box>
-  );
-};
-
-const ScoreRow = ({ team, score, winner }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-    <Typography component={Link} to={routeTeam(team)} sx={{
-      color: winner ? C.lime : C.mid,
-      fontFamily: fonts.display,
-      fontWeight: winner ? 700 : 600,
-      fontSize: 16,
-      lineHeight: 1,
-      display: 'inline-flex',
-      alignItems: 'center',
-      minHeight: 44,
-      textDecoration: 'none',
-      '&:hover': { color: C.lime },
-    }}>
-      {team}
-    </Typography>
-    <Typography sx={{
-      color: winner ? C.lime : C.soft,
-      fontFamily: fonts.display,
-      fontWeight: winner ? 700 : 600,
-      fontSize: 14,
-      fontVariantNumeric: 'tabular-nums',
-      whiteSpace: 'nowrap',
-    }}>
-      {score || '-'}
-    </Typography>
-  </Box>
-);
-
 const FeaturedInningsSection = ({ innings, loading, error, onRetry, isMobile }) => {
   const trackRef = useRef(null);
   return (
@@ -877,57 +558,6 @@ const FeaturedInningsSection = ({ innings, loading, error, onRetry, isMobile }) 
   );
 };
 
-const LEAGUE_COUNTS_PREVIEW = 10;
-
-const LeagueCountsSection = ({ stats, showLeagueCounts = false }) => {
-  // A health check, not a headline: the biggest ten competitions, the other ~50 on request.
-  const [showAll, setShowAll] = useState(false);
-  if (!showLeagueCounts) return null;
-  const items = Object.values(stats || {}).sort((a, b) => (b.match_count || 0) - (a.match_count || 0));
-  if (!items.length) return null;
-  const visible = showAll ? items : items.slice(0, LEAGUE_COUNTS_PREVIEW);
-
-  return (
-    <Box component="section" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
-      <Kicker>Pipeline</Kicker>
-      <Typography sx={{ ...sectionTitleSx, fontSize: { xs: 17, md: 20 } }}>League Match Counts</Typography>
-      <Typography sx={{ color: C.soft, mt: 0.6, mb: 1.8, fontFamily: fonts.body, fontSize: 13 }}>
-        Ingested match totals per competition - data-pipeline health check
-      </Typography>
-      <Box sx={{
-        display: 'grid',
-        gridTemplateColumns: { xs: 'repeat(2, minmax(0,1fr))', md: 'repeat(4, minmax(0,1fr))', lg: 'repeat(5, minmax(0,1fr))' },
-        gap: 1,
-      }}>
-        {visible.map((item) => (
-          <Box key={item.competition_key || item.competition} sx={{ p: 1.35, bgcolor: C.muted, border: `1px solid ${C.hairline}`, borderRadius: 2 }}>
-            <Typography sx={{ color: C.mid, fontFamily: fonts.display, fontWeight: 700, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {item.competition_display || item.competition}
-            </Typography>
-            <Typography sx={{ color: C.hi, fontFamily: fonts.display, fontWeight: 700, fontSize: 24, fontVariantNumeric: 'tabular-nums', lineHeight: 1.05, mt: 0.7 }}>
-              {(item.match_count || 0).toLocaleString()}
-            </Typography>
-            <Typography sx={{ color: C.low, fontFamily: fonts.mono, fontSize: 12, mt: 0.5 }}>
-              latest {toDateLabel(item.latest_date)}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
-      {items.length > LEAGUE_COUNTS_PREVIEW && (
-        <Box
-          component="button"
-          type="button"
-          onClick={() => setShowAll((prev) => !prev)}
-          sx={{ mt: 1.25, minHeight: 44, px: 1.5, bgcolor: 'transparent', color: C.lime, border: `1px solid ${C.hairlineStrong}`, borderRadius: 2, fontFamily: fonts.mono, fontSize: 12, cursor: 'pointer' }}
-        >
-          {showAll ? 'Show fewer' : `Show all ${items.length}`}
-        </Box>
-      )}
-    </Box>
-  );
-};
-
-// One line where the connector block used to be: the setup lives on /connect.
 const ConnectRow = () => (
   <Box
     component={Link}
@@ -944,88 +574,13 @@ const ConnectRow = () => (
   </Box>
 );
 
-const CreditsSection = () => {
-  const year = new Date().getFullYear();
-  return (
-    <Box component="section" sx={{ borderTop: `1px solid ${C.hairline}`, pt: { xs: 2.6, md: 3.3 }, pb: 2 }}>
-      <Kicker>Thanks</Kicker>
-      <Typography sx={sectionTitleSx}>Credits & Acknowledgements</Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 1.3, mt: 1.8 }}>
-        <CreditCard title="Data sources">
-          <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13, mb: 0.4 }}>Ball-by-ball tracking</Typography>
-          <CreditLink href="https://x.com/himganj153">Himanish Ganjoo &amp; TechRadar</CreditLink>
-          <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13, mb: 0.4, mt: 0.6 }}>Scorecards</Typography>
-          <CreditLink href="https://cricsheet.org/">Cricsheet.org</CreditLink>
-          <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13, mb: 0.4, mt: 0.6 }}>Player information</Typography>
-          <CreditLink href="https://cricmetric.com/">Cricmetric</CreditLink>
-        </CreditCard>
-        <CreditCard title="Inspiration">
-          {['@prasannalara', '@cricketingview', '@IndianMourinho', '@himganj153', '@randomcricstat', '@kaustats', '@cricviz', '@ajarrodkimber'].map((handle) => (
-            <CreditChip key={handle} href={`https://x.com/${handle.slice(1)}`}>{handle}</CreditChip>
-          ))}
-        </CreditCard>
-        <CreditCard title="Development">
-          <Typography sx={{ color: C.mid, fontFamily: fonts.body, fontSize: 13, mb: 1.2 }}>
-            Claude and ChatGPT for Vibe Coding my way through this project.
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            <CreditChip href="https://github.com/adityabalaji97/cricket-data-thing" icon={<GitHubIcon sx={{ fontSize: 14 }} />}>GitHub</CreditChip>
-            <CreditChip href="https://x.com/maybe_eybe" icon={<XIcon sx={{ fontSize: 13 }} />}>@maybe_eybe</CreditChip>
-          </Box>
-          <Typography sx={{ color: C.low, fontFamily: fonts.mono, fontSize: 12, mt: 1.4 }}>
-            Hindsight (c) {year}
-          </Typography>
-        </CreditCard>
-      </Box>
+// The sources by name, as they must be on every page; everyone else thanked is on /credits.
+const CreditsLine = () => (
+  <Box component="footer" sx={{ borderTop: `1px solid ${C.hairline}`, pt: 2, color: C.soft, fontFamily: fonts.body, fontSize: 13, lineHeight: 1.5 }}>
+    Ball-by-ball tracking: Himanish Ganjoo &amp; TechRadar. Scorecards: Cricsheet. Player information: Cricmetric.
+    <Box component={Link} to="/credits" sx={{ display: 'flex', alignItems: 'center', minHeight: 44, color: C.lime, fontWeight: 600, textDecoration: 'none' }}>
+      Credits and thanks ›
     </Box>
-  );
-};
-
-const CreditCard = ({ title, children }) => (
-  <Box sx={{ p: 1.6, bgcolor: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 2.4 }}>
-    <Typography sx={{ color: C.hi, fontFamily: fonts.display, fontWeight: 700, fontSize: 17, mb: 1 }}>
-      {title}
-    </Typography>
-    {children}
-  </Box>
-);
-
-const CreditLink = ({ href, children }) => (
-  <Typography component="a" href={href} target="_blank" rel="noopener noreferrer" sx={{
-    display: 'flex',
-    alignItems: 'center',
-    minHeight: 44,
-    color: C.lime,
-    fontFamily: fonts.body,
-    fontWeight: 600,
-    fontSize: 14,
-    textDecoration: 'none',
-    '&:hover': { color: C.limeHover },
-  }}>
-    {children}
-  </Typography>
-);
-
-const CreditChip = ({ href, icon, children }) => (
-  <Box component="a" href={href} target="_blank" rel="noopener noreferrer" sx={{
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 0.5,
-    mr: 0.6,
-    mb: 0.7,
-    minHeight: 44,
-    px: 1,
-    color: C.mid,
-    bgcolor: C.muted,
-    border: `1px solid ${C.hairline}`,
-    borderRadius: 1,
-    fontFamily: fonts.mono,
-    fontSize: 12,
-    textDecoration: 'none',
-    '&:hover': { color: C.lime, borderColor: 'rgba(182,242,74,0.35)' },
-  }}>
-    {icon}
-    {children}
   </Box>
 );
 
@@ -1128,70 +683,13 @@ export const TodaysGamesSection = () => {
   );
 };
 
-// "Latest notes": the three newest published notes (routers/notes.py), dated, without previews of matches that
-// have already been played. Hidden until there are any.
-const NOTE_KIND = { recap: 'Match recap', preview: 'Preview', analysis: 'Analysis', article: 'Article' };
-
-const LatestNotesSection = () => {
-  const [notes, setNotes] = useState([]);
-  useEffect(() => {
-    let cancelled = false;
-    // Fetch a few extra so dropping played previews still leaves three.
-    fetch(`${config.API_URL}/notes?limit=8`)
-      .then((r) => (r.ok ? r.json() : { notes: [] }))
-      .then((d) => { if (!cancelled) setNotes((d.notes || []).filter((note) => !previewPassed(note)).slice(0, 3)); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
-  if (!notes.length) return null;
-  return (
-    <Box component="section" sx={{ mb: { xs: 3.75, md: 5.5 } }}>
-      <SectionHeader
-        title="Latest notes"
-        action={<Typography component={Link} to="/notes" sx={{ color: C.lime, fontFamily: fonts.mono, fontSize: 12, textDecoration: 'none', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>All notes →</Typography>}
-      />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 1.25 }}>
-        {notes.map((note) => (
-          <Box key={note.id} component={Link} to={`/notes/${note.slug}`}
-            sx={{ display: 'flex', gap: 1.5, p: 1.75, borderRadius: 2.5, bgcolor: C.surface, border: `1px solid ${C.hairline}`, textDecoration: 'none', minWidth: 0, '&:hover': { bgcolor: C.raised } }}>
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography sx={{ color: C.lime, fontFamily: fonts.mono, fontSize: 12,   mb: 0.5 }}>
-                {NOTE_KIND[note.kind] || 'Note'}
-                {noteDateLabel(note) && (
-                  <Box component="span" sx={{ color: C.soft,  }}> · {noteDateLabel(note)}</Box>
-                )}
-              </Typography>
-              <Typography sx={{ color: C.hi, fontFamily: fonts.display, fontWeight: 700, fontSize: 17, lineHeight: 1.2,
-                display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                {note.title}
-              </Typography>
-              <Typography sx={{ color: C.soft, fontSize: 12.5, mt: 0.75 }}>
-                {note.author?.name}{note.author?.is_bot ? ' (AI)' : ''}
-              </Typography>
-            </Box>
-            {note.cover && (
-              <Box component="img" alt="" loading="lazy" src={`${siteOrigin()}/img/${note.cover}.png?size=square`}
-                sx={{ width: 64, height: 64, flexShrink: 0, borderRadius: 1.5, objectFit: 'cover', bgcolor: C.inset, alignSelf: 'center' }} />
-            )}
-          </Box>
-        ))}
-      </Box>
-    </Box>
-  );
-};
-
-// League match counts are a pipeline health check, not a public section: off unless a caller asks for them.
-const LandingPage = ({ showLeagueCounts = false }) => {
+const LandingPage = () => {
   // Match the app-wide breakpoint from App.js rather than a page-specific pixel value;
   // three different mobile thresholds across the hero pages made behaviour inconsistent.
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isCompactNav = useMediaQuery(theme.breakpoints.down('md'));
-  // Pinned: /landing/featured-innings 500s on format=ALL (verified), because it resolves a
-  // FormatSpec to pick strike-rate bands. The landing showcase is single-format by nature.
-  const { pinnedFormatParams: formatParams } = useFormat();
   const [navOpen, setNavOpen] = useState(false);
-  const [leadKind, setLeadKind] = useState(null);
   const navigate = useNavigate();
   // Other pages set their own titles; coming back home must not keep theirs. Same words as public/index.html.
   useEffect(() => { document.title = `Hindsight · ${TAGLINE}`; }, []);
@@ -1200,18 +698,10 @@ const LandingPage = ({ showLeagueCounts = false }) => {
   useEffect(() => {
     if (window.location.hash === '#connector') navigate('/connect', { replace: true });
   }, [navigate]);
-  const [openDropdown, setOpenDropdown] = useState(null);
   const [fixtures, setFixtures] = useState([]);
   const [fixturesLoading, setFixturesLoading] = useState(true);
   const [fixturesError, setFixturesError] = useState(false);
   const [fixturesTry, setFixturesTry] = useState(0);
-  const [recentData, setRecentData] = useState(null);
-  const [recentLoading, setRecentLoading] = useState(true);
-  const [recentError, setRecentError] = useState(false);
-  const [recentTry, setRecentTry] = useState(0);
-  const [activeCompetition, setActiveCompetition] = useState('all');
-  const [teamFilter, setTeamFilter] = useState('all');
-  const [dateFilter, setDateFilter] = useState('all');
   const [innings, setInnings] = useState([]);
   const [inningsLoading, setInningsLoading] = useState(true);
   const [inningsError, setInningsError] = useState(false);
@@ -1235,44 +725,6 @@ const LandingPage = ({ showLeagueCounts = false }) => {
     loadFixtures();
     return () => { cancelled = true; };
   }, [fixturesTry]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadRecent = async () => {
-      setRecentLoading(true);
-      setRecentError(false);
-      const params = new URLSearchParams({
-        ...formatParams,
-        competition: activeCompetition || 'all',
-        limit: '18',
-        offset: '0',
-        per_group: '4',
-        // One date-sorted list across every competition and format. Without this the carousel
-        // renders group-major and shows a run of ODIs, then a run of Hundred matches, instead
-        // of the most recent cricket.
-        flat: 'true',
-        window: dateFilter,
-      });
-      if (teamFilter !== 'all') params.set('team', teamFilter);
-      try {
-        const response = await fetch(`${config.API_URL}/recent-matches/discover?${params.toString()}`);
-        if (!response.ok) throw new Error(`recent matches: ${response.status}`);
-        const payload = await response.json();
-        if (cancelled) return;
-        setRecentData(payload);
-      } catch (error) {
-        console.error('Error fetching recent matches:', error);
-        if (!cancelled) {
-          setRecentData(null);
-          setRecentError(true);
-        }
-      } finally {
-        if (!cancelled) setRecentLoading(false);
-      }
-    };
-    loadRecent();
-    return () => { cancelled = true; };
-  }, [activeCompetition, teamFilter, dateFilter, recentTry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1314,38 +766,20 @@ const LandingPage = ({ showLeagueCounts = false }) => {
         },
       }}
     >
-      {openDropdown && <Box onClick={() => setOpenDropdown(null)} sx={{ position: 'fixed', inset: 0, zIndex: 35 }} />}
       <Box sx={{ maxWidth: 1220, mx: 'auto' }}>
         <TopBar navOpen={navOpen} setNavOpen={setNavOpen} isMobile={isMobile} hideExplore={isCompactNav} />
         <AskHero />
         <AuctionBanner sx={{ mb: { xs: 2, md: 3 } }} />
-        <Box sx={{ mb: { xs: 2, md: 3 } }}><LeadCard onKind={setLeadKind} /></Box>
+        <BigGames />
         <TodaySection matches={fixtures} loading={fixturesLoading} error={fixturesError}
           onRetry={() => setFixturesTry((n) => n + 1)} isMobile={isMobile} />
+        <LookUp />
         <GamesRow />
-        <LatestNotesSection />
-        <RecentMatchesSection
-          data={recentData}
-          loading={recentLoading}
-          error={recentError}
-          onRetry={() => setRecentTry((n) => n + 1)}
-          activeCompetition={activeCompetition}
-          setActiveCompetition={setActiveCompetition}
-          teamFilter={teamFilter}
-          setTeamFilter={setTeamFilter}
-          dateFilter={dateFilter}
-          setDateFilter={setDateFilter}
-          openDropdown={openDropdown}
-          setOpenDropdown={setOpenDropdown}
-          isMobile={isMobile}
-        />
         <FeaturedInningsSection innings={innings} loading={inningsLoading} error={inningsError}
           onRetry={() => setInningsTry((n) => n + 1)} isMobile={isMobile} />
-        {/* The ratings lower down only when a post leads; otherwise they are the lead card. */}
-        {leadKind === 'post' && <Box sx={{ mb: { xs: 3.75, md: 5.5 } }}><TeamRatings /></Box>}
+        <LeadCard />
         <ConnectRow />
-        <LeagueCountsSection stats={recentData?.competition_stats} showLeagueCounts={showLeagueCounts} />
-        <CreditsSection />
+        <CreditsLine />
       </Box>
       <ExploreMenu open={navOpen} onClose={() => setNavOpen(false)} />
     </Box>

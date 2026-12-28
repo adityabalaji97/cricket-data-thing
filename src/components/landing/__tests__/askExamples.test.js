@@ -24,8 +24,8 @@ test('two a day, different from each other, changing at IST midnight', () => {
   expect(day('2026-11-24T18:31:00Z')).not.toEqual(today);
 });
 
-test('the six cycle over three days', () => {
+test('they all come round, two a day', () => {
   const seen = new Set();
-  for (let d = 0; d < 3; d += 1) examplesFor(Date.parse('2026-11-24T06:00:00Z') + d * 864e5).forEach((e) => seen.add(e.q));
+  for (let d = 0; d < EXAMPLES.length / 2; d += 1) examplesFor(Date.parse('2026-11-24T06:00:00Z') + d * 864e5).forEach((e) => seen.add(e.q));
   expect(seen.size).toBe(EXAMPLES.length);
 });

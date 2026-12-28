@@ -37,45 +37,13 @@ beforeEach(() => {
     if (target.includes('/fixtures/upcoming')) {
       return mockResponse([]);
     }
-    if (target.includes('/recent-matches/discover')) {
-      return mockResponse({
-        mode: 'grouped',
-        competition: 'all',
-        matches: [{
-          match_id: 'match-1',
-          date: '2026-07-10',
-          venue: 'Eden Gardens',
-          team1: 'KKR',
-          team2: 'CSK',
-          team1_full: 'Kolkata Knight Riders',
-          team2_full: 'Chennai Super Kings',
-          winner: 'KKR',
-          competition_abbr: 'IPL',
-          innings1_score: '189/4 (20.0)',
-          innings2_score: '172/8 (20.0)',
-          result_text: 'KKR won by 17 runs',
-        }],
-        competition_stats: {
-          IPL: {
-            competition: 'IPL',
-            competition_key: 'IPL',
-            competition_display: 'IPL',
-            match_count: 1,
-            latest_date: '2026-07-10',
-          },
-        },
-        filters: [
-          { key: 'all', label: 'All', match_count: 1 },
-          { key: 'IPL', label: 'IPL', latest_date: '2026-07-10' },
-        ],
-        filter_options: {
-          competitions: [
-            { key: 'all', label: 'All', match_count: 1 },
-            { key: 'IPL', label: 'IPL', latest_date: '2026-07-10' },
-          ],
-          teams: [{ value: 'KKR', label: 'KKR' }, { value: 'CSK', label: 'CSK' }],
-        },
-      });
+    if (target.includes('/recent-matches/big')) {
+      return mockResponse({ games: [
+        { match_id: '2', format: 'T20', league: null, ended: '2026-12-27', team1: 'India', team1_score: '259/6', team2: 'Sri Lanka', team2_score: '242 (19.4)',
+          winner: 'India', result_text: 'India won by 17 runs', loaded: false },
+        { match_id: '1', format: 'T20', league: null, ended: '2026-12-24', team1: 'India', team1_score: '191/8 (20.0)', team2: 'Sri Lanka', team2_score: '161/7 (20.0)',
+          winner: 'India', result_text: 'India won by 30 runs', loaded: true, why: 'India won from as low as 29% win probability.' },
+      ] });
     }
     if (target.includes('/landing/featured-innings')) {
       return mockResponse([]);
@@ -95,21 +63,19 @@ test('renders redesigned landing sections and explore drawer', async () => {
   expect(screen.getByText('Hindsight shows you why.')).toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: /ask a cricket question/i })).toBeInTheDocument();
   const chips = screen.getAllByRole('link').filter((a) => (a.getAttribute('href') || '').startsWith('/query?'));
-  expect(chips).toHaveLength(2);
+  expect(chips).toHaveLength(3); // two under the ask box, one in "What you can look up"
   chips.forEach((a) => expect(a.getAttribute('href')).not.toContain('nl='));
-  expect(screen.getByText('Recent Matches')).toBeInTheDocument();
+  // The big games follow the ask box: one with a scorecard opens it, last night's says it is coming.
+  expect(await screen.findByText('India won from as low as 29% win probability.')).toBeInTheDocument();
+  expect(screen.getByText('Scorecard soon')).toBeInTheDocument();
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')).filter((h) => (h || '').startsWith('/scorecard/'))).toEqual(['/scorecard/1']);
+  expect(screen.getByText('What you can look up')).toBeInTheDocument();
   expect(screen.getByText('Recent Standout Innings')).toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: 'IPL' })).toBeInTheDocument();
-
-  await waitFor(() => {
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('competition=all'));
-  });
 
   fireEvent.click(screen.getByRole('button', { name: /explore/i }));
 
   expect(screen.getByText('Hindsight tools')).toBeInTheDocument();
-  expect(screen.getByText('Himanish Ganjoo & TechRadar')).toBeInTheDocument();
-  expect(screen.getByText('@himganj153')).toBeInTheDocument();
+  expect(screen.getByText(/Himanish Ganjoo & TechRadar/)).toBeInTheDocument();
 });
 
 test('a failed fixtures request shows an error with a retry, not "No match today"', async () => {

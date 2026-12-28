@@ -16,6 +16,8 @@ import { track } from '../../utils/analytics';
 // Owner: curate this list (LANDING_BUILD_LOG.md).
 const q = (label, search) => ({ q: label, to: `/query?${search}&q=${encodeURIComponent(label)}` });
 export const EXAMPLES = [
+  q('Kohli home v away in Tests', 'batters=Virat+Kohli&group_by=home_away&fmt=mens-test'),
+  q('Bumrah with the second new ball', 'bowlers=Jasprit+Bumrah&dimension_filters=test_phase%3Aeq%3Asecond_new_ball&group_by=year&fmt=mens-test'),
   q('Rinku Singh vs pace', 'batters=Rinku+Singh&bowl_kind=pace+bowler&group_by=year&fmt=mens-t20'),
   // Round 2: was "by phase" over all T20s (Buttler's ~9,000 balls v Jurel's ~860, no comparison claim). Now like for
   // like: the same league and years, one row each, so the answer is a straight comparison.

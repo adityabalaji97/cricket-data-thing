@@ -61,7 +61,10 @@ const PostLead = ({ post }) => (
   </Box>
 );
 
-const LeadCard = ({ onKind }) => {
+// The IPL ratings are news from March, when sides gather, to the final (owner, 28 Dec 2026); the team pages have them all year.
+export const ratingsInSeason = (now = Date.now()) => { const day = istToday(now).slice(5); return day >= '03-01' && day <= '06-10'; };
+
+const LeadCard = () => {
   const [post, setPost] = useState(undefined); // undefined: still asking; null: none today
 
   useEffect(() => {
@@ -73,13 +76,12 @@ const LeadCard = ({ onKind }) => {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => { if (post !== undefined && onKind) onKind(post ? 'post' : 'ratings'); }, [post, onKind]);
-
-  if (post) return <PostLead post={post} />;
+  if (post) return <Box sx={{ mb: { xs: 3.75, md: 5.5 } }}><PostLead post={post} /></Box>;
+  if (!ratingsInSeason()) return null;
   // The ratings card starts loading at once (it is the usual lead), so a slow post lookup doesn't hold the page.
   const frame = ratingsFrame();
   return (
-    <TeamRatings
+    <Box sx={{ mb: { xs: 3.75, md: 5.5 } }}><TeamRatings
       // The auction frame is the IPL's; the T20Is tab gets its own kicker (its claim never uses the frame).
       kicker={(scope) => (scope === 'ipl' ? frame.kicker : 'T20I team ratings')}
       context={frame.context}
@@ -90,7 +92,7 @@ const LeadCard = ({ onKind }) => {
           All squads ›
         </Box>
       )}
-    />
+    /></Box>
   );
 };
 
