@@ -17,8 +17,9 @@ from typing import Any, Dict, List, Optional
 
 from services.player_verdict import _num, _query
 from services.query_cache import cached_run
+from services.tracking_guard import MIN_GROUP_BALLS, floor_groups
 
-MATCHUP_VERSION = "m2"
+MATCHUP_VERSION = "m3"  # m3: line, length, zone and control only for 6 balls or more
 START = date(1999, 1, 1)  # the first Tests; T20s and ODIs start later
 KIND_WORDS = {"pace bowler": "pace", "spin bowler": "spin"}
 HAND_WORDS = {"RHB": "right-handers", "LHB": "left-handers"}
@@ -38,11 +39,16 @@ def _line(row: Dict[str, Any]) -> Dict[str, Any]:
         "strike_rate": _num(row.get("strike_rate")), "economy": round(runs * 6 / balls, 2) if balls else None,
         "average": round(runs / row["wickets"], 1) if row.get("wickets") else None,
         "dot_percentage": _num(row.get("dot_percentage")), "boundary_percentage": _num(row.get("boundary_percentage")),
-        "false_shot_percentage": _false_shots(row), "balls_per_dismissal": _num(row.get("balls_per_dismissal")),
+        "false_shot_percentage": _false_shots(row) if balls >= MIN_GROUP_BALLS else None, "balls_per_dismissal": _num(row.get("balls_per_dismissal")),
         "fours": row.get("fours"), "sixes": row.get("sixes"),
         "impact": _num(row.get("impact")), "raa": _num(row.get("raa")), "raa_per_100": _num(row.get("raa_per_100")),
         "wpa": _num(row.get("wpa")),
     }
+
+
+def _tagged(db, fmt: str, group_by: List[str], **pair) -> List[Dict[str, Any]]:
+    """A split by a licensed tracking column: groups under MIN_GROUP_BALLS balls are left out, as in the query builder."""
+    return floor_groups(_query(db, fmt, group_by=group_by, **pair), group_by, {})[0]
 
 
 def _biggest(rows: List[Dict[str, Any]], key: str) -> Optional[str]:
@@ -64,10 +70,10 @@ def build_matchup(db, batter: str, bowler: str, fmt: str = "T20") -> Dict[str, A
 
     cells = [{"line": r["line"], "length": r["length"], "balls": r.get("balls") or 0, "runs": r.get("runs") or 0,
               "wickets": r.get("wickets") or 0, "strike_rate": _num(r.get("strike_rate"))}
-             for r in _query(db, fmt, group_by=["line", "length"], **pair) if r.get("line") and r.get("length")]
+             for r in _tagged(db, fmt, ["line", "length"], **pair) if r.get("line") and r.get("length")]
     zones = [{"zone": int(r["wagon_zone"]), "runs": r.get("runs") or 0, "balls": r.get("balls") or 0,
               "strike_rate": _num(r.get("strike_rate")) or 0}
-             for r in _query(db, fmt, group_by=["wagon_zone"], **pair)
+             for r in _tagged(db, fmt, ["wagon_zone"], **pair)
              if r.get("wagon_zone") is not None and 1 <= int(r["wagon_zone"]) <= 8]
     how: Dict[str, int] = {}
     for r in _query(db, fmt, group_by=["dismissal"], **pair):
