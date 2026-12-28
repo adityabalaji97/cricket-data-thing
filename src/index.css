@@ -27,6 +27,16 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* iPhones zoom the page in when you tap a text box whose letters are under 16px, and leave it zoomed. One rule for
+   every box, whatever size its component asks for. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
 code {
   font-family: var(--font-mono);
 }

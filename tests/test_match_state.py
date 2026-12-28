@@ -63,7 +63,7 @@ def _asked(question, page="TEST", filters=None, group_by=("batter",)):
 
 @pytest.mark.parametrize("question,filters,group_by,dims", [
     ("where does Kohli get caught?", {"batters": ["Virat Kohli"]}, ["wagon_x", "wagon_y"], None),
-    ("catch map for Anderson in England", {"bowlers": ["James Anderson"]}, ["wagon_x", "wagon_y"], None),
+    ("catch map for Anderson in England", {"bowlers": ["James Anderson"]}, ["wagon_x", "wagon_y"], ["country:eq:England"]),
     ("Root's catches off spin", {"fielders": ["Joe Root"], "bowl_kind": ["spin bowler"]}, ["wagon_x", "wagon_y"], ["fielder:in:Joe Root"]),
     ("who takes the most catches off Ashwin", {"bowlers": ["Ravichandran Ashwin"]}, ["fielder"], None),
     ("most catches in Tests by year", {}, ["fielder"], None),
