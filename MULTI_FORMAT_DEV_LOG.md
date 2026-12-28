@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-28 — Left-handers' scoring areas were named wrongly (Claude Code) — NOT merged, waiting for the owner
+### 2026-12-28 — Left-handers' scoring areas were named wrongly (Claude Code) — live
 
 **Done:** the feed numbers wagon zones by where they are on the plot, whoever bats, so a left-hander's zone z is a right-hander's 9 - z. The site used 1-7, 2-6, 3-5, 4-4, 8-8, so a left-hander's cover read "long off" and midwicket "square leg". The social charts did not flip at all, so their leg and off sides were swapped.
 - `services/wagon_zones.py` (new) and `src/utils/wagonZones.js` hold the one mapping; used by the scoring wheel, the query answer, `LEG_SQUARE` in `player_cards.py` (`CARDS_VERSION` c7), and the social charts in `ig_posts/cards.py`, `record_profile.py` and `deep_cut.py`.
