@@ -13,7 +13,7 @@ export const text = (x, y, t, attrs = '', size = 14) => `<text x="${x}" y="${y}"
 export const svg = (box, inner, label = '') => `<svg viewBox="${box}" role="img" aria-label="${esc(label)}">${inner}</svg>`;
 const f1 = (v) => v.toFixed(1);
 /** A colour for -1 (bad) to 1 (good). Small gaps get a visible tint, and the strongest still carries dark or light ink. */
-const tint = (tone) => (tone ? `color-mix(in oklab,var(--${tone < 0 ? 'bad' : 'good'}) ${Math.round(clamp(Math.abs(tone), 0, 1) ** 0.65 * 72)}%,var(--mid))` : 'var(--mid)');
+export const tint = (tone) => (tone ? `color-mix(in oklab,var(--${tone < 0 ? 'bad' : 'good'}) ${Math.round(clamp(Math.abs(tone), 0, 1) ** 0.65 * 72)}%,var(--mid))` : 'var(--mid)');
 let uid = 0;
 /** Whose colour is whose: the bowler's name, the scale, the batter's name. */
 const ramp = ([from, to], y, x) => {
@@ -36,9 +36,9 @@ export const columns = (rows, { format = (v) => v, base = 0, label } = {}) => {
 };
 
 /** Bars from a centre line. rows: [{n, v, text, sure}]. `colour` replaces better/worse where neither side is good. */
-export const gaps = (rows, { mid, max, colour, row = 40, left = 226, label } = {}) => {
+export const gaps = (rows, { mid, max, colour, row = 40, left = 226, names = 120, label } = {}) => {
   const M = Math.max(max || 0, ...rows.map((r) => Math.abs(r.v)), 1e-9);
-  const k = Math.min(380 - left - 44, left - 120) / M; const h = rows.length * row;
+  const k = Math.min(380 - left - 44, left - names) / M; const h = rows.length * row;
   return svg(`0 0 380 ${h + 20}`, `<line x1="${left}" x2="${left}" y1="0" y2="${h}" stroke="var(--ring)" stroke-width="1.5"/>${rows.map((r, i) => {
     const y = i * row + row / 2; const up = r.v >= 0; const x = left + r.v * k;
     return text(0, y + 5, r.n, '', 14.5)
