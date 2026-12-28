@@ -106,3 +106,40 @@ def test_the_format_is_not_reported_as_missing_when_it_was_applied():
     got = _run("Kohli home v away in Tests", page="T20", not_applied=["in Tests"])
     assert got["format"] == "TEST" and got["warnings"] == []
     assert _run("Kohli in Tests on grassy pitches", not_applied=["on grassy pitches"])["warnings"] == ["Couldn't apply: on grassy pitches"]
+
+
+@pytest.mark.parametrize("question,want", [
+    ("Pujara batting in tests in Australia by line and length", ["country:eq:Australia"]),
+    ("Kohli in the UAE", ["country:eq:United Arab Emirates"]),
+    ("Root in Asia", ["country:in:India|Pakistan|Sri Lanka|Bangladesh|United Arab Emirates"]),
+    ("Bumrah in Australia and England", ["country:in:Australia|England"]),
+    ("Ashwin outside India", ["country:ne:India"]),
+    ("Kohli away in England", ["home_away:eq:away", "country:eq:England"]),
+    ("Kohli in India v Australia tests", None),
+    ("Kohli against Australia", None),
+    ("best batters in India's wins", None),
+])
+def test_a_country_is_where_it_was_played(question, want):
+    assert _run(question)["filters"].get("dimension_filters") == want
+
+
+def test_in_a_country_is_not_away_nor_the_opponent_nor_missing():
+    got = _run("Pujara in Australia", filters={"batters": ["Cheteshwar Pujara"], "home_away": "away", "bowling_teams": ["Australia"]},
+               not_applied=["in Australia"])
+    assert got["filters"]["dimension_filters"] == ["country:eq:Australia"] and "bowling_teams" not in got["filters"] and got["warnings"] == []
+    got = _run("Pujara against Australia in India", filters={"bowling_teams": ["Australia"]})
+    assert got["filters"]["bowling_teams"] == ["Australia"] and got["filters"]["dimension_filters"] == ["country:eq:India"]
+    # the model's own key, for words the pattern doesn't know
+    assert _run("Pujara down under", filters={"country": ["Australia"]})["filters"]["dimension_filters"] == ["country:eq:Australia"]
+
+
+def test_two_countries_set_against_each_other_are_a_split_too():
+    got = _run("Kohli in Australia v in England")
+    assert "country" in got["group_by"] and got["filters"]["dimension_filters"] == ["country:in:Australia|England"]
+
+
+def test_country_works_on_every_table():
+    new, old = QD.side_dimensions("bat")["country"].expr, QD.side_dimensions("bat", legacy=True)["country"].expr
+    assert "dd.country" in new and "'SMAT' THEN 'India'" in new
+    assert "= 2009 THEN 'South Africa' ELSE 'India'" in old and "dd." not in old
+    assert QD.parse_filters(["country:in:England|Australia"], QD.FILTER_NAMES) == [("country", "in", ["England", "Australia"])]

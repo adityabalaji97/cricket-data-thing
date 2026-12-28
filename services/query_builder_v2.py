@@ -525,7 +525,7 @@ def get_legacy_grouping_columns_map():
     return {
         # Location
         "venue": "m.venue",
-        "country": "NULL",  # Not available in legacy
+        "country": "NULL",  # side_dimensions() has it, where a query takes dimensions
         
         # Match identifiers
         "match_id": "d.match_id",
@@ -3527,7 +3527,7 @@ def get_grouping_columns_map(fmt: str = "T20", gender: str = "male"):
     return {
         # Location
         "venue": "dd.ground",
-        "country": "dd.country",
+        "country": query_dimensions.COUNTRY,
         
         # Match identifiers
         "match_id": "dd.p_match",

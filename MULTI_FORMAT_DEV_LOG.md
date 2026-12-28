@@ -565,6 +565,16 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — The page that zoomed, and "in Australia" (Claude Code) — built, not live
+
+- iPhones zoom in on a text box under 16px and stay there (the ask box was 15.5px, the follow-up 14.5px). One rule in `src/index.css`
+  holds every box on a touch screen to 16px or more.
+- "Pujara in Australia" said "Couldn't apply" and answered for every away Test. `country` was a group-by only; it is now a filter
+  (`country:eq:Australia`, `in`, `ne`) in typed questions, the filter sheet (Where and when > Country) and the connector. "In Asia" and
+  "outside India" work. The model's "away", or the country as the opponent, goes unless the question says so.
+- It covers every table: the feed leaves SMAT without a country (India), and before 2015 leagues go by their own country, but the
+  IPL's 2009 (South Africa) and its 2014 start (UAE). Grouping T20s by country used to drop every match before 2015.
+
 ### 2026-12-28 — Home page: recent big games first (Claude Code) — live
 
 - Owner: no IPL ratings until near the IPL, no articles, big recent games instead of random leagues. Order now: ask box, Recent big
