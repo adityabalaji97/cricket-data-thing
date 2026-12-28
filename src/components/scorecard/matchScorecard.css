@@ -608,6 +608,25 @@
   grid-template-columns: 1fr 40px 34px 36px 16px;
 }
 
+.scorecard-row-header.batting.with-impact,
+.scorecard-accordion-row .accordion-trigger.batting.with-impact {
+  grid-template-columns: 1fr 32px 28px 38px 50px 12px;
+}
+
+.scorecard-row-header.bowling.with-impact,
+.scorecard-accordion-row .accordion-trigger.bowling.with-impact {
+  grid-template-columns: 1fr 36px 30px 26px 50px 12px;
+}
+
+.accordion-trigger i {
+  text-align: right;
+  font-family: 'Barlow Semi Condensed', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
 .scorecard-row-header span:not(:first-child) {
   text-align: right;
 }

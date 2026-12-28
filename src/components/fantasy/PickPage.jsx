@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, InputBase, Link, Typography } from '@mui/material';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
@@ -47,6 +47,44 @@ const Spot = ({ spot, name, onDrop, onChoose }) => {
   );
 };
 
+// The team sheet: one line a player, Impact as a bar from a shared zero line. Tap a line to drop him, or an open one to fill it.
+const LOSS = '#ef6a6e';
+const line = { display: 'grid', gridTemplateColumns: '18px minmax(0,1fr) 116px 36px 14px', columnGap: '8px', alignItems: 'center' };
+const SheetLine = ({ spot, number, value, most, onDrop, onChoose }) => {
+  const { player: p, role } = spot;
+  const width = p ? Math.max(1, (Math.abs(value) / most) * 34) : 0;
+  return (
+    <Tap disabled={!p && !role} onClick={() => (p ? onDrop(p) : onChoose(role))}
+      aria-label={p ? `Drop ${p.name}, Impact ${signed(value)}, ${p.price.toFixed(1)} credits` : role ? `Choose ${ROLES[role].one}` : 'Open spot, any role'}
+      sx={{ ...line, width: '100%', minHeight: { xs: 44, md: 36 }, borderTop: `1px solid ${colors.border}`, fontSize: 15 }}>
+      <Box component="span" sx={{ fontSize: 13, color: colors.textLo }}>{number}</Box>
+      <Box component="span" sx={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: p ? colors.textHi : colors.textLo }}>
+        {p ? p.name : role ? ROLE_NAMES[role][0] : 'Any role'}
+      </Box>
+      {p ? (
+        <Box component="span" sx={{ position: 'relative', height: 20, '&::before': { content: '""', position: 'absolute', left: '50%', top: -8, bottom: -8, borderLeft: `1px solid ${colors.borderStrong}` } }}>
+          <Box component="span" sx={{ position: 'absolute', top: 4, height: 12, borderRadius: '2px', width, bgcolor: value < 0 ? LOSS : colors.accent, ...(value < 0 ? { right: '50%' } : { left: '50%' }) }} />
+          <Box component="span" sx={{ position: 'absolute', top: 0, lineHeight: '20px', fontSize: 13, fontWeight: 600, ...(value < 0 ? { left: 'calc(50% + 6px)' } : { right: 'calc(50% + 6px)' }) }}>{signed(value)}</Box>
+        </Box>
+      ) : <Box component="span" sx={{ fontSize: 13, color: colors.textLo, textAlign: 'center' }}>{role ? 'Needed' : 'Open'}</Box>}
+      <Box component="span" sx={{ textAlign: 'right', fontWeight: 600 }}>{p ? p.price.toFixed(1) : ''}</Box>
+      {p ? <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke={colors.textLo} strokeWidth="1.6" strokeLinecap="round" /></svg> : <span />}
+    </Tap>
+  );
+};
+const TeamSheet = ({ picked, now, onDrop, onChoose }) => {
+  const of = (p) => (now ? p.season_impact : p.impact) || 0;
+  const most = Math.max(100, ...picked.map((p) => Math.abs(of(p))));
+  return (
+    <Box role="group" aria-label="Your 11">
+      <Box aria-hidden="true" sx={{ ...line, fontSize: 13, color: colors.textLo, pb: '4px' }}>
+        <span /><span /><Box component="span" sx={{ textAlign: 'center' }}>Impact, {now ? 2027 : 2026}</Box><Box component="span" sx={{ textAlign: 'right' }}>Price</Box><span />
+      </Box>
+      {slotsFor(picked).map((spot, i) => <SheetLine key={spot.player ? spot.player.id : `open${i}`} spot={spot} number={i + 1} value={spot.player ? of(spot.player) : 0} most={most} onDrop={onDrop} onChoose={onChoose} />)}
+    </Box>
+  );
+};
+
 const Row = React.memo(({ player: p, on, refusal, showRole, season, onTap }) => {
   const dim = !on && Boolean(refusal);
   const played = season ? p.season_matches : p.matches;
@@ -60,7 +98,7 @@ const Row = React.memo(({ player: p, on, refusal, showRole, season, onTap }) => 
         <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{showRole ? `${ROLE_NAMES[p.role][0]}, ` : ''}{p.country}, {played ? `${played} ${played === 1 ? 'match' : 'matches'}` : 'no matches'}</Box>
         {did && <Box component="span" sx={{ display: 'block', fontSize: 13, color: colors.textLo }}>{season ? 'In 2026: ' : ''}{did}</Box>}
       </span>
-      <Box component="span" sx={{ textAlign: 'right', fontSize: 15, fontWeight: 600, color: impact < 0 ? '#ef6a6e' : 'inherit' }}>{signed(impact)}</Box>
+      <Box component="span" sx={{ textAlign: 'right', fontSize: 15, fontWeight: 600, color: impact < 0 ? LOSS : 'inherit' }}>{signed(impact)}</Box>
       <Box component="span" sx={{ textAlign: 'right', fontFamily: fonts.display, fontWeight: 700, fontSize: 19 }}>{p.price.toFixed(1)}</Box>
       <svg width="24" height="24" viewBox="0 0 22 22" aria-hidden="true">
         <circle cx="11" cy="11" r="10" fill={on ? colors.accent : 'transparent'} stroke={on ? colors.accent : dim ? colors.borderStrong : colors.textFaint} strokeWidth="1.5" />
@@ -90,6 +128,8 @@ const PickPage = () => {
   const [joined, setJoined] = useState(null); // {id, league, name}
   const joining = useRef(false);
   const listTop = useRef(null);
+  const listAt = useRef(null); // where the list starts, and whether the 11 was shown as a sheet
+  const scrolled = useRef(null);
   const settled = useRef(false);
   useEffect(() => { document.title = 'Pick your 11 · Hindsight'; }, []);
 
@@ -120,7 +160,23 @@ const PickPage = () => {
   const complete = picked.length === SIZE && !validate(picked, RULES).length;
   const isSaved = Boolean(saved) && sameTeam(saved.players, ids || []);
 
-  const change = (next) => { setIds(next); writeDraft(next.length ? next : null); setAsk(''); setDropped(null); };
+  // A phone picks from the small grid, so the list stays close, and gets the team sheet once there are 11. The swap changes the
+  // height above the list: show the finished sheet, and otherwise keep the list still under the finger.
+  const full = picked.length === SIZE;
+  const sheet = !phone || full;
+  useLayoutEffect(() => {
+    const at = listTop.current?.previousElementSibling?.getBoundingClientRect().bottom;
+    const was = listAt.current;
+    if (at === undefined) return;
+    if (was && was.sheet !== sheet && window.scrollY > 0) {
+      // From where it was before the tap: near the end of the list the browser has already moved for the shorter page.
+      window.scrollTo(0, sheet ? 0 : Math.max(0, (scrolled.current ?? window.scrollY) + at + window.scrollY - was.top));
+    }
+    listAt.current = { sheet, top: at + window.scrollY };
+  });
+
+  const change = (next) => {
+    scrolled.current = window.scrollY; setIds(next); writeDraft(next.length ? next : null); setAsk(''); setDropped(null); };
   const save = async (replacing) => {
     setBusy(true);
     setNote('');
@@ -194,7 +250,8 @@ const PickPage = () => {
 
   // Judge players on this season once it has scores; last year's Impact is then one of the sorts.
   const sorts = useMemo(() => (players.some((p) => p.season_matches) ? SEASON_SORTS : SORTS), [players]);
-  const season = sorts === SEASON_SORTS && sort !== 'last';
+  const scored = sorts === SEASON_SORTS;
+  const season = scored && sort !== 'last';
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return players.filter((p) => (q ? `${p.name} ${p.country}`.toLowerCase().includes(q) : p.role === tab)).sort(sorts[sort][1]);
@@ -232,6 +289,12 @@ const PickPage = () => {
   const labels = distinctNames([...new Set((ids || []).concat(base))].map((id) => byId.get(id)).filter(Boolean));
   const name = (id) => labels.get(id) || '';
   const going = moving ? { in: ids.filter((id) => !base.includes(id)), out: base.filter((id) => !ids.includes(id)) } : null;
+  const total = picked.reduce((a, p) => a + ((scored ? p.season_impact : p.impact) || 0), 0);
+  const again = (
+    <Tap onClick={full ? () => { change([]); setNote(''); } : fill} sx={{ minHeight: 48, fontSize: 14, fontWeight: 600, color: colors.accent }}>
+      {full ? 'Start again' : 'Fill the rest'}
+    </Tap>
+  );
   const inJoined = isSaved && joined;
   const hint = inJoined ? `You’re ${joined.name}. ${saved.counting ? '' : `Your 11 counts from ${counts}, and you can change it until then.`}` : moving ? (saved.today && isSaved ? `From tomorrow: ${saved.today.in.map(name).join(', ')} in, ${saved.today.out.map(name).join(', ')} out.`
     : picked.length < SIZE ? next.hint : 'Tap a player to drop him, then pick another. It counts from tomorrow.')
@@ -248,7 +311,7 @@ const PickPage = () => {
   };
 
   return (
-    <Box component="main" sx={{ maxWidth: { xs: 640, md: 1040 }, mx: 'auto', px: { xs: 1, sm: 0, md: 2 }, pb: '150px', color: colors.textHi }}>
+    <Box component="main" sx={{ maxWidth: { xs: 640, md: 1040 }, mx: 'auto', px: { xs: 1, sm: 0, md: 2 }, pb: '150px', color: colors.textHi, overflowAnchor: 'none' }}>
       {userKey && <FantasyNav here="pick" />}
       <Box sx={{ display: { md: 'grid' }, gridTemplateColumns: { md: '380px minmax(0,1fr)' }, columnGap: 5, alignItems: 'start' }}>
       <Box sx={{ position: { md: 'sticky' }, top: { md: 72 } }}>
@@ -264,14 +327,20 @@ const PickPage = () => {
         </Box>
       </Box>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: '8px 10px', mt: 1.5 }}>
-        {slotsFor(picked).map((spot, i) => <Spot key={spot.player ? spot.player.id : `open${i}`} spot={spot} name={spot.player && name(spot.player.id)} onDrop={drop} onChoose={choose} />)}
-        {!moving && (
-          <Tap onClick={picked.length === SIZE ? () => { change([]); setNote(''); } : fill} sx={{ minHeight: 48, fontSize: 14, fontWeight: 600, color: colors.accent }}>
-            {picked.length === SIZE ? 'Start again' : 'Fill the rest'}
-          </Tap>
-        )}
-      </Box>
+      {sheet ? (
+        <Box sx={{ mt: 1.5 }}>
+          <TeamSheet picked={picked} now={scored} onDrop={drop} onChoose={choose} />
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, borderTop: `1px solid ${colors.border}`, fontSize: 15 }}>
+            <span>{picked.length ? <><b>{signed(total).replace(/(\d)(\d{3})$/, '$1,$2')}</b> Impact between them</> : ''}</span>
+            {!moving && again}
+          </Box>
+        </Box>
+      ) : (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: '8px 10px', mt: 1.5 }}>
+          {slotsFor(picked).map((spot, i) => <Spot key={spot.player ? spot.player.id : `open${i}`} spot={spot} name={spot.player && name(spot.player.id)} onDrop={drop} onChoose={choose} />)}
+          {!moving && again}
+        </Box>
+      )}
 
       </Box>
       <Box sx={{ minWidth: 0 }}>
