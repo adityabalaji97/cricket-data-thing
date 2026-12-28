@@ -318,7 +318,7 @@ const VerdictScreen = ({ player, win, onWindow, onFilters, onSummary }) => {
 
       {s.form?.length > 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Eyebrow>{`Last ${s.form.length} · ${s.has_wins_added ? 'coloured by runs above par' : test ? 'both innings together' : 'no par in ODIs yet'}`}</Eyebrow>
+          <Eyebrow>{`Last ${s.form.length} · ${s.has_wins_added ? 'coloured by win chance added' : test ? 'both innings together' : 'no win model in ODIs yet'}`}</Eyebrow>
           <FormChips games={s.form} />
         </Box>
       )}
