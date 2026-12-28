@@ -845,9 +845,11 @@ def bat_pos_cte_sql(legacy: bool = False, scope: str = "") -> str:
     on strike after an early wicket ahead of the non-striking opener, and left an opener run out before facing
     unranked. delivery_details spells non-strikers the old way ('V Kohli' beside bat 'Virat Kohli'), so both ends go
     through player_alias_map before ranking; rows come back keyed by the stored bat name, as the joins expect.
-    `scope` (an 'AND ...' clause) limits it to the query's matches instead of the whole table."""
+    `scope` (an 'AND ...' clause) limits it to the query's matches instead of the whole table.
+    MATERIALIZED: Postgres guesses one row for a small side and ran the whole CTE again for every ball (Seattle Orcas:
+    3,245 times, 38 s), so 13 of 21 team pages tried on 28 Dec 2026 timed out."""
     if legacy:  # one spelling per player in the legacy table
-        return f"""bat_pos AS (
+        return f"""bat_pos AS MATERIALIZED (
             SELECT match_id, innings, batter, DENSE_RANK() OVER (PARTITION BY match_id, innings ORDER BY MIN(k)) AS pos
             FROM (SELECT match_id, innings, batter, (over * 100 + ball) * 2 AS k FROM deliveries WHERE batter IS NOT NULL{scope}
                   UNION ALL
@@ -856,7 +858,7 @@ def bat_pos_cte_sql(legacy: bool = False, scope: str = "") -> str:
         ),
         """
     canon = lambda col: f"COALESCE((SELECT am.canonical_name FROM player_alias_map am WHERE am.name_key = LOWER({col})), {col})"
-    return f"""bat_pos AS (
+    return f"""bat_pos AS MATERIALIZED (
             SELECT b.p_match, b.inns, b.bat, r.pos
             FROM (SELECT DISTINCT p_match, inns, bat FROM delivery_details WHERE bat IS NOT NULL{scope}) b
             JOIN (SELECT p_match, inns, who, DENSE_RANK() OVER (PARTITION BY p_match, inns ORDER BY MIN(k)) AS pos
