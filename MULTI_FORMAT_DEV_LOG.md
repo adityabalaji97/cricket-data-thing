@@ -565,6 +565,16 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — The ground page in the new look (Claude Code) — live
+
+**Done:** `/venue` with no teams is redrawn: a short question and a picture a card, in Scorebook (light) or Floodlit (dark), switched at the top of the page and kept on the device (`hs-look`). Website only; `GET /venue-page` is unchanged.
+- `src/components/look/`: `kit.js` (drawing functions, SVG strings, colours from CSS variables), `groundCards.js` (each server card to a picture), `look.css` (scoped to `.hs`), `useLook.js`, `ShareSheet.jsx` and `picture.js` (any card as a 1080px PNG in the page's own fonts).
+- Kept: T20/ODI/Test, recent/all/custom dates, ranks, every ground card (the rare `dismissals` one too), leaders, last results and total dots to scorecards, next fixture, two-team preview, about text, query links, `#card` links. The picker now keeps ODI and Test when it opens a preview.
+- Dropped: each card's sentence as its title (it heads the shared picture instead), and "Next here: none scheduled".
+- The pace and spin headline on the shared picture is about runs an over, like its picture, and claims a gap only when it is bigger than chance.
+**Verified:** new tests in `look/__tests__/groundCards.test.js`; suite passes apart from the older `FantasyPlanner` failure. Against live data: 390, 360, 768 and 1280 wide, both looks, three formats, and other grounds checked for a server card the page leaves out (none).
+**Decisions / surprises:** dark is the default, because every page around it is still dark. A new visual on the server needs a drawing in `groundCards.js` or the card is left out.
+**Next:** batter v bowler in the same look, for the owner to see before it goes live.
 ### 2026-12-28 — Batter v bowler keeps to the tracking licence (Claude Code) — live
 
 **Done:** `GET /matchup` gave line, length and zone groups of under 6 balls, and the page printed them. `services/matchup.py` now drops them with `tracking_guard.floor_groups`, as the query builder does, and hides false shots for a pair with under 6 balls (`MATCHUP_VERSION` m3). `MatchupView.jsx` draws only cells of 6+.
