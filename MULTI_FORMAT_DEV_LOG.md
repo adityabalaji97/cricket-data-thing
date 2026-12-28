@@ -565,6 +565,19 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-28 — Batter v bowler in the new look (Claude Code) — live
+
+**Done:** `/compare?tab=matchup` is redrawn as `pages/MatchupPage.jsx` with `look/matchupCards.js`; `MatchupView.jsx` is gone. `GET /matchup` is unchanged. The card, switch and icons moved out of `VenuePage.jsx` to `look/Card.jsx`; `kit.js` gained a pitch and a mirrored wheel. "Two players" keeps the old look.
+- Built on the left-hander fix below, which must go live first or with it.
+- The card on dismissals now reads "How X got out" and says when a run-out is in it: the old page's outs include them too.
+**Verified:** `look/__tests__/matchupCards.test.js`; live data at 360, 390 and 1280 wide, six pairs in three formats, sharing, choosing and clearing players, a pair that never met.
+**After the owner's first look:** `GET /matchup` (m4) adds `shots` ([x, y, runs] a scoring shot), `catches` ([x, y]) and `shot_mix` (share of balls by shot family: the pair, the batter v that kind of bowling, the bowler v that hand; a shot under 6 balls has no share).
+- Where he scores: lines or areas, catches on both; lines first up to 250 scoring shots. T20 and ODI pitch squares from 6 balls (was 15), Tests still 15 for the average.
+- "Used to" card: each number on its own marker, more always to the right, the pair named in the key. New card for the shots he plays.
+- Shot mix checked on 26 pairs, 180 shares: 35 clearly off the batter's usual, 46 off the bowler's, 15 off both (about 8 each expected by chance).
+- After a UI/UX review: T20s lead with Impact, RAA, WAA and win chance (`waa` and `dots` added to the totals); rates against the usual only from 30 balls; Off and Leg named on the ground; Lines always the first button; a single wicket is said with the runs. Not taken: a ball list with line and length for tiny samples (the licence). Blue is now the batter and red the bowler in every picture; each shot carries runs, balls and outs (6 balls or more); tints are stronger and always carry dark-on-light or light-on-dark ink; the wide share picture has the score beside the chart (the ground page's wide picture has the same slightly smaller title). Checked by script: 70 views and 776 share pictures, no words overlapping.
+- Second UI/UX review: ready after three fixes, all made, with its optional points. Format word and clear buttons are 44 px (no clear button on phones: tapping a name selects it, and full names fit); `*` is explained on Test pitches; the shots card names its base when some balls have no shot recorded; Areas has the same two-name colour key as the pitch; more than five crosses become "8 out"; a shot under 6 balls is a hollow bar; years carry balls; "Impact from 2015" when a T20 pair met earlier; the summary's shared headline is balls per wicket. Not taken: opening on areas from 80 scoring shots (the owner asked for lines; still 250). The ground page shares the taller format words and the one-line sample.
+
 ### 2026-12-28 — Left-handers' scoring areas were named wrongly (Claude Code) — live
 
 **Done:** the feed numbers wagon zones by where they are on the plot, whoever bats, so a left-hander's zone z is a right-hander's 9 - z. The site used 1-7, 2-6, 3-5, 4-4, 8-8, so a left-hander's cover read "long off" and midwicket "square leg". The social charts did not flip at all, so their leg and off sides were swapped.

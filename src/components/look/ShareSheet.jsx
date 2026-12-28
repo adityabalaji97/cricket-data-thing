@@ -4,7 +4,7 @@ import { track } from '../../utils/analytics';
 import { cardPng } from './picture';
 
 /** One card as a picture to post: the phone's share sheet where it takes images, otherwise a download, otherwise the picture to hold. */
-const ShareSheet = ({ card, name, look, link, onClose }) => {
+const ShareSheet = ({ card, name, look, link, onClose, kind = 'venue_card' }) => {
   const [wide, setWide] = useState(false);
   const [say, setSay] = useState(null);
   const [made, setMade] = useState(null);
@@ -22,7 +22,7 @@ const ShareSheet = ({ card, name, look, link, onClose }) => {
   }, [onClose]);
 
   const send = async () => {
-    track('share', { kind: 'venue_card', card: card.id });
+    track('share', { kind, card: card.id });
     setSay('Making it…');
     try {
       const blob = await cardPng(sheet.current.querySelector('.hs-sc'));
@@ -46,8 +46,9 @@ const ShareSheet = ({ card, name, look, link, onClose }) => {
             <div className="hs-sc">
               <i>{name}</i>
               <h2>{card.claim}</h2>
+              {card.score && <div className="hs-score"><b>{card.score[0]}</b><span>{card.score[1]}</span></div>}
               <div className="hs-pic" dangerouslySetInnerHTML={{ __html: card.svg }} />
-              {card.keys ? <div className="hs-keys">{card.keys.map((w) => <span key={w}>{w}</span>)}<em>{card.note}</em></div> : <p>{card.note}</p>}
+              {card.keys ? <div className="hs-keys">{card.keys.map((w) => <span key={w.name || w} className={w.mark}>{w.name || w}</span>)}<em>{card.note}</em></div> : <p>{card.note}</p>}
               <footer><b>hindsightcricket.com</b><span>{card.sample}<br />Data: Ganjoo &amp; TechRadar, Cricsheet</span></footer>
             </div>
           </div>

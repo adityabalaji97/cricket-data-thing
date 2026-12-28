@@ -20,8 +20,10 @@ export const cardPng = async (card) => {
     const m = t.getScreenCTM(); const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let from = 0;
     while (walk.nextNode()) {
       const node = walk.currentNode; if (!node.data) continue;
-      const st = getComputedStyle(node.parentElement); const p = t.getStartPositionOfChar(from); from += node.data.length;
-      g.font = `${st.fontWeight} ${parseFloat(st.fontSize) * m.a * k}px ${st.fontFamily}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      const st = getComputedStyle(node.parentElement); const lone = t.childNodes.length === 1 ? st.textAnchor : 'start'; const last = from + node.data.length - 1;
+      // Placed by its own anchor: a canvas has no fixed-width figures, so the text can come out narrower than on the page.
+      const a = t.getStartPositionOfChar(from); const z = t.getEndPositionOfChar(last); const p = { x: lone === 'end' ? z.x : lone === 'middle' ? (a.x + z.x) / 2 : a.x, y: a.y }; from = last + 1;
+      g.font = `${st.fontWeight} ${parseFloat(st.fontSize) * m.a * k}px ${st.fontFamily}`; g.textBaseline = 'alphabetic'; g.textAlign = { end: 'right', middle: 'center' }[lone] || 'left';
       const [x, y] = at(p.x * m.a + m.e, p.y * m.d + m.f);
       if (st.stroke !== 'none' && parseFloat(st.strokeWidth)) { g.strokeStyle = st.stroke; g.lineWidth = parseFloat(st.strokeWidth) * m.a * k; g.lineJoin = 'round'; g.strokeText(node.data, x, y); }
       g.fillStyle = st.fill; g.fillText(node.data, x, y);
@@ -50,8 +52,10 @@ export const cardPng = async (card) => {
     flush();
   }
   card.querySelectorAll('.hs-keys span').forEach((s) => { // the coloured spots are drawn by CSS
-    const b = s.getBoundingClientRect(); const dot = getComputedStyle(s, '::before'); const r = parseFloat(dot.width) / 2;
-    const [x, y] = at(b.left + r, b.top + b.height / 2); g.beginPath(); g.arc(x, y, r * k, 0, 7); g.fillStyle = dot.backgroundColor; g.fill();
+    const b = s.getBoundingClientRect(); const dot = getComputedStyle(s, '::before'); const r = parseFloat(dot.width) / 2; const h = parseFloat(dot.height) / 2;
+    const [x, y] = at(b.left + r, b.top + b.height / 2); g.beginPath(); g.fillStyle = dot.backgroundColor;
+    if (h > r) g.rect(x - r * k, y - h * k, 2 * r * k, 2 * h * k); else g.arc(x, y, r * k, 0, 7);
+    g.fill();
   });
   return new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
 };
