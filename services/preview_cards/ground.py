@@ -342,7 +342,7 @@ def boundary_zones(ctx) -> Optional[Card]:
     return Card(
         id="boundary-zones", chapter="ground", visual="boundary_zones",
         title=f"{ZONES[int(top)]} gets {ratio:.1f}× its usual share of boundaries here",
-        help="Share of boundaries hit to each part of the ground, drawn for a right-hander (left-handers' shots mirrored)",
+        help="Share of boundaries hit to each part of the ground, named for a right-hander (left-handers' shots not flipped)",
         sample=f"{n:,} boundaries with a direction at {short_venue(ctx.venue)} · every season", n=n,
         payload={"zones": zones, "top": int(top), "leg_side_pct": leg},
         info=Info(
@@ -352,7 +352,7 @@ def boundary_zones(ctx) -> Optional[Card]:
             definitions=[("Ground rule", "400+ boundaries with a direction (all seasons), a chi-square test "
                                          "against all grounds at p < 0.01, and one zone at 1.25× its usual "
                                          "share and 2.5 points above it."),
-                         ("Direction", "Recorded relative to the batter; left-handers' shots are mirrored.")],
+                         ("Direction", "Named as a right-hander sees the field. Left-handers' shots are counted where they went, not flipped.")],
             method="Baseline: every men's T20 ground, 2015 on (services/preview_cards/baselines.json).",
         ),
         query_url=ctx.query_url(args=ctx.query_args(["wagon_zone"], all_time=True)),

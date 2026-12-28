@@ -190,6 +190,10 @@ def false_shots(name, role, rows, field_rows, scope_label, peer="bowler"):
 
 
 def zones(name, role, rows, field_rows, scope_label, peer="bowler"):
+    from services.wagon_zones import as_batter_zones
+
+    rows, field_rows = as_batter_zones(rows), as_batter_zones(field_rows)
+
     def shares(rs):
         hit = [r for r in rs if r.get("wagon_zone") in ZONES]
         runs = _sum(hit, "runs")
@@ -402,7 +406,7 @@ def conversion(name, role, rows, field_rows, scope_label, peer="bowler"):
 PROBES: Tuple[Probe, ...] = (
     Probe("slow-start", ("batter",), ("batter_ball_number_bucket",), slow_start),
     Probe("false-shots", ("batter",), ("control", "bowl_kind"), false_shots),
-    Probe("zones", ("batter",), ("wagon_zone",), zones),
+    Probe("zones", ("batter",), ("wagon_zone", "bat_hand"), zones),
     Probe("length", ("batter",), ("length",), length),
     Probe("style", ("batter",), ("bowl_style",), style),
     Probe("phase-value", ("batter", "bowler"), ("phase",), phase_value, t20_only=True, needs_field=False),

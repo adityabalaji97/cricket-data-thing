@@ -17,7 +17,7 @@ from services.player_verdict import ROLE_MIN_BALLS, default_window, scope_params
 from services.query_cache import cached_run
 from services.wicket_style import wicket_style
 
-CARDS_VERSION = "c6"  # c6: the spin length map; c5: the batter's out style; c2: the scouting cards (PROFILE_SCOUTING_PLAN.md); c3: catches on the wheels; c4: wicket style
+CARDS_VERSION = "c7"  # c7: a left-hander's leg side is zones 8, 7, 6; c6: the spin length map; c5: the batter's out style; c2: the scouting cards (PROFILE_SCOUTING_PLAN.md); c3: catches on the wheels; c4: wicket style
 START_BALLS = 30          # the start card runs to the 30th ball of an innings
 FAMILY_MIN_BALLS = 40     # a bowling family with fewer balls is left off
 CELL_MIN_BALLS = 15       # a pitch-map cell with fewer balls is left blank
@@ -126,7 +126,7 @@ def batting_cards(db, fmt: str, player: str, base: Dict[str, Any]) -> Optional[D
 PACE = {"bowl_kind": ["pace bowler"]}
 SPIN = {"bowl_kind": ["spin bowler"]}
 PACE_SHORT_OF_FULL = {"bowl_kind": ["pace bowler"], "length": ["GOOD_LENGTH", "SHORT_OF_A_GOOD_LENGTH"]}
-LEG_SQUARE = {"RHB": (1, 2, 3), "LHB": (7, 6, 5)}  # fine leg, square leg, midwicket (wagon zones are the field's, not the batter's)
+LEG_SQUARE = {"RHB": (1, 2, 3), "LHB": (8, 7, 6)}  # fine leg, square leg, midwicket (wagon zones are the field's, not the batter's)
 
 
 def _boundary_shares(rows: List[Dict[str, Any]]) -> Dict[int, float]:

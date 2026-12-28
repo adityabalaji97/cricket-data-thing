@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import { colors, fonts } from '../../../theme/hindsightDark';
 import ProfileCard from './ProfileCard';
 import config from '../../../config';
+import { getMirroredZone } from '../../../utils/wagonZones';
 
 // The role cards below the verdict and "plays like" (PROFILE_SIMPLIFY_PLAN.md P3-P5), drawn from GET
 // /player/{name}/cards for the verdict's window. Batters: his start, where he scores, against each bowling type, how
@@ -109,7 +110,6 @@ export const StartCard = ({ player, start }) => {
 };
 
 const ZONES_RHB = { 1: 'Fine leg', 2: 'Square leg', 3: 'Midwicket', 4: 'Long on', 5: 'Long off', 6: 'Cover', 7: 'Point', 8: 'Behind' };
-const MIRROR = { 1: 7, 2: 6, 3: 5, 4: 4, 5: 3, 6: 2, 7: 1, 8: 8 };
 // Clockwise from the top for a left-hander (off side on the right); a right-hander's field is its mirror image.
 const ANGLE_LHB = { Behind: 0, Point: 45, Cover: 90, 'Long off': 135, 'Long on': 180, Midwicket: 225, 'Square leg': 270, 'Fine leg': 315 };
 
@@ -122,7 +122,7 @@ export const ScoringWheel = ({ zones, hand, strikeRate, faster = BLUE, slower = 
   const total = zones.reduce((a, z) => a + z.runs, 0);
   if (!total) return null;
   const left = hand === 'LHB';
-  const areas = zones.map((z) => ({ label: ZONES_RHB[left ? MIRROR[z.zone] : z.zone], share: z.runs / total, sr: z.strike_rate }));
+  const areas = zones.map((z) => ({ label: ZONES_RHB[left ? getMirroredZone(z.zone) : z.zone], share: z.runs / total, sr: z.strike_rate }));
   const top = areas.reduce((a, b) => (b.share > a.share ? b : a));
   const max = top.share;
   const c = 150; const R = 104;
@@ -153,7 +153,7 @@ export const ScoringWheel = ({ zones, hand, strikeRate, faster = BLUE, slower = 
         })}
         {/* The zone the scouting line points to (the fielder who matters), outlined on the wheel itself. */}
         {outline && (() => {
-          const lab = ZONES_RHB[left ? MIRROR[outline] : outline];
+          const lab = ZONES_RHB[left ? getMirroredZone(outline) : outline];
           const deg = left ? ANGLE_LHB[lab] : (360 - ANGLE_LHB[lab]) % 360;
           const rad = ((deg - 90) * Math.PI) / 180; const r = R + 6;
           const a1 = rad - (22.5 * Math.PI) / 180; const a2 = rad + (22.5 * Math.PI) / 180;
@@ -277,7 +277,7 @@ export const ScoringAreasCard = ({ player, zones, hand, strikeRate, boundary, ca
   const left = hand === 'LHB';
   const on = !!(filter.phase || filter.bowl);
   const d = on && f.data ? f.data : { zones, strike_rate: strikeRate, catches };
-  const key = boundary ? ZONES_RHB[left ? MIRROR[boundary.key_zone] : boundary.key_zone].toLowerCase() : null;
+  const key = boundary ? ZONES_RHB[left ? getMirroredZone(boundary.key_zone) : boundary.key_zone].toLowerCase() : null;
   // Descriptive, not advice: we don't know where the fielders stood, so where his boundaries go isn't where to put one.
   const note = on ? `${filterWords(filter)} · ${d.zones ? d.zones.reduce((a, z) => a + z.balls, 0) : 0} balls`
     : boundary ? `Outlined: most of his boundaries off pace, ${key} · ${boundary.key_share}%` : `Share of runs by area (${left ? 'left' : 'right'}-handed)`;

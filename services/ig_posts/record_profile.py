@@ -229,14 +229,11 @@ def types_card(db, lead, since, sample):
 
 def zones_card(db, lead, since, sample):
     from services.ig_posts.cards import LEG_SIDE, ZONES, batter_hand, zones_help
+    from services.wagon_zones import boundaries_by_zone
 
     hand = batter_hand(db, lead["name"])
-
-    def counts(rows):
-        return {int(r["wagon_zone"]): (r.get("fours") or 0) + (r.get("sixes") or 0)
-                for r in rows if r.get("wagon_zone") is not None and int(r["wagon_zone"]) in ZONES}
-    mine = counts(_qb(db, lead["name"], lead["date"], ["wagon_zone"]))
-    field = counts(_qb(db, None, lead["date"], ["wagon_zone"], start_date=since))
+    mine = boundaries_by_zone(_qb(db, lead["name"], lead["date"], ["wagon_zone", "bat_hand"]))
+    field = boundaries_by_zone(_qb(db, None, lead["date"], ["wagon_zone", "bat_hand"], start_date=since))
     n, nf = sum(mine.values()), sum(field.values())
     if n < MIN_BOUNDARIES or not nf:
         return None

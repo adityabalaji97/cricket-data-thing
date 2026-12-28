@@ -1,5 +1,6 @@
 import { BANDS, bandShares } from '../fielding/CatchMap';
 import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, conditionOrder, fieldersOf, isCatchMap, queryChips, valueWords } from './qbWords';
+import { getMirroredZone } from '../../utils/wagonZones';
 
 // Reads a query's result the way a person would (QUERY_BUILDER_PLAN.md Q2): which measure the question is about,
 // which picture fits the result's shape, the one sentence that answers it, and the rows to list under the chart.
@@ -310,13 +311,12 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   // Scoring zones: the scoring wheel, by share of runs. Zone 0 (no zone recorded, mostly dots) is left off the wheel
   // but counts towards the overall strike rate the wedges are coloured against.
   if (g.length === 1 && g[0] === 'wagon_zone') {
-    const MIRROR = { 1: 7, 2: 6, 3: 5, 4: 4, 5: 3, 6: 2, 7: 1, 8: 8 };
     const zones = all.filter((r) => Number(r.wagon_zone) >= 1 && Number(r.wagon_zone) <= 8)
       .map((r) => ({ zone: Number(r.wagon_zone), runs: Number(r.runs || 0), balls: r.balls, strike_rate: Number(r.strike_rate || 0) }));
     const runs = zones.reduce((t, z) => t + z.runs, 0);
     if (runs > 0) {
       const sr = (100 * all.reduce((t, r) => t + Number(r.runs || 0), 0)) / Math.max(1, all.reduce((t, r) => t + r.balls, 0));
-      const name = (z) => ZONE_WORDS[hand === 'LHB' ? MIRROR[z.zone] : z.zone];
+      const name = (z) => ZONE_WORDS[hand === 'LHB' ? getMirroredZone(z.zone) : z.zone];
       const byShare = [...zones].sort((a, b) => b.runs - a.runs);
       const fast = zones.filter((z) => z.balls >= 20).sort((a, b) => b.strike_rate - a.strike_rate)[0];
       const share = (z) => `${Math.round((100 * z.runs) / runs)}%`;
