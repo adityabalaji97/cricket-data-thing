@@ -10,8 +10,11 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 from collections import OrderedDict
 from typing import Any, Callable, Dict
+
+from services import error_log
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +37,7 @@ def _build(key: Dict[str, Any], build: Callable[[Any], Any]) -> None:
     from database import SessionLocal
     from services.query_cache import cached_run
 
-    ks = _key_str(key)
+    ks, started = _key_str(key), time.monotonic()
     db = SessionLocal()
     try:
         with _SLOT:
@@ -43,8 +46,9 @@ def _build(key: Dict[str, Any], build: Callable[[Any], Any]) -> None:
             _DONE[ks] = result
             while len(_DONE) > _DONE_MAX:
                 _DONE.popitem(last=False)
-    except Exception:  # pragma: no cover - logged; the next request starts a fresh build
+    except Exception as exc:  # the next request starts a fresh build
         logger.exception("page build failed: %s", ks)
+        error_log.record("page", str(key.get("kind") or "page"), exc, ms=int((time.monotonic() - started) * 1000), detail=key)
     finally:
         db.close()
         with _LOCK:

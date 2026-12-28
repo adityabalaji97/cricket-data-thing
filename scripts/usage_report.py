@@ -4,6 +4,7 @@ Weekly adoption check-in (growth plan G0): prints the same numbers as GET /admin
 
     python scripts/usage_report.py            # last 8 weeks
     python scripts/usage_report.py --weeks 12 --json
+    python scripts/usage_report.py --errors 7 --examples   # only what failed, and what was asked for
 
 Reads the production database via DATABASE_URL (.env), read-only.
 """
@@ -44,15 +45,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--weeks", type=int, default=8)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--errors", type=int, metavar="DAYS", help="only what failed for people in the last DAYS days")
+    parser.add_argument("--examples", action="store_true", help="with each fault, the last thing asked (not for the public job log)")
     args = parser.parse_args()
 
     from sqlalchemy.sql import text
 
     from database import get_session
-    from services.usage_report import build_usage_report
+    from services.usage_report import build_usage_report, recent_errors
 
     db = next(get_session())
     db.execute(text("SET TRANSACTION READ ONLY"))
+    if args.errors:
+        errors(recent_errors(db, args.errors), args.errors, args.examples)
+        return
     report = build_usage_report(db, args.weeks)
     if args.json:
         print(json.dumps(report, indent=2, default=str))
@@ -77,7 +83,16 @@ def main() -> None:
         items = ", ".join(f"{row[label]} ({row.get('users') or row.get('views')})" for row in last7[key][:8])
         print(f"{title} (7d): {items or '-'}")
 
+    errors(last7["errors"], 7, args.examples)
     reels(db)
+
+
+def errors(rows, days: int, examples: bool = False) -> None:
+    print(f"\nWhat failed ({days}d): times, where, why" if rows else f"\nWhat failed ({days}d): nothing recorded")
+    for r in rows:
+        print(f"  {r['times']:>4}  {r['source']:<9} {r['place']}: {r['error'] or '?'}  (last {r['last']:%d %b %H:%M} UTC)")
+        if examples and r["example"]:
+            print(f"        {r['example'][:300]}")
 
 
 def reels(db) -> None:

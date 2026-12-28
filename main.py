@@ -1,7 +1,11 @@
 import re
+import time
 from email.mime import base
 from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from services import error_log
 from sqlalchemy.orm import Session
 from typing import List, Dict, Literal, Optional
 from datetime import date
@@ -302,6 +306,7 @@ async def db_error_middleware(request, call_next):
     except Exception as e:
         # Log the error
         logging.error(f"Error during request: {str(e)}")
+        request.state.error = e
         
         # Return a proper error response
         status_code = 500
@@ -355,6 +360,26 @@ async def private_middleware(request, call_next):
     response = await call_next(request)
     if _PRIVATE.match(request.url.path) or getattr(request.state, "private", False):
         response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def remember_http_error(request, exc):
+    """FastAPI's own answer; the reason is kept for error_log_middleware, which only sees the status. A database error put
+    into `detail` carried the whole query and its values to the visitor: its first line is enough."""
+    if exc.status_code >= 500:
+        request.state.error = exc
+        if isinstance(exc.detail, str) and "\n" in exc.detail:
+            exc = StarletteHTTPException(exc.status_code, error_log.describe(exc), exc.headers)
+    return await http_exception_handler(request, exc)
+
+
+@app.middleware("http")
+async def error_log_middleware(request, call_next):
+    """What a visitor didn't get an answer to, and why (services/error_log.py). Added last, so it times and sees everything."""
+    started = time.monotonic()
+    response = await call_next(request)
+    error_log.record_response(request, response, int((time.monotonic() - started) * 1000))
     return response
 
 

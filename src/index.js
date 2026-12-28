@@ -5,6 +5,7 @@ import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { Analytics } from '@vercel/analytics/react';
 import { withoutCodes } from './utils/analytics';
+import { watchErrors } from './utils/reportErrors';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { theme } from './theme';
 import { cssVariables } from './theme/hindsightDark';
@@ -15,6 +16,8 @@ import { FormatProvider } from './context/FormatContext';
 Object.entries(cssVariables).forEach(([name, value]) => {
   document.documentElement.style.setProperty(name, value);
 });
+
+watchErrors();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

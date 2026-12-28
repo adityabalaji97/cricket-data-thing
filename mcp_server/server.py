@@ -163,7 +163,8 @@ def _read_only_session() -> Iterator[Any]:
         _slots.release()
 
 
-def _log_call(tool: str, ctx: Optional[Context], args: Dict[str, Any], started: float, outcome: str) -> None:
+def _log_call(tool: str, ctx: Optional[Context], args: Dict[str, Any], started: float, outcome: str,
+              error: Any = None) -> None:
     headers = {}
     try:
         headers = dict(ctx.headers or {}) if ctx is not None else {}
@@ -183,10 +184,12 @@ def _log_call(tool: str, ctx: Optional[Context], args: Dict[str, Any], started: 
     # Persisted too (mcp_call_log), from a background thread, so weekly usage survives Heroku's
     # rolling log buffer. Never raises.
     try:
+        from services.error_log import describe
         from services.usage_log import log_mcp_call
 
         log_mcp_call(tool, outcome, ms, client, headers.get("x-forwarded-for"), kept_args,
-                     session_id=headers.get("mcp-session-id"), is_owner=_is_owner(ctx))
+                     session_id=headers.get("mcp-session-id"), is_owner=_is_owner(ctx),
+                     error=describe(error) if error else None)
     except Exception:  # pragma: no cover - logging must not affect the call
         pass
 
@@ -865,8 +868,10 @@ def query_cricket_data(
         # are not redistributed through the public connector.
         return _error("query_cricket_data returns aggregated results only. Pass group_by, e.g. "
                       "['batter'], ['year'], ['phase'] or ['bowl_kind'].")
+    # How it was grouped and ranked is half of why a query failed.
+    asked = {**params, "format": format, "group_by": group_by, "sort_by": sort_by}
     if not _budget.try_acquire():
-        _log_call("query_cricket_data", ctx, params, started, "busy")
+        _log_call("query_cricket_data", ctx, asked, started, "busy")
         return _BUSY
 
     # With sort_by the connector ranks the whole result itself, so it fetches every group (up to
@@ -893,10 +898,10 @@ def query_cricket_data(
             )
             alias_map = _alias_map(db)
     except QueryValidationError as exc:
-        _log_call("query_cricket_data", ctx, params, started, "invalid")
+        _log_call("query_cricket_data", ctx, asked, started, "invalid", exc)
         return _error(str(exc))
     except Exception as exc:
-        _log_call("query_cricket_data", ctx, params, started, "error")
+        _log_call("query_cricket_data", ctx, asked, started, "error", exc)
         logger.warning("mcp query failed: %r", exc)
         return _error(_user_message(exc, "That query could not be run."))
 
@@ -959,7 +964,7 @@ def query_cricket_data(
                 f"; impact/raa/waa/wpa columns are the {perspective_label(perspective)}" if perspective else "") + "):"
             content.append(TextContent(type="text", text=f"{header}\n```csv\n{rows_as_csv(columns, rows)}```"))
 
-    _log_call("query_cricket_data", ctx, params, started, "ok")
+    _log_call("query_cricket_data", ctx, asked, started, "ok")
     return CallToolResult(content=content, structured_content=structured)
 
 
@@ -1019,7 +1024,7 @@ def find_entities(
             if kind in (None, "competition"):
                 matches.extend(_match_competitions(db, query))
     except Exception as exc:
-        _log_call("find_entities", ctx, args, started, "error")
+        _log_call("find_entities", ctx, args, started, "error", exc)
         logger.warning("mcp search failed: %r", exc)
         return _error(_user_message(exc, "Search is unavailable right now."))
     matches = matches[:limit]
@@ -1076,7 +1081,7 @@ def get_query_options(
         with _read_only_session() as db:
             cols = get_available_columns(format=format, gender=gender, db=db)
     except Exception as exc:
-        _log_call("get_query_options", ctx, {"format": format}, started, "error")
+        _log_call("get_query_options", ctx, {"format": format}, started, "error", exc)
         logger.warning("mcp options failed: %r", exc)
         return _error(_user_message(exc, "Filter options are unavailable right now."))
 
@@ -1216,7 +1221,7 @@ def preview_match(
                 logger.warning("mcp preview narrative failed: %r", preview_exc)
                 site_preview = {}
     except Exception as exc:
-        _log_call("preview_match", ctx, args, started, "error")
+        _log_call("preview_match", ctx, args, started, "error", exc)
         logger.warning("mcp preview failed: %r", exc)
         return _error(_user_message(exc, "That preview could not be built."))
 
@@ -1330,7 +1335,7 @@ def match_recap(
             scorecard = get_match_scorecard_service(match_id=str(row[0]), min_balls=6, db=db)
             recap = build_recap(scorecard, db) if (scorecard.get("summary") or {}).get("primer") else {"available": False}
     except Exception as exc:
-        _log_call("match_recap", ctx, args, started, "error")
+        _log_call("match_recap", ctx, args, started, "error", exc)
         logger.warning("mcp recap failed: %r", exc)
         return _error(_user_message(exc, "That recap could not be built."))
 
@@ -1381,7 +1386,7 @@ def player_profile(
             summary_fn = get_batter_summary if role == "batter" else get_bowler_summary
             dna = summary_fn(player_name=player, include_patterns=False, db=db, **filters)
     except Exception as exc:
-        _log_call("player_profile", ctx, args, started, "error")
+        _log_call("player_profile", ctx, args, started, "error", exc)
         logger.warning("mcp player profile failed: %r", exc)
         return _error(_user_message(exc, "That player profile could not be built."))
 
@@ -1446,7 +1451,7 @@ def player_advanced(
                 end_date=end_date, leagues=leagues, include_international=include_international, venue=venue,
             )
     except Exception as exc:
-        _log_call("player_advanced", ctx, args, started, "error")
+        _log_call("player_advanced", ctx, args, started, "error", exc)
         logger.warning("mcp player advanced failed: %r", exc)
         return _error(_user_message(exc, "Those analytics could not be built."))
 

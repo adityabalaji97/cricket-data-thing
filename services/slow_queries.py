@@ -16,6 +16,8 @@ from typing import Any, Callable, Dict, Optional
 from fastapi import HTTPException
 from sqlalchemy import text
 
+from services import error_log
+
 logger = logging.getLogger(__name__)
 
 LIMIT_MS = 120_000
@@ -100,6 +102,7 @@ def _run(key: str, version: str, params: Dict[str, Any], build: Callable[[Any], 
                 state = None
     except Exception as exc:
         logger.warning("background query failed: %r", exc)
+        error_log.record("query", "query builder", exc, detail=params)
     finally:
         db.rollback()
         db.close()
