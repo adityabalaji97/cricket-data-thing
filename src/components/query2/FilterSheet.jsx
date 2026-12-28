@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Autocomplete, Box, Drawer, TextField } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { colors, fonts } from '../../theme/hindsightDark';
-import { CATCH_MAP, CONDITION_FORMATS, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, datePresetOf, datePresets, fieldersOf, isCatchMap, phaseOf, seriesIn, valueWords, withCondition, withFielders, withPhase } from './qbWords';
+import { CATCH_MAP, CONDITION_FORMATS, COUNTRIES, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, countriesOf, datePresetOf, datePresets, fieldersOf, isCatchMap, phaseOf, seriesIn, valueWords, withCondition, withCountries, withFielders, withPhase } from './qbWords';
 
 // "Add filter" (QUERY_BUILDER_PLAN.md Q3): every filter the query builder has, in five plain groups, with a search
 // box. Tapping a filter opens its control in place; "Show results" applies them all and runs the query.
@@ -17,7 +17,7 @@ const GROUPS = [
     { key: 'opponent_strength', label: 'Opponent strength', type: 'condition',
       choices: [['', 'Any'], ['stronger side', 'Stronger'], ['even side', 'Even'], ['weaker side', 'Weaker']],
       help: 'By our ratings going into the match: 50 or more points above or below the player’s side.' }]],
-  ['Where and when', [{ key: 'dates', label: 'Dates', type: 'dates' }, { key: 'venue', label: 'Venue', type: 'single', optionsKey: 'venues' },
+  ['Where and when', [{ key: 'dates', label: 'Dates', type: 'dates' }, { key: 'venue', label: 'Venue', type: 'single', optionsKey: 'venues' }, { key: 'country', label: 'Country', type: 'country' },
     multi('leagues', 'Competitions', 'competitions'),
     { key: 'home_away', label: 'Home or away', type: 'condition', choices: [['', 'Any'], ['home', 'Home'], ['away', 'Away'], ['neutral', 'Neutral']],
       help: 'For the batter’s or bowler’s side. In a league, home is where a side plays most of that season’s games.' },
@@ -66,7 +66,7 @@ const GROUPS = [
     multi('crease_combo', 'Batting pair', 'crease_combo_all', (v) => valueWords('crease_combo', v))]],
   ['Show', [{ key: 'catch_map', label: 'Catch map', type: 'catchmap' }, { key: 'group_by', label: 'Group by', type: 'groupby' }, { key: 'min_balls', label: 'Minimum balls', type: 'number' }]],
 ];
-const GROUPABLE = ['year', 'season', 'phase', 'bowl_kind', 'bowl_style', 'line', 'length', 'wagon_zone', 'shot', 'venue', 'batter', 'bowler',
+const GROUPABLE = ['year', 'season', 'phase', 'bowl_kind', 'bowl_style', 'line', 'length', 'wagon_zone', 'shot', 'venue', 'country', 'batter', 'bowler',
   'batting_team', 'bowling_team', 'competition', 'innings', 'bat_hand', 'dismissal', 'partnership', 'match_id',
   'home_away', 'in_sena', 'against_sena', 'opponent_strength', 'series', 'wickets_down_bucket', 'required_rate', 'lead', 'test_day', 'test_session', 'ball_colour',
   'crease_combo', 'batting_position', 'fielder'];
@@ -144,6 +144,10 @@ const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
       </>
     );
   }
+  if (item.type === 'country') {
+    return <Autocomplete multiple size="small" options={COUNTRIES} value={countriesOf(draft)} onChange={(_, v) => set(withCountries(draft, v))}
+      renderInput={(p) => <TextField {...p} placeholder="Anywhere" />} />;
+  }
   if (item.type === 'catchmap') {
     const on = isCatchMap(groupBy);
     return (
@@ -191,6 +195,7 @@ const FilterSheet = ({ fmt, open, onClose, filters, groupBy, options, focus, onA
     if (i.key === 'dates') return Boolean(draft.start_date || draft.end_date);
     if (i.key === 'group_by') return gb.length > 0 && !isCatchMap(gb);
     if (i.type === 'fielder') return fieldersOf(draft).length > 0;
+    if (i.type === 'country') return countriesOf(draft).length > 0;
     if (i.type === 'catchmap') return isCatchMap(gb);
     if (i.type === 'phase') return draft.over_min != null || draft.over_max != null;
     if (i.type === 'condition') return conditionValue(draft, i.key) != null;

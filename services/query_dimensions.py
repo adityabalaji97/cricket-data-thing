@@ -20,6 +20,7 @@ as `dimension_filters` ('name:op:value').
     impact_player_era              'pre-2023' / '2023+' by the season's start year (the IPL's Impact
                                    Player rule began in 2023; BBL 2022/23 counts as pre-2023)
     home_away                      'home' / 'away' / 'neutral' for the side being measured (NULL in a league without home games)
+    country                        where the match was played, as the feed names it ('West Indies', 'United Arab Emirates')
     in_sena                        'in SENA' / 'outside SENA': where the match was played (South Africa, England, New Zealand, Australia)
     against_sena                   'v SENA' / 'v others': the measured side's opponent
     opponent_strength              'stronger side' / 'even side' / 'weaker side': the opponent's rating against the measured side's
@@ -128,7 +129,7 @@ STATE_FROM_2015 = tuple(d for d in STATE_DIMENSIONS if d != "series")
 MATCH_DIMENSIONS = (*SIDE_DIMENSIONS, *STATE_DIMENSIONS)
 #: Filters that describe the match, innings or over, not the ball: a run-out at the other end belongs to them too
 #: (services/nonstriker_outs.py).
-CONTEXT_FILTERS = (*MATCH_DIMENSIONS, "test_phase")
+CONTEXT_FILTERS = (*MATCH_DIMENSIONS, "test_phase", "country")
 #: Families that are plain joins (context_joins), not CTEs over the query's scope.
 JOIN_FAMILIES = ("home_side", "match", "test_days", "fielder")
 #: Dimensions a ball may have no value for: grouping by one leaves those balls out.
@@ -302,6 +303,19 @@ def _country_before_2015() -> str:
     return f"(CASE {whens} END)"
 
 
+#: The feed leaves India's domestic T20s without a country; every one was played there.
+COUNTRY = "COALESCE(dd.country, CASE WHEN dd.competition = 'SMAT' THEN 'India' END)"
+
+
+def _played_in_before_2015() -> str:
+    """The host country of every match before 2015, leagues too: their own country, but for the IPL's 2009 in South Africa and
+    the start of its 2014 in the UAE (whose three grounds all staged T20Is, so BEFORE_2015 has them)."""
+    return (f"COALESCE({_country_before_2015()}, CASE m.competition WHEN 'Indian Premier League' THEN "
+            "(CASE WHEN EXTRACT(YEAR FROM m.date) = 2009 THEN 'South Africa' ELSE 'India' END) WHEN 'Big Bash League' THEN 'Australia' "
+            "WHEN 'Bangladesh Premier League' THEN 'Bangladesh' WHEN 'Caribbean Premier League' THEN 'West Indies' "
+            "WHEN 'Super Smash' THEN 'New Zealand' WHEN 'Vitality Blast' THEN 'England' END)")
+
+
 def side_dimensions(side: str = "bat", legacy: bool = False) -> Dict[str, "Dimension"]:
     """Home/away and SENA for the measured side. An international is at home in the side's own country (national sides are
     named as their country is); a ground that is neither side's (Pakistan's Tests in the UAE) is neutral. A league game
@@ -319,6 +333,7 @@ def side_dimensions(side: str = "bat", legacy: bool = False) -> Dict[str, "Dimen
     gap = (f"(CASE WHEN {side_now} = {_name_now(m + '.team1')} THEN {m}.team2_elo - {m}.team1_elo "
            f"WHEN {side_now} = {_name_now(m + '.team2')} THEN {m}.team1_elo - {m}.team2_elo END)")
     return {
+        "country": Dimension(_played_in_before_2015() if legacy else COUNTRY, None, False),
         "home_away": Dimension(
             f"(CASE WHEN {international} THEN (CASE WHEN {country} IS NULL THEN NULL WHEN {mine} = {country} THEN 'home' "
             f"WHEN {other} = {country} THEN 'away' ELSE 'neutral' END) "
@@ -394,7 +409,8 @@ FILTER_ONLY: Dict[str, "Dimension"] = {
     # A Test's phase, for the profile cards' filter: the old ball is overs 21-80 and 101-160, which over_min/over_max can't say.
     "test_phase": Dimension("CASE WHEN dd.format <> 'TEST' THEN NULL WHEN dd.over < 20 THEN 'new_ball' WHEN dd.over % 80 < 20 THEN 'second_new_ball' ELSE 'old_ball' END", None, False),
 }
-FILTER_NAMES = DIMENSION_NAMES + tuple(FILTER_ONLY)
+# country is a plain group-by too, so it is not in DIMENSION_NAMES.
+FILTER_NAMES = DIMENSION_NAMES + ("country",) + tuple(FILTER_ONLY)
 
 
 # ----------------------------------------------------------------------------------------------

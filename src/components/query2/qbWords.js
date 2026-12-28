@@ -60,6 +60,21 @@ export const fieldersOf = (filters) => {
 export const withFielders = (filters, names) => ({ ...filters,
   dimension_filters: [...(filters?.dimension_filters || []).filter((f) => !f.startsWith('fielder:')), ...(names.length ? [`fielder:in:${names.join('|')}`] : [])] });
 
+/** Where the matches were played ('country:eq:Australia', 'country:in:England|Australia'); 'country:ne:' leaves one out. */
+const countriesWith = (filters, op) => (filters?.dimension_filters || []).filter((x) => op.test(x)).flatMap((x) => x.replace(op, '').split('|'));
+export const countriesOf = (filters) => countriesWith(filters, /^country:(?:in|eq):/);
+const countriesLeftOut = (filters) => countriesWith(filters, /^country:ne:/);
+const IN_COUNTRY = /^country:(?:in|eq):/;
+export const withCountries = (filters, names) => ({ ...filters,
+  dimension_filters: [...(filters?.dimension_filters || []).filter((f) => !IN_COUNTRY.test(f)),
+    ...(names.length ? [`country:${names.length > 1 ? 'in' : 'eq'}:${names.join('|')}`] : [])] });
+const COUNTRY_SHORT = { 'United Arab Emirates': 'the UAE', 'United States of America': 'the USA', 'West Indies': 'the West Indies', Netherlands: 'the Netherlands' };
+const inCountry = (c) => COUNTRY_SHORT[c] || c;
+// Where most matches are; the rest are a search away in the same list.
+export const COUNTRIES = ['Australia', 'Bangladesh', 'England', 'India', 'New Zealand', 'Pakistan', 'South Africa', 'Sri Lanka', 'United Arab Emirates',
+  'West Indies', 'Zimbabwe', 'Afghanistan', 'Canada', 'Hong Kong', 'Ireland', 'Kenya', 'Malaysia', 'Namibia', 'Nepal', 'Netherlands', 'Oman',
+  'Papua New Guinea', 'Qatar', 'Rwanda', 'Scotland', 'Singapore', 'Uganda', 'United States of America'];
+
 /** Every catch as a spot on the ground: the grouping the map is drawn from. */
 export const CATCH_MAP = ['wagon_x', 'wagon_y'];
 export const isCatchMap = (groupBy) => (groupBy || []).join(',') === CATCH_MAP.join(',');
@@ -153,6 +168,8 @@ export const queryChips = (filters, groupBy) => {
   list('batting_teams', (v) => `${v} batting`); list('bowling_teams', (v) => `${v} bowling`); list('teams');
   fieldersOf(f).forEach((v) => out.push({ key: 'fielder', value: v, label: `caught by ${v}` }));
   if (f.venue) out.push({ key: 'venue', label: f.venue });
+  countriesOf(f).forEach((v) => out.push({ key: 'country', value: v, label: `in ${inCountry(v)}` }));
+  countriesLeftOut(f).forEach((v) => out.push({ key: 'country_out', value: v, label: `outside ${inCountry(v)}` }));
   (f.leagues || []).forEach((v) => out.push({ key: 'leagues', value: v, label: v }));
   if (f.include_international) out.push({ key: 'include_international', label: f.top_teams ? `T20Is, top ${f.top_teams}` : 'internationals' });
   if (f.start_date || f.end_date) out.push({ key: 'dates', label: dateWords(f.start_date, f.end_date) });
@@ -191,6 +208,8 @@ export const removeChip = (filters, groupBy, chip) => {
   else if (chip.key === 'overs') { f.over_min = null; f.over_max = null; }
   else if (chip.key === 'include_international') { f.include_international = false; f.top_teams = null; }
   else if (chip.key === 'fielder') f.dimension_filters = withFielders(f, fieldersOf(f).filter((v) => v !== chip.value)).dimension_filters;
+  else if (chip.key === 'country') f.dimension_filters = withCountries(f, countriesOf(f).filter((v) => v !== chip.value)).dimension_filters;
+  else if (chip.key === 'country_out') f.dimension_filters = (f.dimension_filters || []).filter((x) => x !== `country:ne:${chip.value}`);
   else if (CONDITIONS[chip.key]) f.dimension_filters = withCondition(f, chip.key, null).dimension_filters;
   else if (Array.isArray(f[chip.key])) f[chip.key] = f[chip.key].filter((v) => v !== chip.value);
   else f[chip.key] = Array.isArray(filters[chip.key]) ? [] : null;

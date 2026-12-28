@@ -151,6 +151,7 @@ Return only these fields: the system writes the explanation and lists what was m
 
 ### Home, away and SENA, and a Test's ball
 - "home_away": "home", "away" or "neutral", for the side the question is about. "overseas" and "abroad" mean away, except "overseas players".
+- "country": list. Where the matches were played: "in Australia", "tours of England", "in the Caribbean" (West Indies), "in Asia" (list them). Do not also set home_away, a venue, or that country as a team.
 - "in_sena": internationals only. "in" (played in South Africa, England, New Zealand or Australia) or "outside".
 - "against_sena": "against" (the opponent is one of those four) or "others". Never list the four teams instead.
 - "test_phase": Tests only. "new_ball" (overs 1-20), "old_ball", "second_new_ball" (overs 81-100). Do not also set over_min/over_max.
@@ -717,6 +718,58 @@ def _conditions_asked(q: str) -> Tuple[Dict[str, str], List[str]]:
     elif balls:
         found["test_phase"] = balls[0]
     return found, split
+
+
+# Where the matches were played: any name a question uses -> the country as the data names it.
+_COUNTRIES = {
+    "australia": "Australia", "england": "England", "the uk": "England", "india": "India", "new zealand": "New Zealand", "nz": "New Zealand",
+    "south africa": "South Africa", "sri lanka": "Sri Lanka", "bangladesh": "Bangladesh", "pakistan": "Pakistan", "zimbabwe": "Zimbabwe",
+    "the west indies": "West Indies", "west indies": "West Indies", "the caribbean": "West Indies", "caribbean": "West Indies",
+    "the uae": "United Arab Emirates", "uae": "United Arab Emirates", "the united arab emirates": "United Arab Emirates",
+    "ireland": "Ireland", "scotland": "Scotland", "the netherlands": "Netherlands", "netherlands": "Netherlands", "afghanistan": "Afghanistan",
+    "the usa": "United States of America", "usa": "United States of America", "the united states": "United States of America",
+    "nepal": "Nepal", "oman": "Oman", "namibia": "Namibia", "kenya": "Kenya",
+}
+ASIA = ("India", "Pakistan", "Sri Lanka", "Bangladesh", "United Arab Emirates")
+_COUNTRY_NAME = "(?:asia|" + "|".join(sorted(_COUNTRIES, key=len, reverse=True)) + ")"
+# "in Australia", "tour of England", "in Australia and England" -- but not "in India v Australia Tests", "in England colours".
+_PLAYED_IN = re.compile(rf"\b(in|outside(?:\s+of)?|touring|tours?\s+(?:of|to))\s+({_COUNTRY_NAME}(?:\s*(?:,|and|or|&)\s*(?:in\s+)?{_COUNTRY_NAME})*)\b"
+                        r"(?!\s*(?:v|vs|versus|against)\b(?!\s+in\b)|\s*[-']|\s+(?:colou?rs|shirts?|sides?|teams?|squads?|games?\s+(?:v|vs|against)\b))")
+
+
+def _countries_asked(q: str) -> Tuple[List[str], List[str], str]:
+    """The countries a question sets its matches in, those it leaves out, and the question without those words."""
+    inside, outside = [], []
+    for how, names in _PLAYED_IN.findall(q):
+        into = outside if how.startswith("outside") else inside
+        for name in re.findall(rf"\b{_COUNTRY_NAME}\b", names):
+            into.extend(c for c in (ASIA if name == "asia" else (_COUNTRIES[name],)) if c not in into)
+    return inside, outside, _PLAYED_IN.sub(" ", q)
+
+
+def _apply_countries(q: str, filters: Dict[str, Any], group_by: List[str]) -> List[str]:
+    """Where the matches were played, as a filter; two places set against each other are a split as well. The model tends to
+    read "in Australia" as "away", or as the opponent: neither was asked."""
+    inside, outside, rest = _countries_asked(q)
+    if not inside and not outside:
+        return group_by
+    dims = [f for f in filters.get("dimension_filters") or [] if not f.startswith("country:")]
+    if not re.search(r"\bhome\b|\baway\b|\boverseas\b|\babroad\b", q):
+        dims = [f for f in dims if not f.startswith("home_away:")]
+        group_by = [g for g in group_by if g != "home_away"]
+    if inside:
+        dims.append(f"country:in:{'|'.join(inside)}" if len(inside) > 1 else f"country:eq:{inside[0]}")
+    dims.extend(f"country:ne:{c}" for c in outside if c not in inside)
+    if len(inside) > 1 and re.search(r"\bin\b.+\b(?:v|vs|versus|compared|than)\b.*\bin\b", q):
+        group_by = _append_group_by(group_by, "country")
+    for side in ("batting_teams", "bowling_teams", "teams"):
+        kept = [t for t in filters.get(side) or [] if t not in (*inside, *outside) or t.lower() in rest]
+        if kept:
+            filters[side] = kept
+        else:
+            filters.pop(side, None)
+    filters["dimension_filters"] = dims
+    return group_by
 
 
 def _apply_conditions(q: str, filters: Dict[str, Any], group_by: List[str], run_format: Optional[str],
@@ -1443,6 +1496,9 @@ def validate_filters(parsed: Dict[str, Any], query: str = "") -> Dict[str, Any]:
     fielders = _clean_string_list(filters.get("fielders"))
     if fielders:
         conditions.append(f"fielder:in:{'|'.join(fielders)}")
+    countries = [c for c in _clean_string_list(filters.get("country")) if c in _COUNTRIES.values()]
+    if countries:
+        conditions.append(f"country:in:{'|'.join(countries)}" if len(countries) > 1 else f"country:eq:{countries[0]}")
     if conditions:
         validated["dimension_filters"] = conditions
 
@@ -1685,10 +1741,12 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
 
     unmet: List[str] = []
     group_by = _apply_conditions(q_lower, filters, group_by, "ALL" if question_format == "ALL" else run_format or page_format, unmet)
+    group_by = _apply_countries(q_lower, filters, group_by)
     if unmet or filters.get("dimension_filters") or set(group_by) & {*MATCH_DIMENSIONS, "phase"}:
         # The model may still list what was just applied.
         result["warnings"] = [w for w in result.get("warnings") or []
-                              if not (w.startswith("Couldn't apply:") and _CONDITION_WORDS.search(w))] + unmet
+                              if not (w.startswith("Couldn't apply:") and (_CONDITION_WORDS.search(w) or _PLAYED_IN.search(w.lower())
+                                                                                           and any(f.startswith("country:") for f in filters.get("dimension_filters") or [])))] + unmet
 
     # Catches: where they were taken is a map, who took them a list. With a fielder named and nothing to split by, his map.
     by_fielder = any(f.startswith("fielder:") for f in filters.get("dimension_filters") or [])
