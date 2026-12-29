@@ -22,36 +22,22 @@ export const NAV_ITEMS = [
   { path: '/search', label: 'Search', title: 'Search', group: 'primary', short: 'Search' },
   { path: '/venue', label: 'Match Preview', title: 'Match Preview', group: 'primary', short: 'Preview' },
   { path: '/query', label: 'Query Builder', title: 'Query Builder', group: 'primary', short: 'Query' },
-  { path: '/player', label: 'Players', title: 'Player Profile', group: 'explore' },
-  { path: '/team', label: 'Teams', title: 'Teams', group: 'explore' },
-  { path: '/team-builder', label: 'Lineup Lab', title: 'Lineup Lab', group: 'explore' },
-  { path: '/venues', label: 'Venues', title: 'Venues', group: 'explore' },
-  { path: '/fielding', label: 'Fielding', title: 'Fielding', group: 'explore' },
-  { path: '/scorecards', label: 'Scorecards', title: 'Scorecards', group: 'explore' },
-  { path: '/notes', label: 'Notes', title: 'Notes', group: 'explore' },
-  { path: '/matchups', label: 'Matchups', title: 'Matchups', group: 'compare' },
-  { path: '/compare', label: 'Compare players', title: 'Compare', group: 'compare' },
-  { path: '/fantasy', label: 'Fantasy 2027', title: 'Fantasy', group: 'play' },
-  { path: '/games', label: 'Daily games', title: 'Daily games', group: 'play' },
+  // The menu's tiles, three to a row, in this order (components/nav/MenuTiles.jsx).
+  { path: '/player', label: 'Players', title: 'Player Profile' },
+  { path: '/team', label: 'Teams', title: 'Teams' },
+  { path: '/matchups', label: 'Matchups', title: 'Matchups' },
+  { path: '/compare', label: 'Compare players', title: 'Compare', tile: 'Compare' },
+  { path: '/team-builder', label: 'Lineup Lab', title: 'Lineup Lab' },
+  { path: '/venues', label: 'Venues', title: 'Venues' },
+  { path: '/scorecards', label: 'Scorecards', title: 'Scorecards' },
+  { path: '/fielding', label: 'Fielding', title: 'Fielding' },
+  { path: '/fantasy', label: 'Fantasy 2027', title: 'Fantasy' },
+  { path: '/games', label: 'Daily games', title: 'Daily games' },
+  { path: '/notes', label: 'Notes', title: 'Notes' },
 ];
 
-/**
- * Mobile navigation grouping. `primary` items sit in the bottom bar (in this order); the rest
- * appear under these headings in the "More" sheet. Defined here, beside the items, so the desktop
- * tabs and the mobile nav cannot drift apart again.
- */
+/** The phone's bottom bar, in order; every other page is a tile in the menu. */
 export const PRIMARY_NAV_PATHS = ['/', '/search', '/venue', '/query'];
-// Shown in the desktop menu's Main group right after the bottom-bar pages, without becoming a tab.
-export const MAIN_MENU_EXTRA = [];
-
-export const MORE_NAV_GROUPS = [
-  { key: 'explore', label: 'Explore' },
-  { key: 'compare', label: 'Compare' },
-  { key: 'play', label: 'Play' },
-];
-
-/** Linked from the More sheet but not a nav item of their own. */
-export const MORE_EXTRA_LINKS = [];  // Credits sit in the site footer
 
 /** Pages reachable but absent from the nav, so they still get a heading. */
 const UNLISTED_TITLES = [
