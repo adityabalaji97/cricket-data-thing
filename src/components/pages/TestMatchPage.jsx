@@ -26,6 +26,7 @@ const standing = ({ state: s }) => {
 const MatchScorecardPage = lazyWithRetry(() => import('../scorecard/MatchScorecardPage'));
 
 const Page = ({ d }) => {
+  const [role, setRole] = useState(null); // batting or bowling, in a player's sheet
   const { matchId } = useParams(); const { search } = useLocation(); const navigate = useNavigate();
   const [look, flip] = useLook(); const [sharing, setSharing] = useState(null);
   const q = useMemo(() => new URLSearchParams(search), [search]);
@@ -37,8 +38,8 @@ const Page = ({ d }) => {
   useEffect(() => { if (['batting', 'bowling'].includes(screen)) document.getElementById(screen)?.scrollIntoView({ block: 'start' }); }, [screen]);
   const over = useMemo(() => {
     const [x, y] = (q.get('session') || '').split('-').map(Number); const s = d.sessions.find((z) => z.day === x && z.s === y);
-    const cards2 = s ? [sessionCard(d, s)] : q.get('player') ? playerCards(d, q.get('player')) : null; return cards2?.length ? cards2 : null;
-  }, [d, q]);
+    const cards2 = s ? [sessionCard(d, s)] : q.get('player') ? playerCards(d, q.get('player'), { role, onRole: setRole }) : null; return cards2?.length ? cards2 : null;
+  }, [d, q, role]);
   const step = (by) => { const [x, y] = q.get('session').split('-').map(Number); const i = d.sessions.findIndex((z) => z.day === x && z.s === y) + by; const s = d.sessions[i]; return s ? { s, go: () => open('session', `${s.day}-${s.s}`) } : null; };
   const title = `${d.team1} v ${d.team2}`;
   useEffect(() => { document.title = `${title} · Hindsight`; }, [title]);
@@ -50,7 +51,7 @@ const Page = ({ d }) => {
           <h1>{d.result || standing(d)}</h1>
           <div><LookSwitch look={look} flip={flip} /><ShareButton variant="icon" kind="scorecard" title={`${title} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} /></div>
         </div>
-        <div className="hs-ask"><Link to={`/team?team=${encodeURIComponent(d.team1)}&format=TEST`}>{d.team1}</Link> v <Link to={`/team?team=${encodeURIComponent(d.team2)}&format=TEST`}>{d.team2}</Link>, <Link to={`/venue?venue=${encodeURIComponent(d.venue)}&fmt=mens-test`}>{d.venue.split(',')[0]}</Link>, {day(d.date)}{d.event && <small>{[/world test championship/i.test(d.event) ? 'World Test Championship' : d.event === 'Test' ? null : d.event, d.state?.day && `day ${d.state.day}`, d.target && `target ${d.target}`, d.toss && `${d.toss[0]} won the toss and ${d.toss[1] === 'bat' ? 'batted' : 'bowled'}`].filter(Boolean).join('; ')}</small>}</div>
+        <div className="hs-ask"><Link to={`/team?team=${encodeURIComponent(d.team1)}&format=TEST`}>{d.team1}</Link> v <Link to={`/team?team=${encodeURIComponent(d.team2)}&format=TEST`}>{d.team2}</Link>, <Link to={`/venue?venue=${encodeURIComponent(d.venue)}&fmt=mens-test`}>{d.venue.split(',')[0]}</Link>, <span style={{ whiteSpace: 'nowrap' }}>{day(d.date)}</span>{d.event && <small>{[/world test championship/i.test(d.event) ? 'World Test Championship' : d.event === 'Test' ? null : d.event, d.state?.day && `day ${d.state.day}`, d.target && `target ${d.target}`, d.toss && `${d.toss[0]} won the toss and ${d.toss[1] === 'bat' ? 'batted' : 'bowled'}`].filter(Boolean).join('; ')}</small>}</div>
         <Stack>{cards.map((c) => <Card key={`${matchId}${c.id}`} card={c} onShare={setSharing} />)}</Stack>
         <div className="hs-acts"><Link className="hs-btn" to={`/matchups?format=TEST&bat_team=${encodeURIComponent(d.team1)}&bowl_team=${encodeURIComponent(d.team2)}`}>{d.team1} v {d.team2} matchups</Link><Link className="hs-btn" to="/scorecards">All scorecards</Link></div>
         <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet</div>

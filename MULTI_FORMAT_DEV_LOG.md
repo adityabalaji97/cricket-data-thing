@@ -572,7 +572,8 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - **Cards:** `look/testMatchCards.js`: lead, sessions (split where both sides batted), runs above par, batting, bowling, partnerships, who got whom; `?session=5-3` and `?player=` open a sheet; `?screen=batting&innings=3` from old links still works.
 - **Runs above par:** a wicket's price is what that batting position has averaged in Tests since 2015, scaled to the match apart for bat and ball, so each sums to nothing. It ignores time and is not Impact. Hidden before 15 wickets.
 **Verified:** `tests/test_test_match_page.py`, `look/__tests__/testMatchCards.test.js`; five finished Tests and three cut short; hero endpoints the same as main on the same local data (the frozen goldens differ on 11 for main too: the local data has moved on).
-**Next:** second look by both advisors, then the owner's yes. Wanted before 21 January 2027 (India v Australia, Nagpur).
+- **Second review:** both advisors said go; their fixes are in. A ball's runs of no recorded kind (always 5; 15 balls in all Tests) are penalties: shown as `pen`, not charged to the bowler, so Green at Sydney (1455615) has 40 here and 45 on the old scorecard.
+**Next:** the owner's yes. Wanted before 21 January 2027 (India v Australia, Nagpur).
 
 ### 2026-12-29 — Matchups: any batting side against any bowling side (Claude Code) — live
 

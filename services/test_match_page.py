@@ -21,7 +21,7 @@ from sqlalchemy import text
 from services.metrics.sql_defs import BOWLER_WICKET_TYPES, NON_DISMISSALS
 from services.tracking_guard import MIN_GROUP_BALLS
 
-VERSION = "t2"
+VERSION = "t3"
 POSITION = (34.3, 32.7, 36.6, 39.0, 38.2, 33.1, 30.7, 21.5, 15.1, 11.8, 8.2)  # Tests from 2015 to 28 Dec 2026, runs for each time out
 EARLY = 15
 CLOSE = 15   # runs either way within which neither side had a session
@@ -42,6 +42,16 @@ def _overs(balls: int) -> str:
 
 def real_out(x: Dict[str, Any]) -> bool:
     return x["out"] and x["how"] not in NON_DISMISSALS
+
+
+def penalty(x: Dict[str, Any]) -> int:
+    """Runs on a ball that are nobody's: in the feed they carry no kind, and they have always been fives."""
+    return x["t"] - x["r"] - x["wide"] - x["noball"] - x["bye"] - x["legbye"]
+
+
+def charged_to(x: Dict[str, Any]) -> int:
+    """What a ball cost its bowler."""
+    return x["t"] - x["bye"] - x["legbye"] - penalty(x)
 
 
 def his(x: Dict[str, Any]) -> bool:
@@ -70,23 +80,24 @@ def innings_of(balls: List[Dict[str, Any]], helpers: Dict[Any, str]) -> Dict[str
     bowl: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
     new = lambda n: {"n": n, "at": len(bat) + 1, "r": 0, "b": 0, "f": 0, "s": 0, "out": None, "ov": {}}  # noqa: E731
     total = wickets = legal = 0
-    extras = {"b": 0, "lb": 0, "w": 0, "nb": 0}
+    extras = {"b": 0, "lb": 0, "w": 0, "nb": 0, "pen": 0}
     falls = []
     for x in balls:
         legal += not x["wide"] and not x["noball"]
         total += x["t"]
-        for k, v in (("b", x["bye"]), ("lb", x["legbye"]), ("w", x["wide"]), ("nb", x["noball"])):
+        for k, v in (("b", x["bye"]), ("lb", x["legbye"]), ("w", x["wide"]), ("nb", x["noball"]), ("pen", penalty(x))):
             extras[k] += v
         if x["bat"] not in bat:
             bat[x["bat"]] = new(x["bat"])
         p = bat[x["bat"]]
         q = bowl.setdefault(x["bowl"], {"n": x["bowl"], "b": 0, "r": 0, "w": 0, "wd": 0, "nb": 0, "kind": x["bowl_kind"], "ov": {}, "full": defaultdict(int)})
+        p.pop("hurt", None)
         p["b"] += not x["wide"]
         p["r"] += x["r"]
         p["f"] += x["outcome"] == "four"  # five all run isn't one
         p["s"] += x["outcome"] == "six"
         p["ov"].setdefault(x["over"], [0, 0])[0] += x["r"]
-        charged = x["t"] - x["bye"] - x["legbye"]
+        charged = charged_to(x)
         fair = not x["wide"] and not x["noball"]
         q["b"] += fair
         q["full"][x["over"]] += fair
@@ -95,6 +106,8 @@ def innings_of(balls: List[Dict[str, Any]], helpers: Dict[Any, str]) -> Dict[str
         q["nb"] += x["noball"] > 0
         v = q["ov"].setdefault(x["over"], [0, 0])
         v[0] += charged
+        if x["out"] and "hurt" in x["how"]:
+            bat.setdefault(gone(x), new(gone(x)))["hurt"] = True  # until they bat again
         if real_out(x):
             wickets += 1
             who = gone(x)
@@ -147,7 +160,7 @@ def sessions_of(balls: List[Dict[str, Any]], cost, side: str) -> List[Dict[str, 
         t["worth"] += x["t"]
         s["bat"][x["bat"]][0] += x["r"]
         s["bat"][x["bat"]][1] += not x["wide"]
-        s["bowl"][x["bowl"]][1] += x["t"] - x["bye"] - x["legbye"]
+        s["bowl"][x["bowl"]][1] += charged_to(x)
         if real_out(x):
             t["w"] += 1
             t["worth"] -= cost(x["inns"], gone(x))
@@ -201,7 +214,7 @@ def state_of(innings: List[Dict[str, Any]], sessions: List[Dict[str, Any]], targ
     lead = sums[now["team"]] - sums[now["against"]]
     last = sessions[-1] if sessions else {}
     return {"team": now["team"], "runs": now["runs"], "wickets": now["wickets"], "day": last.get("day"), "s": last.get("s"), "first": len(innings) == 1, "lead": lead,
-            "need": target - now["runs"] if target else None, "in": [p["n"] for p in now["batting"] if not p["out"]]}
+            "need": target - now["runs"] if target else None, "in": [p["n"] for p in now["batting"] if not p["out"] and not p.get("hurt")]}
 
 
 def build(db, match_id: str) -> Optional[Dict[str, Any]]:
@@ -232,7 +245,7 @@ def build(db, match_id: str) -> Optional[Dict[str, Any]]:
     base = lambda n, who: price(at.get((n, who), 11))  # noqa: E731
     fallen = [(x["inns"], gone(x), x["bowl"] if his(x) else None) for x in balls if real_out(x)]
     settled = len(fallen) >= EARLY
-    off_bat, conceded = sum(x["r"] for x in balls), sum(x["t"] - x["bye"] - x["legbye"] for x in balls)
+    off_bat, conceded = sum(x["r"] for x in balls), sum(charged_to(x) for x in balls)
     scale = lambda total, prices: total / prices if settled and prices else 1.0  # noqa: E731
     bat_scale = scale(off_bat, sum(base(n, w) for n, w, _ in fallen))
     bowl_scale = scale(conceded, sum(base(n, w) for n, w, b in fallen if b))
@@ -258,6 +271,7 @@ def build(db, match_id: str) -> Optional[Dict[str, Any]]:
         d[1] += x["r"]
         d[2] += his(x)
     spot = {n: min(k for (_, w), k in at.items() if w == n) for n in {w for _, w in at}}
+    worth_bat = {w["n"]: w["bat"] for w in ranked} if settled else {}
     lead, points, drops = 0, [[0, 0]], []
     ends, seen = [], 0
     for b in by.values():
@@ -277,8 +291,8 @@ def build(db, match_id: str) -> Optional[Dict[str, Any]]:
             "best": (m["player_of_match"] or [None])[0] if isinstance(m["player_of_match"], list) else m["player_of_match"], "side": side, "balls": len(balls), "settled": settled,
             "prices": [round(all_scale * p) for p in (POSITION[3], POSITION[10])], "innings": innings, "lead": points, "drops": drops, "turns": [[b, next(v for k, v in points if k == b)] for b in ends], "sessions": sessions,
             "par": ranked if settled else [], "stands": sorted((t for n, b in by.items() for t in stands_of(b, n)), key=lambda t: -t["r"])[:8],
-            # Those who fell to the same bowler twice first, then the top order's wickets.
-            "duels": sorted(([b, w, *v, spot.get(b, 11)] for (b, w), v in duels.items() if v[0] >= MIN_GROUP_BALLS), key=lambda d: (-min(d[4], 2), -(d[4] > 0), d[5] > 7, -d[4], d[5])), "splits": splits_of(balls)}
+            # Those who fell to the same bowler twice first, then the top order's wickets, the best batters of the match before the rest.
+            "duels": sorted(([b, w, *v, spot.get(b, 11)] for (b, w), v in duels.items() if v[0] >= MIN_GROUP_BALLS), key=lambda d: (-min(d[4], 2), -(d[4] > 0), d[5] > 7, -d[4], -worth_bat.get(d[0], 0), d[5])), "splits": splits_of(balls)}
 
 
 def get_page(db, match_id: str) -> Optional[Dict[str, Any]]:

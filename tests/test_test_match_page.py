@@ -13,7 +13,7 @@ def test_an_innings_as_a_scorecard_has_it():
     over = [ball(1, 0, i, "Opener", "Quick") for i in range(1, 7)]
     more = [ball(1, 1, 1, "Opener", "Slow", 4), ball(1, 1, 2, "Opener", "Slow", 5), ball(1, 1, 3, "Opener", "Slow", how="caught"), ball(1, 1, 4, "Three", "Slow", wide=1), ball(1, 1, 5, "Three", "Slow", bye=2), ball(1, 1, 6, "Three", "Slow", how="run out", out="Two")]
     i = tm.innings_of(over + more, {(1, "Opener"): "Keeper"})
-    assert (i["runs"], i["wickets"], i["extras"]) == (12, 2, {"b": 2, "lb": 0, "w": 1, "nb": 0, "all": 3})
+    assert (i["runs"], i["wickets"], i["extras"]) == (12, 2, {"b": 2, "lb": 0, "w": 1, "nb": 0, "pen": 0, "all": 3})
     one, three, two = i["batting"]
     assert (one["r"], one["b"], one["f"]) == (9, 9, 1) and one["out"] == {"kind": "c", "helper": "Keeper", "bowler": "Slow"}  # five all run is no boundary
     assert two["n"] == "Two" and two["out"]["kind"] == "run out" and two["out"]["bowler"] is None and three["b"] == 2  # a wide isn't faced
@@ -45,3 +45,16 @@ def test_small_groups_of_tracked_balls_are_left_out():
     sp = tm.splits_of(five + six)
     assert sp["Few"]["bat"]["zones"] == [] and sp["Few"]["bat"]["cells"] == [] and sp["Few"]["bat"]["kind"] == {"pace": [5, 5, 0]}
     assert sp["Enough"]["bat"]["cells"] == [["ON_THE_STUMPS", "FULL", 6, 6, 0]] and sp["X"]["bowl"]["zones"] == [[3, 11, 11]]
+
+
+def test_penalty_runs_are_nobodys():
+    x = ball(1, 0, 1, "In", "X", 1)
+    x["t"] += 5
+    i = tm.innings_of([x], {})
+    assert i["runs"] == 6 and i["extras"]["pen"] == 5 and i["extras"]["all"] == 5 and i["bowling"][0]["r"] == 1
+
+
+def test_retired_hurt_until_they_bat_again():
+    hurt = ball(1, 0, 1, "In", "X", how="retired not out (hurt)")
+    assert tm.innings_of([hurt], {})["batting"][0]["hurt"] and tm.innings_of([hurt], {})["wickets"] == 0
+    assert "hurt" not in tm.innings_of([hurt, ball(1, 1, 1, "In", "X", 1)], {})["batting"][0]

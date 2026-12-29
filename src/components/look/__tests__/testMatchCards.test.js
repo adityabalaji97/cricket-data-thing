@@ -24,10 +24,19 @@ describe('a Test’s cards', () => {
     expect(dismissal({ kind: 'c', helper: 'Srikar Bharat', bowler: 'Mohammed Shami' })).toBe('c Bharat b Shami'); expect(dismissal({ kind: 'c&b', bowler: 'Michael Neser' })).toBe('c & b Neser'); expect(dismissal({ kind: 'c', helper: 'Akash Deep', bowler: 'Washington Sundar' })).toBe('c Akash Deep b Washington');
     expect(dismissal({ kind: 'run out', helper: 'Axar Patel' })).toBe('run out (Axar)'); expect(dismissal(null)).toBe('not out'); expect(dismissal(null, false)).toBe('batting');
   });
-  test('the scorecard keeps extras, falls and figures', () => { const b = get(match(), 'batting'); expect(b.extra).toBe('Extras 3 (b 1, nb 2). Fell at 10 Head.'); expect(b.claim).toBe('Australia 263'); expect(get(match(), 'bowling').svg).toContain('10-2-30-1'); });
+  test('the scorecard keeps extras, falls and figures', () => { const b = get(match(), 'batting'); expect(b.extra).toBe('Extras 3 (b 1, nb 2). Fell: 1-10 Head.'); expect(b.claim).toBe('Australia 263'); expect(get(match(), 'bowling').svg).toContain('10-2-30-1'); });
   test('a match still being played: no par until it has a scale, the last innings first, the session “so far”', () => {
     const d = match({ over: false, winner: null, result: null, settled: false, par: [], state: { team: 'India', runs: 262, wickets: 9 } }); const c = testMatchCards(d); clean(c);
     expect(c.map((x) => x.id)).not.toContain('par'); expect(get(d, 'batting').start).toBe(1); expect(get(d, 'sessions').svg).toContain('so far'); expect(get(match(), 'batting', { innings: 2 }).start).toBe(1);
+  });
+  test('a long dismissal takes two lines, never a cut', () => {
+    const i = inns(1, 'India', 'Australia', 109, 10); i.batting[0].out = { kind: 'c', helper: 'Steven Smith', bowler: 'Matthew Kuhnemann' }; const { svg } = get(match({ innings: [i, inns(2, 'Australia', 'India', 197, 10)] }), 'batting');
+    expect(svg).toContain('>c Steven Smith<'); expect(svg).toContain('>b Kuhnemann<'); expect(svg).not.toContain('…');
+  });
+  test('one switch turns a player’s whole sheet', () => {
+    const d = match(); const cell = { kind: { RHB: [60, 30, 1] }, age: { old: [60, 30, 1] }, zones: [], cells: [], hand: 'RHB' }; d.splits['Mohammed Shami'] = { bowl: cell, bat: { ...cell, kind: { pace: [9, 7, 0] } } }; d.duels.push(['Mohammed Shami', 'Mitchell Starc', 9, 7, 0, 9]);
+    const bowling = playerCards(d, 'Mohammed Shami', { role: 'Bowling' }); const batting = playerCards(d, 'Mohammed Shami', { role: 'Batting' }); expect(bowling[0].views).toHaveLength(2); expect(bowling[1].views).toBeUndefined();
+    expect(bowling[1].svg).toContain('Right-handers'); expect(batting[1].svg).toContain('Pace'); expect(bowling[1].svg).toContain('>none<');
   });
   test('a session and a player each open on their own', () => {
     const d = match(); clean([sessionCard(d, d.sessions[0]), sessionCard(d, d.sessions[1])]); expect(sessionCard(d, d.sessions[1]).note).toBe('India from 94 behind to 1 behind');
