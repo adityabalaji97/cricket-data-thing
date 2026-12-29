@@ -565,6 +565,10 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-29 — Fantasy leagues: the race (Claude Code) — on branch `fantasy-race`, NOT live
+
+- The league page draws each team's Impact added up by match day (`look/raceLine.js`), from two match days on; `line` on each row of `GET /fantasy/leagues/{id}`. Nothing else about the game changes: the rest of the fantasy screens wait until it has been running a while (it starts on 1 January 2027).
+
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 
 **Done:** `/team` with no side picked (`src/components/pages/TeamList.jsx`, `look/teamTableCards.js`): `?in=` one of 13 competitions, the IPL by default; old `?scope=` and `?league=` links still work.

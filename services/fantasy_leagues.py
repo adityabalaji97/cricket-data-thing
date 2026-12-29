@@ -118,6 +118,15 @@ def _free(db, league: int, team_name: str, but: int = 0) -> None:
         raise LeagueError(f"Somebody in this league is already called {team_name}, so pick another name.")
 
 
+def _line(days: List[Dict[str, Any]]) -> List[List[Any]]:
+    """A team's Impact added up, match day by match day: [[day, total so far]]."""
+    total, by = 0.0, {}
+    for d in sorted(days, key=lambda d: d["day"]):
+        total += d["impact"]
+        by[d["day"].isoformat()] = round(total, 1)
+    return [[day, v] for day, v in by.items()]
+
+
 def _scores(db, leagues: List[int], on: Optional[date] = None) -> List[Dict[str, Any]]:
     """Every member of these leagues with their totals, best first; people with no 11 come last, unranked. Nobody has a
     place until somebody's player has played. Counts days up to `on` (today), as the scores page does, so the two totals can't
@@ -139,7 +148,7 @@ def _scores(db, leagues: List[int], on: Optional[date] = None) -> List[Dict[str,
     for r in rows:
         played = days.get(r["team"], [])
         r.update(runs=r["joined"] == 1, impact=round(sum(d["impact"] for d in played), 2), classic=sum(d["classic"] for d in played),
-                 played=sum(len(d["players"]) for d in played))
+                 played=sum(len(d["players"]) for d in played), line=_line(played))
     rows.sort(key=lambda r: (not r["picked"], -r["impact"], -r["classic"], r["joined"]))
     for league in leagues:
         latest = max((days[r["team"]][-1]["day"] for r in rows if r["league_id"] == league and days.get(r["team"])), default=None)
@@ -197,7 +206,7 @@ def table(db, user_id: int, league: int, on: Optional[date] = None) -> Dict[str,
             "starts": (TOURNAMENTS[season].weeks[0][0] if draft else STARTS).isoformat(),
             "table": [{"member": r["id"], "team_name": r["team_name"], "you": r["user_id"] == user_id, "runs": r["runs"],
                        "picked": r["picked"], "rank": r.get("rank"), "impact": round(r["impact"], 1), "classic": r["classic"],
-                       "played": r["played"], "recent": r.get("recent")} for r in _scores(db, [league], on)]}
+                       "played": r["played"], "recent": r.get("recent"), "line": r["line"]} for r in _scores(db, [league], on)]}
 
 
 def member(db, user_id: int, league: int, who: int, on: Optional[date] = None) -> Dict[str, Any]:
