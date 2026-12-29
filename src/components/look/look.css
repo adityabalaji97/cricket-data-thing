@@ -70,7 +70,7 @@
 .hs-credit{font-size:12px;color:var(--lo);margin-top:18px;line-height:1.6}
 
 /* The app's bars are still dark and sit inside the column: carry their colour to the screen's edges. */
-body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c11,-30vw 0 0 #0a0c11}
+body[data-hs] .site-bar,body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c11,-30vw 0 0 #0a0c11}
 
 /* The share sheet and the card it makes */
 .hs-over{position:fixed;inset:0;z-index:1400;overflow:auto;padding:max(12px,env(safe-area-inset-top,0px)) 16px max(20px,env(safe-area-inset-bottom,0px))}

@@ -617,7 +617,7 @@ const AppContent = () => {
     >
       {/* Wrapped is a full-screen story with its own chrome. */}
       {!location.pathname.startsWith('/wrapped') && (
-      <Box sx={{
+      <Box className="site-bar" sx={{
         borderBottom: 1,
         borderColor: 'divider',
         mb: isQueryRoute ? 0 : { xs: 1.5, md: 3 },
