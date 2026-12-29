@@ -22,7 +22,7 @@ from services.query_dimensions import COUNTRY
 from services.metrics.sql_defs import BOWLER_WICKET_TYPES, NON_DISMISSALS
 from services.tracking_guard import MIN_GROUP_BALLS
 
-VERSION = "c3"
+VERSION = "c4"
 POOL, POOL_MIN = 150, 150
 SITUATION_MIN = {"T20": 30, "ODI": 60, "TEST": 120}   # balls each needs for a situation to be drawn
 SHARED_MIN = 6
@@ -33,7 +33,7 @@ _LIST = ", ".join(f"'{t}'" for t in BOWLER_WICKET_TYPES)
 _NOT = ", ".join(f"'{t}'" for t in NON_DISMISSALS)
 _WK = f"(LOWER(dd.out) = 'true' AND LOWER(dd.dismissal) IN ({_LIST}))"
 _OUT = f"(LOWER(dd.out) = 'true' AND LOWER(COALESCE(dd.dismissal, '')) NOT IN ({_NOT}))"
-NUMBERS = ("b", "r", "w", "dots", "bounds", "sixes", "ctl", "ctln", "mb")
+NUMBERS = ("b", "seen", "r", "w", "dots", "bounds", "sixes", "ctl", "ctln", "mb")
 
 
 def scope_of(fmt: str, scope: str, since: int) -> Where:
@@ -58,15 +58,15 @@ def scan(db, fmt: str, w: Where, role: str, splits: Dict[str, Sequence[str]]) ->
     bat = role == "bat"
     if bat:
         w = w.add("COALESCE(dd.wide, 0) = 0")
-    where = {**COLUMNS, "phase": PHASE[fmt], "inn": "dd.inns", "home": f"CASE WHEN {COUNTRY} = dd.team_{role} THEN 'home' WHEN {COUNTRY} IS NOT NULL THEN 'away' END"}
+    where = {**COLUMNS, "phase": PHASE[fmt], "inn": "dd.inns", "home": f"CASE WHEN {COUNTRY} = dd.team_{role} THEN 'home' WHEN {COUNTRY} = dd.team_{'bowl' if role == 'bat' else 'bat'} THEN 'away' END"}
     cols = list(dict.fromkeys(c for s in splits.values() for c in s))
     runs = "COALESCE(dd.batruns, 0)" if bat else "COALESCE(dd.batruns, 0) + COALESCE(dd.wide, 0) + COALESCE(dd.noball, 0)"
     fair = "1" if bat else "(COALESCE(dd.wide, 0) = 0 AND COALESCE(dd.noball, 0) = 0)::int"
     t20 = fmt == "T20"
     more = ", SUM(bm.impact::float8) AS im, SUM(bm.raa::float8) AS raa, SUM(bm.waa::float8) AS waa, SUM(bm.wpa::float8) AS wpa, COUNT(bm.impact) AS mb, STDDEV_SAMP(bm.impact::float8) AS sdi, STDDEV_SAMP(bm.raa::float8) AS sda, STDDEV_SAMP(bm.wpa::float8) AS sdw" if t20 else ""
     sql = f"""
-        WITH x AS (SELECT {''.join(f'{where[c]} AS {c}, ' for c in cols)} dd.id, {runs} AS runs, COALESCE(dd.batruns, 0) AS off_bat, {fair} AS fair, {_WK} AS wk, dd.control AS ctl FROM delivery_details dd WHERE {w.sql})
-        SELECT {f"GROUPING({', '.join(cols)}) AS g, {', '.join(cols)}," if cols else '0 AS g,'} SUM(fair) AS b, SUM(runs) AS r, SUM(wk::int) AS w, SUM((runs = 0)::int) AS dots,
+        WITH x AS (SELECT {''.join(f'{where[c]} AS {c}, ' for c in cols)} dd.id, {runs} AS runs, COALESCE(dd.batruns, 0) AS off_bat, {fair} AS fair, (COALESCE(dd.wide, 0) = 0)::int AS seen, {_WK} AS wk, dd.control AS ctl FROM delivery_details dd WHERE {w.sql})
+        SELECT {f"GROUPING({', '.join(cols)}) AS g, {', '.join(cols)}," if cols else '0 AS g,'} SUM(fair) AS b, SUM(seen) AS seen, SUM(runs) AS r, SUM(wk::int) AS w, SUM((runs = 0)::int) AS dots,
                SUM((off_bat >= 4)::int) AS bounds, SUM((off_bat >= 6)::int) AS sixes, SUM(ctl) AS ctl, COUNT(ctl) AS ctln, STDDEV_SAMP(runs::float8) AS sd{more}
         FROM x {'LEFT JOIN ball_metrics bm ON bm.delivery_id = x.id' if t20 else ''} GROUP BY GROUPING SETS ({', '.join('(' + ', '.join(s) + ')' for s in splits.values())})"""
     with format_tables(db, fmt):
@@ -91,7 +91,8 @@ def figures(x: Dict[str, Any], outs: Optional[int] = None, fmt: str = "T20") -> 
     out = {"b": b, "r": r, "w": w, "sr": _r(100 * r / b, 2), "ec": _r(6 * r / b, 2), "av": _r(r / w, 2) if w else None, "bw": _r(b / w, 1) if w else None, "dot": _r(100 * x["dots"] / b), "bd": _r(100 * x["bounds"] / b),
            "sd": _r(x["sd"], 2), "fs": _r(100 * (1 - x["ctl"] / x["ctln"])) if x["ctln"] >= 60 and x["ctln"] > 0.5 * b else None}
     if x.get("mb") and x["mb"] > 0.6 * b:
-        out.update(im=_r(100 * x["im"] / b, 2), raa=_r(100 * x["raa"] / b, 2), waa=_r(100 * x["waa"] / b, 2), wpa=_r(x["wpa"], 2), sdi=_r(x["sdi"], 2), sda=_r(x["sda"], 2), sdw=_r(x["sdw"], 4))
+        n = x["seen"]  # every ball but wides, as the query builder has it
+        out.update(im=_r(100 * x["im"] / n, 2), raa=_r(100 * x["raa"] / n, 2), waa=_r(100 * x["waa"] / n, 2), wpa=_r(x["wpa"], 2), sdi=_r(x["sdi"], 2), sda=_r(x["sda"], 2), sdw=_r(x["sdw"], 4))
     return out
 
 

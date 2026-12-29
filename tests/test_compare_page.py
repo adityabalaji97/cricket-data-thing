@@ -5,7 +5,7 @@ from services import compare_page as cp
 
 
 def row(b, r, w, im=0.0, **more):
-    return {"b": b, "r": r, "w": w, "dots": 0, "bounds": 0, "sixes": 0, "ctl": 0, "ctln": 0, "mb": b, "sd": 1.5, "im": im, "raa": 0.0, "waa": 0.0, "wpa": 0.0, "sdi": 2.0, "sda": 1.5, "sdw": 0.01, **more}
+    return {"b": b, "seen": b, "r": r, "w": w, "dots": 0, "bounds": 0, "sixes": 0, "ctl": 0, "ctln": 0, "mb": b, "sd": 1.5, "im": im, "raa": 0.0, "waa": 0.0, "wpa": 0.0, "sdi": 2.0, "sda": 1.5, "sdw": 0.01, **more}
 
 
 def person(pid, other, **more):
@@ -13,9 +13,9 @@ def person(pid, other, **more):
     return {"pids": [pid], "all": f, "e": cp.luck(f), "_other": other}
 
 
-def test_a_bowlers_rates_are_over_fair_balls():
-    f = cp.figures(row(100, 120, 5, im=40.0, mb=110))  # ten wides: more rows with an Impact than fair balls
-    assert f["im"] == 40.0 and f["ec"] == 7.2
+def test_a_bowlers_economy_is_over_fair_balls_and_impact_over_all_but_wides():
+    f = cp.figures(row(100, 120, 5, im=40.0, mb=112, seen=102))  # ten wides and two no-balls
+    assert f["im"] == 39.22 and f["ec"] == 7.2
 
 
 def test_run_outs_count_in_an_average():

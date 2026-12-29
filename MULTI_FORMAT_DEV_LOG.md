@@ -569,7 +569,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 **Done:** `/compare?a=&b=` rewritten (`src/components/pages/ComparePage.jsx`, `look/compareCards.js`, `look/WhoSheet.jsx`); options are `format`, `role=bowl`, `in` (a competition or `all`; default strong sides) and `since` (default: this year and the two before in T20s, else 2015). Old `?a=&b=&format=` and `?tab=matchup` links still work.
 - **Server:** `services/compare_page.py`, `GET /compare-page`, built in the background if slow; pools warmed by `scripts/warm_matchups.py`. `GET /player-compare` stays, though the site no longer calls it.
-- **Rules:** an average counts run-outs; a bowler's rates are over fair balls; places are among the 150 with the most balls. Every gap is tested against luck (95%), and a headline needs 120 balls each and 2.8 standard errors.
+- **Rules:** an average counts run-outs; a bowler's economy is over fair balls and his Impact over all but wides, as in the query builder; a Test on neutral ground is neither home nor away; places are among the 150 with the most balls. Every gap is tested against luck (95%), and a headline needs 120 balls each and 2.8 standard errors.
 - **Against the same bowlers:** each opponent both met (6+ balls) counts by the smaller of the two ball counts; its luck range uses each player's own spread.
 - **Colours:** `--p1` blue and `--p2` orange are people, never good or bad.
 **Verified:** `tests/test_compare_page.py`, `look/__tests__/compareCards.test.js`; figures checked against the query builder by the cricket advisor.
