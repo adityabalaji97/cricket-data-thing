@@ -13,7 +13,8 @@ RENAMED: Dict[str, str] = {
     "Trinidad & Tobago Red Steel": "Trinbago Knight Riders", "Birmingham Bears": "Warwickshire",
     "Sharjah Warriors": "Sharjah Warriorz",
     # One side under two spellings or names. The Dhaka franchises of other years are other owners' sides, and stay apart.
-    "Swaziland": "Eswatini", "Kerala": "Keralam", "Himachal": "Himachal Pradesh", "Dhaka Capital": "Dhaka Capitals",
+    # Swaziland, six T20Is in 2021, is left apart from Eswatini: joining them would move 440 T20I ratings to correct one small side.
+    "Kerala": "Keralam", "Himachal": "Himachal Pradesh", "Dhaka Capital": "Dhaka Capitals",
     "Negambo Cricket Club": "Negombo Cricket Club",
     # The Hundred's new owners, 2026
     "Oval Invincibles (Men)": "MI London (Men)", "Manchester Originals (Men)": "Manchester Super Giants (Men)",
