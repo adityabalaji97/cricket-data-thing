@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-29 — A Test's page in the new look (Claude Code) — on branch `test-match-page`, NOT live
+### 2026-12-29 — A Test's page in the new look (Claude Code) — live
 
 **Done:** `/scorecard/:matchId` opens `src/components/pages/TestMatchPage.jsx`: a Test's page if `GET /matches/{id}/test-page` has one, otherwise the old `MatchScorecardPage` (ODIs, T20s, or if the new one can't load).
 - **Server:** `services/test_match_page.py`, one read of the match's balls plus `wicket_fielders` for catchers; kept in the query cache until the next load.
@@ -573,7 +573,8 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - **Runs above par:** a wicket's price is what that batting position has averaged in Tests since 2015, scaled to the match apart for bat and ball, so each sums to nothing. It ignores time and is not Impact. Hidden before 15 wickets.
 **Verified:** `tests/test_test_match_page.py`, `look/__tests__/testMatchCards.test.js`; five finished Tests and three cut short; hero endpoints the same as main on the same local data (the frozen goldens differ on 11 for main too: the local data has moved on).
 - **Second review:** both advisors said go; their fixes are in. A ball's runs of no recorded kind (always 5; 15 balls in all Tests) are penalties: shown as `pen`, not charged to the bowler, so Green at Sydney (1455615) has 40 here and 45 on the old scorecard.
-**Next:** the owner's yes. Wanted before 21 January 2027 (India v Australia, Nagpur).
+**Live:** #399, server and site; four Tests, an ODI, a T20, an old deep link and the link preview checked on hindsightcricket.com.
+**Next:** look at it during a real Test in progress (only tried on matches cut short) and on a real phone, before 21 January 2027 (India v Australia, Nagpur).
 
 ### 2026-12-29 — Matchups: any batting side against any bowling side (Claude Code) — live
 
