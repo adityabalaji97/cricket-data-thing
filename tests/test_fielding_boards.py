@@ -7,6 +7,7 @@ def test_part_time_keepers_are_not_fielders():
     assert k("T20", 40, 25, 0, 15, 20)            # Salt: no stumping in the IPL, but a keeper
     assert k("T20", 138, 88, 4, 51, 88)           # Buttler
     assert not k("T20", 183, 118, 8, 20, 100)     # De Villiers: kept now and then, mostly a fielder
+    assert k("T20", 75, 60, 7, 5, 40) and k("T20", 109, 37, 6, 0, 0)  # his T20Is; McCullum in the IPL
     assert not k("T20", 222, 99, 0, 13, 60)       # Dhawan
     assert not k("ODI", 283, 140, 0, 62, 140)     # Jayawardene, a slip
     assert k("ODI", 58, 78, 4, 57, 78)            # Tucker

@@ -141,7 +141,7 @@ def names(db, fmt: str = "ALL", at_least: int = 5) -> List[str]:
 TOP = 10
 BUSY = 0.25   # a rate needs this share of the matches of the tenth-busiest fielder
 INTERNATIONAL = {"T20I": "T20", "ODI": "ODI", "TEST": "TEST"}
-VERSION = "f4"
+VERSION = "f5"
 
 
 def is_keeper(fmt: str, matches: int, catches: int, stumpings: int, behind: int, spots: int) -> bool:
@@ -151,6 +151,8 @@ def is_keeper(fmt: str, matches: int, catches: int, stumpings: int, behind: int,
         return True
     if fmt == "TEST":  # slips take theirs behind the bat
         return stumpings >= 2
+    if fmt == "T20" and stumpings >= max(2, matches / 20):  # positions start in 2015, so earlier keeping shows only here (McCullum)
+        return True
     if spots >= 8:
         share = behind / spots
         return share >= 0.3 and stumpings >= 1 or fmt == "T20" and share >= 0.4
