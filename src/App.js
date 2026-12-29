@@ -70,7 +70,7 @@ const SwapPage = lazyWithRetry(() => import('./components/fantasy/SwapPage'));
 const JoinPage = lazyWithRetry(() => import('./components/fantasy/JoinPage'));
 const PrivacyPage = lazyWithRetry(() => import('./components/account/PrivacyPage'));
 const FantasyPlanner = lazyWithRetry(() => import('./components/FantasyPlanner'));
-const MatchScorecardPage = lazyWithRetry(() => import('./components/scorecard/MatchScorecardPage'));
+const MatchPage = lazyWithRetry(() => import('./components/pages/TestMatchPage')); // a Test's page, or the other formats' scorecard
 const VenueNotes = lazyWithRetry(() => import('./components/VenueNotes'));
 
 // While a page's code loads: an empty screen of the page background, a full viewport tall, so the footer doesn't
@@ -806,7 +806,7 @@ const AppContent = () => {
         <Route path="/fantasy/league/:id/swaps" element={<SwapPage />} />
         <Route path="/fantasy/join/:code" element={<JoinPage />} />
         <Route path="/fantasy-planner" element={<MensT20Scope><FantasyPlanner isMobile={isMobile} /></MensT20Scope>} />
-        <Route path="/scorecard/:matchId" element={<MatchScorecardPage />} />
+        <Route path="/scorecard/:matchId" element={<MatchPage />} />
         <Route path="/scorecards" element={<ScorecardsBrowse />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/admin/notes" element={<AdminNotes />} />

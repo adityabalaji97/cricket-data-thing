@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from database import get_session
@@ -17,6 +17,18 @@ def get_match_scorecard(
 ):
     return get_match_scorecard_service(match_id=match_id, min_balls=min_balls, db=db)
 
+
+
+@router.get("/{match_id}/test-page")
+def get_test_page(match_id: str, response: Response, db: Session = Depends(get_session)):
+    """A Test's page (services/test_match_page.py). 404 for any other match: the site then opens the ordinary scorecard."""
+    from services.test_match_page import get_page
+
+    page = get_page(db, match_id)
+    response.headers["Cache-Control"] = "public, max-age=120, s-maxage=600, stale-while-revalidate=3600"
+    if not page:
+        raise HTTPException(status_code=404, detail="Not a Test we have", headers={"Cache-Control": "public, max-age=300, s-maxage=3600"})
+    return page
 
 
 @router.get("/{match_id}/recap")

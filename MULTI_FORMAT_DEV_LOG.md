@@ -565,6 +565,15 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-29 — A Test's page in the new look (Claude Code) — on branch `test-match-page`, NOT live
+
+**Done:** `/scorecard/:matchId` opens `src/components/pages/TestMatchPage.jsx`: a Test's page if `GET /matches/{id}/test-page` has one, otherwise the old `MatchScorecardPage` (ODIs, T20s, or if the new one can't load).
+- **Server:** `services/test_match_page.py`, one read of the match's balls plus `wicket_fielders` for catchers; kept in the query cache until the next load.
+- **Cards:** `look/testMatchCards.js`: lead, sessions (split where both sides batted), runs above par, batting, bowling, partnerships, who got whom; `?session=5-3` and `?player=` open a sheet; `?screen=batting&innings=3` from old links still works.
+- **Runs above par:** a wicket's price is what that batting position has averaged in Tests since 2015, scaled to the match apart for bat and ball, so each sums to nothing. It ignores time and is not Impact. Hidden before 15 wickets.
+**Verified:** `tests/test_test_match_page.py`, `look/__tests__/testMatchCards.test.js`; five finished Tests and three cut short; hero endpoints the same as main on the same local data (the frozen goldens differ on 11 for main too: the local data has moved on).
+**Next:** second look by both advisors, then the owner's yes. Wanted before 21 January 2027 (India v Australia, Nagpur).
+
 ### 2026-12-29 — Matchups: any batting side against any bowling side (Claude Code) — live
 
 **Done:** `/matchups` replaces batter v bowler (`/compare?tab=matchup` links go to it). A side is a player, a team, a hand or a kind of bowling, in one format and optionally one competition, country, length and first year. `pages/MatchupsPage.jsx`, `look/SideSheet.jsx`, `look/matchupCards.js` (what is on the page), `look/matchupDraw.js` (its drawings), `look/names.js`, `utils/matchupLinks.js` (the address). Its own menu entry; ways in from the query page, player pages (bowling types, hands), the preview's key battles and the landing page.
