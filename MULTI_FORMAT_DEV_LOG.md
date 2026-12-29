@@ -587,6 +587,11 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 - `/scorecards` is `pages/ScorecardList.jsx` (was `scorecard/ScorecardsBrowse.jsx`; old addresses still work). A card a match: scores, a picture (`look/matchRow.js`: the winner's chance ball by ball in T20s since 2015, else runs as bars), result, most Impact. Opens on internationals and the big leagues (`competition=main`); `competition=all` has every match.
 - `?sort=comebacks`: the winner's lowest chance in the chase, before the last ball, under 25%, worst first (`match_browse._comebacks`, cached for the day, warmed by `scripts/warm_pages.py`). Under 1% they go by how long the side was behind (sides win from under 0.5% about twice as often as the model says). Left out: shortened chases (the model takes them to be 20 overs) and wins whose line never gets back over half (a gap in the feed). Ties now say who won the super over.
+### 2026-12-29 — Fielding in the new look, by competition (Claude Code) — on branch `fielding-look`, NOT live
+
+- `/fielding?in=` one competition (the IPL first): `pages/FieldingPage.jsx`, `look/fieldingCards.js`, `GET /fielding/boards?in=` (`services/fielding.boards`). Most catches, catches a match, run-outs, keepers; the best behind the bat, in the infield and in the deep; one fielder's map (`?player=`, tap a name); where catches go in each format. Old `?format=` and `?league=` links work.
+- A rate needs a quarter of the tenth-busiest fielder's matches. Keepers, part-time too, by `is_keeper` (stumpings and the share of catches behind the bat), on the player's own card as well.
+- Each board starts in the first year from which 87% of matches name their fielders (Tests and ODIs 2006), as early years are patchy: Dravid has 96 of his 210 Test catches here. T20Is and ODIs rank full members' players.
 
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 
