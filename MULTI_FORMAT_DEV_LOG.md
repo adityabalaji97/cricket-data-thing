@@ -592,6 +592,9 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - `/fielding?in=` one competition (the IPL first): `pages/FieldingPage.jsx`, `look/fieldingCards.js`, `GET /fielding/boards?in=` (`services/fielding.boards`). Most catches, catches a match, run-outs, keepers; the best behind the bat, in the infield and in the deep; one fielder's map (`?player=`, tap a name); where catches go in each format. Old `?format=` and `?league=` links work.
 - A rate needs a quarter of the tenth-busiest fielder's matches. Keepers, part-time too, by `is_keeper` (stumpings and the share of catches behind the bat), on the player's own card as well.
 - Each board starts in the first year from which 87% of matches name their fielders (Tests and ODIs 2006), as early years are patchy: Dravid has 96 of his 210 Test catches here. T20Is and ODIs rank full members' players.
+### 2026-12-29 — Fantasy leagues: the race (Claude Code) — on branch `fantasy-race`, NOT live
+
+- The league page draws each team's Impact added up by match day (`look/raceLine.js`), from two match days on; `line` on each row of `GET /fantasy/leagues/{id}`. Nothing else about the game changes: the rest of the fantasy screens wait until it has been running a while (it starts on 1 January 2027).
 
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 

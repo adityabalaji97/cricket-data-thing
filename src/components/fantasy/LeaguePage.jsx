@@ -5,6 +5,8 @@ import { colors, fonts } from '../../theme/hindsightDark';
 import { useAccount } from '../../utils/account';
 import { dayTab } from '../../utils/fantasyDays';
 import { ordered, signed1, verdict } from '../../utils/fantasyTable';
+import { raceLine } from '../look/raceLine';
+import '../look/look.css';
 import DraftLobby from './DraftLobby';
 import { FantasyPage, Field, Heading, LeagueNav, Problem, SignIn, Text, fantasyApi, mainButton, quietButton } from './fantasyUi';
 
@@ -33,6 +35,25 @@ const Invite = ({ league, onNewLink }) => {
         {onNewLink && <Button onClick={() => onNewLink().then((ok) => ok && setSaid('The old link has stopped working.'))} sx={quietButton}>Make a new link</Button>}
       </Box>
       <Box role="status" sx={{ mt: 1, fontSize: 15, color: colors.textMed }}>{said}</Box>
+    </Box>
+  );
+};
+
+/** The race so far, once there are two match days. A tap on a name under it writes that team's line. */
+const Race = ({ rows }) => {
+  const [shown, setShown] = useState(null);
+  const picture = raceLine(rows, shown);
+  if (!picture || rows.filter((r) => r.line?.length).length < 2) return null;
+  return (
+    <Box className="hs" data-look="night" sx={{ mt: 3, '&&': { background: 'none', fontFamily: 'inherit' } }}>
+      <Heading>The race</Heading>
+      <Box className="hs-pic" sx={{ mt: 1.5, maxWidth: 520 }} dangerouslySetInnerHTML={{ __html: picture }} />
+      {rows.length > 3 && <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
+        {rows.filter((r) => r.line?.length && !r.you).map((r) => (
+          <button key={r.member} type="button" aria-pressed={shown === r.member} onClick={() => setShown(shown === r.member ? null : r.member)}
+            style={{ minHeight: 44, fontSize: 14, fontWeight: 600, color: shown === r.member ? 'var(--p1-t)' : 'var(--lo)' }}>{r.team_name}</button>
+        ))}
+      </Box>}
     </Box>
   );
 };
@@ -112,6 +133,7 @@ const LeaguePage = () => {
           );
         })}
       </Box>
+      {by === 'impact' && <Race rows={league.table} />}
       <Text sx={{ fontSize: 14, color: colors.textLo }}>Impact decides the winner: runs your players added or saved for their side. Classic is the usual fantasy points for runs, wickets and catches. Scores update every morning.</Text></>}
 
       {(!league.draft || waiting) && <Invite league={league} onNewLink={league.runs ? () => act('link') : null} />}
