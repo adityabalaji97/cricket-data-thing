@@ -1,5 +1,6 @@
 import { BANDS, bandShares } from '../fielding/CatchMap';
 import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, conditionOrder, fieldersOf, isCatchMap, queryChips, valueWords } from './qbWords';
+import { COUNTS, forSide, lowerIsBetter, namedMeasure, isRanking, usualMeasure } from './rankBy';
 import { getMirroredZone } from '../../utils/wagonZones';
 
 // Reads a query's result the way a person would (QUERY_BUILDER_PLAN.md Q2): which measure the question is about,
@@ -25,20 +26,28 @@ export const MEASURES = {
   impact: { label: 'Impact', short: 'Impact', format: 'signed1', better: 'higher', signed: true },
   wpa: { label: 'WPA', short: 'WPA', format: 'signed2', better: 'higher', signed: true },
   raa: { label: 'Runs above average', short: 'RAA', format: 'signed1', better: 'higher', signed: true },
+  waa: { label: 'Wickets above average', short: 'WAA', format: 'signed1', better: 'higher', signed: true },
+  impact_per_100: { label: 'Impact per 100 balls', short: 'Impact per 100', format: 'signed1', better: 'higher', signed: true },
+  impact_per_innings: { label: 'Impact an innings', short: 'Impact an innings', format: 'signed1', better: 'higher', signed: true },
+  raa_per_100: { label: 'RAA per 100 balls', short: 'RAA per 100', format: 'signed1', better: 'higher', signed: true },
+  // Totals (rankBy.COUNTS), and what one of them is called.
+  sixes: { label: 'Sixes', short: 'sixes', one: 'six', format: 'int', better: 'higher' },
+  fours: { label: 'Fours', short: 'fours', one: 'four', format: 'int', better: 'higher' },
+  boundaries: { label: 'Boundaries', short: 'boundaries', one: 'boundary', format: 'int', better: 'higher' },
+  dots: { label: 'Dot balls', short: 'dot balls', one: 'dot ball', format: 'int', better: 'lower' },
+  balls: { label: 'Balls', short: 'balls', one: 'ball', format: 'int', better: 'higher' },
+  innings_count: { label: 'Innings', short: 'innings', one: 'innings', format: 'int', better: 'higher' },
+  hundreds: { label: 'Hundreds', short: 'hundreds', one: 'hundred', format: 'int', better: 'higher' },
+  fifties: { label: 'Fifties', short: 'fifties', one: 'fifty', format: 'int', better: 'higher' },
+  five_fors: { label: 'Five-wicket hauls', short: 'five-wicket hauls', one: 'five-wicket haul', format: 'int', better: 'higher' },
+  highest: { label: 'Highest score', short: 'highest score', format: 'int', better: 'higher' },
+  balls_per_dismissal: { label: 'Balls a wicket', short: 'balls a wicket', format: 'dec1', better: 'higher' },
+  control_percentage: { label: 'Control %', short: 'control', format: 'pct0', better: 'higher' },
 };
 
 /** The measure a question's words name when the parser can't: "average score", "runs per innings" (13 Nov 2026:
  * "Average scores in powerplay of all teams in IPL 2026" was asked three ways and answered with strike rate). */
-export const measureAsked = (text) => {
-  const t = text || '';
-  if (/\b(average|avg|mean)\s+(\w+\s+)?(score|total)s?\b|\b(score|total|runs)s?\s+(per|an?|each)\s+innings\b/i.test(t)) return 'runs_per_innings';
-  // The Primer measures by name: "highest impact", "most WPA", "win probability added", "runs above average".
-  if (/\bwpa\b|win\s+prob(ability)?\s+added/i.test(t)) return 'wpa';
-  if (/\braa\b|runs\s+above\s+average/i.test(t)) return 'raa';
-  // "the impact player era" / "impact subs" is a rule change, not the measure.
-  if (/\bimpact\b(?!\s+(player|sub))/i.test(t)) return 'impact';
-  return null;
-};
+export const measureAsked = namedMeasure;
 
 export const fmtValue = (v, format) => {
   if (v == null || Number.isNaN(Number(v))) return '–';
@@ -129,8 +138,7 @@ const subjectOf = (filters) => {
  * The answer for a result: {type, measure, sentence:[[text, strong?]...], chart:{visual, payload}|null, rows, note}.
  * type: 'single' | 'time' | 'pitch' | 'ranked' | 'bars' | 'table'.
  */
-export const ASKABLE = ['wickets', 'economy', 'strike_rate', 'average', 'dot_percentage', 'boundary_percentage', 'runs_per_innings',
-  'impact', 'wpa', 'raa'];
+export const ASKABLE = Object.keys(MEASURES).filter((k) => k !== 'catches');
 
 /** Where catches were taken: a dot a spot, and each band's share. */
 const catchMap = (data, filters) => {
@@ -177,7 +185,74 @@ const catchCounts = (data, filters, g0) => {
   };
 };
 
-export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null, fmt = 'T20') => {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayOf = (iso) => { const [y, m, d] = String(iso).split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
+const PEOPLE_FIRST = ['batter', 'bowler', 'partnership', 'non_striker', 'batting_team', 'bowling_team', 'venue'];
+
+/** A ranked row's name: who first, then what splits them ("David Warner · 2016"); a match is named in the line under it. */
+const rankedLabel = (r, g) => {
+  const parts = g.filter((k) => !['match_id', 'innings', 'match_date'].includes(k));
+  const order = [...PEOPLE_FIRST.filter((k) => parts.includes(k)), ...parts.filter((k) => !PEOPLE_FIRST.includes(k))];
+  if (order.length) return order.map((k) => rowLabel(r, [k])).join(' · ');
+  return r.match ? r.match.teams.join(' v ') : rowLabel(r, g);
+};
+const rankedDetail = (r, g, persp, mKey) => {
+  const n = (v) => Number(v || 0).toLocaleString('en-US');
+  if (g.includes('match_id')) {
+    const people = g.some((k) => PEOPLE_FIRST.includes(k));
+    const figures = persp === 'bowl' ? `${r.wickets}-${r.runs} (${n(r.balls)} balls)` : `${r.runs} (${r.balls})`;
+    return [figures, r.match && people ? r.match.teams.join(' v ') : null, r.match ? dayOf(r.match.date) : null].filter(Boolean).join(' · ');
+  }
+  if (mKey === 'hundreds') return `${n(r.innings_count)} innings · ${r.fifties} fifties`;
+  if (mKey === 'fifties') return `${n(r.innings_count)} innings · ${r.hundreds} hundreds`;
+  if (mKey === 'highest') return `${n(r.innings_count)} innings · ${n(r.runs)} runs`;
+  if (mKey === 'five_fors') return `${n(r.innings_count)} innings · ${n(r.wickets)} wkts`;
+  if (mKey === 'runs') return `${n(r.balls)} balls · SR ${Math.round(r.strike_rate || 0)}`;
+  if (mKey === 'balls' || mKey === 'innings_count') return `${n(r.innings_count)} innings · ${n(r.runs)} runs`;
+  return detailOf(r, persp, mKey);
+};
+const lastName = (label) => { const [who, ...rest] = label.split(' · '); return [who.replace(/\s*\(.*\)$/, '').split(' ').slice(-1)[0], ...rest].join(', '); };
+
+/** The ranked list. `rank` is what the server ranked by: {by, order, min_balls}; `total` how many it ranked. */
+const rankedAnswer = (all, g, persp, mKey, filters, rank, total) => {
+  const M = MEASURES[mKey];
+  const S = (t, b = false) => [t, b];
+  const lower = lowerIsBetter(mKey, persp);
+  const asc = rank ? rank.order === 'asc' : lower;
+  const val = (r) => fmtValue(value2(r, mKey), M.format);
+  const floor = rank ? (rank.min_balls || 0) : filters?.min_balls || COUNTS.includes(mKey) || M.signed ? 0 : RANK_FLOOR;
+  const pool = all.filter((r) => r.balls >= floor && value2(r, mKey) != null);
+  const rows = [...(pool.length ? pool : all)].sort((a, b) => (asc ? 1 : -1) * (metricOf(a, mKey) - metricOf(b, mKey)) || b.balls - a.balls);
+  const top = rows[0]; const second = rows[1];
+  const name = (r) => rankedLabel(r, g);
+  const count = COUNTS.includes(mKey) && mKey !== 'highest';
+  const figure = (r) => (count ? `${val(r)} ${metricOf(r, mKey) === 1 && M.one ? M.one : M.short === 'wkts' ? 'wickets' : M.short}`
+    : mKey === 'economy' ? `${val(r)} an over` : mKey === 'runs_per_innings' ? `${val(r)} an innings`
+      : `${M.signed ? M.short : M.label.toLowerCase()} ${val(r)}`);
+  const usual = asc === lower;
+  const verb = mKey === 'economy' ? (asc ? 'is the cheapest' : 'is the most expensive')
+    : mKey === 'runs_per_innings' && usual ? (lower ? 'concedes fewest' : 'scores most')
+      : usual && !lower ? 'leads' : asc ? (count ? 'has the fewest' : 'is lowest') : count ? 'has the most' : 'is highest';
+  // Too close to call a leader: a count only when it's equal, 3 strike-rate points, 0.3 an over, about 2% of anything else.
+  const gap = second ? Math.abs(value2(top, mKey) - value2(second, mKey)) : Infinity;
+  const level = second && (COUNTS.includes(mKey) ? gap === 0 : mKey === 'strike_rate' ? gap <= 3 : mKey === 'economy' ? gap <= 0.3
+    : gap <= 0.02 * Math.max(Math.abs(value2(top, mKey)), Math.abs(value2(second, mKey))));
+  const same = COUNTS.includes(mKey) ? rows.filter((r) => metricOf(r, mKey) === metricOf(top, mKey)).length : 0;
+  const sentence = same > 2 ? [S(`${same.toLocaleString('en-US')} are level: `), S(`${figure(top)} each`, true), S('.')]
+    : level ? [S(`${name(top)} and ${name(second)} are level: `), S(COUNTS.includes(mKey) ? `${figure(top)} each` : `${figure(top)} and ${val(second)}`, true), S('.')]
+      : [S(name(top), true), S(` ${verb}: ${figure(top)}`), S(second ? `, then ${lastName(name(second))} (${val(second)}).` : '.')];
+  const what = g.includes('match_id') ? 'inning' : GROUP_WORDS[g.find((k) => PEOPLE_FIRST.includes(k)) || g[0]] || g[0];
+  const n = total && pool.length ? total : rows.length;
+  return {
+    type: 'ranked', measure: mKey, order: asc ? 'asc' : 'desc', lower, sentence,
+    rows: rows.slice(0, RANK_LIST).map((r, i) => ({ rank: i + 1, label: name(r), detail: rankedDetail(r, g, persp, mKey), value: val(r), num: metricOf(r, mKey), row: r })),
+    minBalls: rank?.min_balls || null,
+    note: `${n.toLocaleString('en-US')} ${what}s${floor > 1 ? `, ${floor}+ balls` : ''}${M.signed || COUNTS.includes(mKey) ? '' : ` · ${lower ? 'lower' : 'higher'} is better`}`,
+  };
+};
+
+/** `rank` is what the server ranked by (metadata.rank) and `total` how many groups it ranked. */
+export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null, fmt = 'T20', rank = null, total = null) => {
   // A group with one value across every row (by batter when the question names one batter) says nothing: drop it.
   const g0 = groupBy || [];
   if (isCatchMap(g0)) return catchMap(data, filters);
@@ -185,12 +260,16 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   const g = g0.length > 1 ? g0.filter((k) => new Set((data || []).map((r) => r[k])).size > 1) : g0;
   const persp = perspectiveOf(filters, g0);
   // A count (wickets) ranks people; across categories (pace v spin) it mostly measures who bowled more, so a rate.
-  const rankedShape = g.length === 1 && RANKED.includes(g[0]);
-  const asked = ASKABLE.includes(measure) && (measure !== 'wickets' || rankedShape) ? measure : null;
-  const mKey = asked || measureFor(persp, g, fmt);
+  const rankedShape = isRanking(g, filters, measure);
+  const rows0 = (data || []).filter((r) => r && (r.balls || 0) > 0);
+  const known = (k) => k && ASKABLE.includes(k) && (!rows0.length || rows0.some((r) => metricOf(r, k) != null)) ? k : null;
+  const countable = rankedShape || !g.length || rows0.length === 1 || (g.length === 1 && TIME.includes(g[0]));
+  const asked = known(forSide(measure, persp));
+  const named = asked && (!COUNTS.includes(asked) || countable) ? asked : null;
+  const mKey = named || (rankedShape && rows0.length > 1 && known(rank?.by || usualMeasure(g, filters, persp, fmt))) || measureFor(persp, g, fmt);
   const M = MEASURES[mKey];
   // Runs an innings from the bowling side are runs conceded: lower is better.
-  const lowerBetter = M.better === 'lower' || (mKey === 'runs_per_innings' && persp === 'bowl');
+  const lowerBetter = lowerIsBetter(mKey, persp);
   const all = (data || []).filter((r) => r && (r.balls || 0) > 0 && r.crease_combo !== 'unknown');
   const subject = subjectOf(filters);
   const S = (t, b = false) => [t, b];
@@ -212,6 +291,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
     const scope = queryChips(filters, []).map((c) => c.label).filter((l) => l !== who && (g.length || !names.includes(l)));
     const head = (!g.length || ranked ? [who, ...scope] : [...scope, who]).filter(Boolean).join(', ');
     const what = mKey === 'economy' ? `${val(r)} an over` : mKey === 'wickets' ? `${val(r)} wickets`
+      : COUNTS.includes(mKey) && mKey !== 'highest' ? `${val(r)} ${num(r) === 1 && M.one ? M.one : M.short}`
       : `${M.label.toLowerCase()} ${val(r)}`;
     return {
       type: 'single', measure: mKey,
@@ -280,33 +360,8 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
     };
   }
 
-  // One ranked dimension: the ranked list is the picture.
-  if (g.length === 1 && RANKED.includes(g[0])) {
-    const floor = filters?.min_balls ? 0 : RANK_FLOOR;
-    const pool = all.filter((r) => r.balls >= floor);
-    const rows = [...(pool.length ? pool : all)].sort((a, b) => (lowerBetter ? metricOf(a, mKey) - metricOf(b, mKey) : metricOf(b, mKey) - metricOf(a, mKey)));
-    const top = rows[0]; const second = rows[1];
-    const what = GROUP_WORDS[g[0]] || g[0];
-    const how = mKey === 'economy' ? ['is the cheapest', `${val(top)} an over`] : mKey === 'wickets' ? ['has the most wickets', val(top)]
-      : mKey === 'runs_per_innings' ? [lowerBetter ? 'concedes fewest' : 'scores most', `${val(top)} an innings`]
-      : M.signed ? ['leads', `${M.short} ${val(top)}`]
-      : [lowerBetter ? 'is lowest' : 'leads', `${M.label.toLowerCase()} ${val(top)}`];
-    // Too close to call a leader: 3 strike-rate points, 0.3 an over, or about 2% of anything else.
-    const gap = second ? Math.abs(num(top) - num(second)) : Infinity;
-    const level = second && (mKey === 'strike_rate' ? gap <= 3 : mKey === 'economy' ? gap <= 0.3
-      : gap <= 0.02 * Math.max(Math.abs(num(top)), Math.abs(num(second))));
-    const label = mKey === 'economy' ? 'runs an over' : M.label.toLowerCase();
-    const sentence = level
-      ? [S(`${top[g[0]]} and ${second[g[0]]} are level: `), S(`${label} ${val(top)} and ${val(second)}`, true), S('.')]
-      : [S(String(top[g[0]]), true), S(` ${how[0]}: ${how[1]}`),
-        S(second ? `, then ${String(second[g[0]]).split(' ').slice(-1)[0]} (${val(second)}).` : '.')];
-    return {
-      type: 'ranked', measure: mKey, sentence,
-      // The whole ranking in order (the card scrolls), up to RANK_LIST rows.
-      rows: rows.slice(0, RANK_LIST).map((r, i) => ({ rank: i + 1, label: String(r[g[0]]), detail: detailOf(r, persp, mKey), value: val(r), num: metricOf(r, mKey), row: r })),
-      note: `${rows.length} ${what}s${floor ? `, ${floor}+ balls` : ''} · ${lowerBetter ? 'lower is better' : 'higher is better'}`,
-    };
-  }
+  // A ranking: the ranked list is the picture.
+  if (rankedShape) return rankedAnswer(all, g, persp, mKey, filters, rank && rank.by === mKey ? rank : null, total);
 
   // Scoring zones: the scoring wheel, by share of runs. Zone 0 (no zone recorded, mostly dots) is left off the wheel
   // but counts towards the overall strike rate the wedges are coloured against.

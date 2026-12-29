@@ -24,7 +24,7 @@ from services.player_aliases import (
 )
 from services.bowler_types import PACE_TYPES as ALL_KNOWN_PACE_TYPES, SPIN_TYPES as ALL_KNOWN_SPIN_TYPES
 from services.metrics import sql_defs
-from services import query_dimensions
+from services import query_dimensions, query_rank
 import logging
 
 logger = logging.getLogger(__name__)
@@ -973,7 +973,7 @@ def query_legacy_ungrouped(where_clause, params, limit, offset, db, merge_order=
 
 
 def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=False, total_balls_override=None,
-                         dimension_filters=None, side="bat"):
+                         dimension_filters=None, side="bat", innings_marks=False):
     """
     Query legacy deliveries table for grouped/aggregated results.
     Returns fully calculated results matching the new table format.
@@ -1048,8 +1048,28 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
             "LEFT JOIN " + UNAMBIGUOUS_ALIASES + " pa_ns ON pa_ns.player_name = d.non_striker"
         )
 
+    # Hundreds, five-fors and best scores: one more pass, an innings at a time (services/query_rank.py).
+    marks_cte = marks_join = marks_select = ""
+    if innings_marks:
+        marks_cte = f"""innings_groups AS (
+            SELECT {select_group_clause}, {ball_defs.runs_sum} as runs, {ball_defs.wickets_sum} as wickets
+            FROM deliveries d
+            JOIN matches m ON d.match_id = m.id
+            LEFT JOIN players p ON p.name = d.bowler
+            {bat_pos_join}
+            {pa_join}
+            {dim_join}
+            {where_clause}
+            GROUP BY {group_by_clause}, d.match_id, d.innings
+        ), marks AS (
+            SELECT {", ".join(group_by)}, {", ".join(f"{expr} as {name}" for name, (expr, _) in query_rank.INNINGS.items())}
+            FROM innings_groups GROUP BY {", ".join(group_by)}
+        ), """
+        marks_join = "LEFT JOIN marks k ON " + " AND ".join(f"k.{c} IS NOT DISTINCT FROM g.{c}" for c in group_by)
+        marks_select = "".join(f", k.{name} as {name}" for name in query_rank.INNINGS)
+
     combined_query = f"""
-        WITH {dim_cte_prefix}{bat_pos_cte}all_groups AS (
+        WITH {dim_cte_prefix}{bat_pos_cte}{marks_cte}all_groups AS (
             SELECT
                 {select_group_clause},
                 {ball_defs.balls_sum} as balls,
@@ -1074,8 +1094,9 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
             g.balls, g.innings_count, g.runs, g.wickets,
             g.dots, g.boundaries, g.fours, g.sixes,
             SUM(g.balls) OVER () as universe_balls,
-            {parent_partition_sql} as parent_balls
+            {parent_partition_sql} as parent_balls{marks_select}
         FROM all_groups g
+        {marks_join}
         ORDER BY g.balls DESC
     """
 
@@ -1125,6 +1146,8 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
             "percent_balls": percent_balls,
             # control_percentage intentionally omitted — not in legacy schema
         })
+        if innings_marks:
+            row_dict.update({name: int(row._mapping[name] or 0) for name in query_rank.INNINGS})
         formatted_results.append(row_dict)
 
     # Empty result: window functions had no rows to evaluate. Fallback only
@@ -1313,6 +1336,9 @@ def merge_grouped_results(
             existing = merged[key]
             for field in count_fields:
                 existing[field] = (existing.get(field) or 0) + (row.get(field) or 0)
+            for field, (_, add) in query_rank.INNINGS.items():
+                if field in existing or field in row:
+                    existing[field] = add([existing.get(field) or 0, row.get(field) or 0])
             # Tagged-ball counts add like balls; pre-2015 legacy rows carry no tags (0), which is
             # exactly what lowers a merged row's coverage.
             for field in {f for f in (*existing, *row) if f.endswith("_tagged")}:
@@ -2277,6 +2303,7 @@ def query_deliveries_service(
     metrics_perspective: Optional[str] = None,
     partnership_players: Optional[List[str]] = None,
     coverage_tags: Optional[List[str]] = None,
+    rank: Optional[Dict[str, Any]] = None,
 ):
     """
     Main service function to query cricket delivery data with flexible filtering and grouping.
@@ -2612,6 +2639,7 @@ def query_deliveries_service(
                     dimension_filters=dimension_filters,
                     metrics_perspective=metrics_perspective,
                     coverage_tags=coverage_tags,
+                    rank={**rank, "floor": False} if rank and merging else rank,
                 )
                 new_results = result['data']
                 new_total_count = result['metadata']['total_groups']
@@ -2722,6 +2750,7 @@ def query_deliveries_service(
                     legacy_where_clause, legacy_params, group_by, db, has_batter_filters,
                     dimension_filters=dimension_filters,
                     side=query_dimensions.measured_side(group_by, filters_applied, metrics_perspective),
+                    innings_marks=bool(rank and rank["by"] in query_rank.INNINGS),
                 )
                 legacy_total_count = len(legacy_results)
                 legacy_total_innings = sum(int(r.get("innings_count") or 0) for r in legacy_results)
@@ -2777,6 +2806,11 @@ def query_deliveries_service(
                     merged_data, min_balls, max_balls, min_runs, max_runs, min_wickets, max_wickets,
                     metric_thresholds=metric_thresholds,
                 )
+                if rank:
+                    if rank["floor"]:
+                        rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt)
+                        merged_data = query_rank.enough(merged_data, rank["by"], rank["min_balls"], group_by)
+                    merged_data = query_rank.ranked(merged_data, rank["by"], rank["order"])
                 total_innings_in_query = sum(int(r.get("innings_count") or 0) for r in merged_data)
                 total_count = len(merged_data)
                 # Apply pagination
@@ -2808,6 +2842,11 @@ def query_deliveries_service(
                     merged_data, min_balls, max_balls, min_runs, max_runs, min_wickets, max_wickets,
                     metric_thresholds=metric_thresholds,
                 )
+                if rank:
+                    if rank["floor"]:
+                        rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt)
+                        merged_data = query_rank.enough(merged_data, rank["by"], rank["min_balls"], group_by)
+                    merged_data = query_rank.ranked(merged_data, rank["by"], rank["order"])
                 total_count = len(merged_data)
                 total_innings_in_query = sum(int(r.get("innings_count") or 0) for r in merged_data)
                 merged_data = merged_data[offset:offset + limit]
@@ -2853,7 +2892,11 @@ def query_deliveries_service(
                 if len(data_sources) > 1
                 else ("delivery_details" if routing['use_new'] else "deliveries")
             )
-            
+            if rank:
+                # Again, as run-outs at the other end were added after the SQL ranked them.
+                merged_data = query_rank.ranked(merged_data, rank["by"], rank["order"])
+                query_rank.name_matches(db, merged_data)
+
             return {
                 "data": merged_data,
                 "summary_data": summary_data,
@@ -2874,6 +2917,7 @@ def query_deliveries_service(
                     "data_source": data_source_label,
                     "warnings": delivery_warnings,
                     "ball_aggregation": ball_aggregation,
+                    **({"rank": {k: rank[k] for k in ("by", "order", "min_balls") if k in rank}} if rank else {}),
                     **({"dismissals": (
                         "Every dismissal, run-outs at the non-striker's end included (as official averages count)."
                         if ns_on else
@@ -3682,8 +3726,11 @@ def handle_grouped_query(
     dimension_filters=None,
     metrics_perspective=None,
     coverage_tags=None,
+    rank=None,
 ):
     """Return aggregated cricket statistics grouped by specified columns.
+
+    rank: {by, order, floor}: which groups come back and in what order (services/query_rank.py); None is most balls.
 
     coverage_tags: extra tags (TAG_COLUMNS) to count as `<tag>_tagged` / `<tag>_coverage_pct`;
     control is always counted, since every row carries control_percentage.
@@ -4008,6 +4055,18 @@ def handle_grouped_query(
         ]
     inner_extra += [f"{expr} as {name}" for name, expr, _ in rich]
     outer_extra += [f"SUM({name}){cast} as {name}" for name, _, cast in rich]
+    if rank and rank["by"] in query_rank.INNINGS:
+        outer_extra += [f"{expr} as r_{name}" for name, (expr, _) in query_rank.INNINGS.items()]
+        metric_selects += "".join(f", q.r_{name} as {name}" for name in query_rank.INNINGS)
+    rank_order, rank_floor_col = "balls DESC", ""
+    if rank:
+        rank_order = query_rank.order_sql(rank["by"], rank["order"], metric_sign, bool(metrics_enabled))
+        if rank["floor"]:
+            rank_floor_col = f", {query_rank.floor_sql(group_by, fmt)} as rank_floor"
+            outs = query_rank.MIN_OUTS if rank["by"] in query_rank.PER_OUT and "match_id" not in group_by else 0
+            having_where_clause = f"WHERE {having_predicate} AND balls >= rank_floor AND wickets >= {outs}"
+            coverage_selects += ", q.rank_floor AS rank_floor"
+    final_rank = rank_order if not rank else re.sub(r"\b(balls|runs|wickets|innings_count|r_\w+)\b", r"q.\1", rank_order)
     stage1_inner_extra = "".join(f",\n                {c}" for c in inner_extra)
     stage1_outer_extra = "".join(f",\n                {c}" for c in outer_extra)
 
@@ -4043,7 +4102,7 @@ def handle_grouped_query(
         with_totals AS (
             SELECT g.*,
                 SUM(g.balls) OVER () as universe_balls,
-                {parent_partition_sql} as parent_balls
+                {parent_partition_sql} as parent_balls{rank_floor_col}
             FROM all_groups g
         ),
         qualifying AS (
@@ -4053,7 +4112,7 @@ def handle_grouped_query(
             FROM with_totals
             {having_where_clause}
             -- Group columns break ties, so which tied groups make a page is not left to the plan.
-            ORDER BY balls DESC, {group_cols_plain}
+            ORDER BY {rank_order}, {group_cols_plain}
             LIMIT :limit OFFSET :offset
         )
         SELECT
@@ -4080,7 +4139,7 @@ def handle_grouped_query(
             {metric_selects},
             {coverage_selects}
         FROM qualifying q
-        ORDER BY q.balls DESC, {final_order_by}
+        ORDER BY {final_rank if rank else 'q.balls DESC'}, {final_order_by}
     """
 
     _allow_working_memory(db)
@@ -4144,6 +4203,10 @@ def handle_grouped_query(
             tagged = mapping.get(f"{tag}_tagged")
             row_dict[f"{tag}_tagged"] = int(tagged) if tagged is not None else None
         _attach_coverage(row_dict, ["control", *extra_tags])
+        if rank and rank["by"] in query_rank.INNINGS:
+            row_dict.update({name: int(mapping[name] or 0) for name in query_rank.INNINGS})
+        if rank and rank["floor"]:
+            rank["min_balls"] = int(mapping["rank_floor"])
         formatted_results.append(row_dict)
 
     # Empty Stage 2 means no rows passed HAVING (or LIMIT/OFFSET past the
@@ -4464,6 +4527,8 @@ def _run_deliveries_query_uncached(
     metrics_perspective: Optional[str] = None,
     shot_family: Optional[List[str]] = None,
     partnership_players: Optional[List[str]] = None,
+    rank_by: Optional[str] = None,
+    rank_order: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Validate and run a query-builder request. Raises QueryValidationError on bad bounds.
 
@@ -4478,6 +4543,14 @@ def _run_deliveries_query_uncached(
     if metrics_perspective not in (None, "", "auto", "bowling", "batting"):
         raise QueryValidationError("metrics_perspective must be 'bowling' or 'batting' (or omitted to infer it).")
     metrics_perspective = metrics_perspective if metrics_perspective in ("bowling", "batting") else None
+    rank = None
+    if rank_by:
+        if rank_by not in query_rank.RANKS:
+            raise QueryValidationError(f"rank_by must be one of: {', '.join(query_rank.RANKS)}.")
+        if group_by and query_mode == "delivery" and ball_aggregation != "cumulative":
+            named = bool(batters or bowlers or players or partnership_players or match_ids)
+            rank = {"by": rank_by, "order": "asc" if rank_order == "asc" else "desc",
+                    "floor": query_rank.needs_floor(rank_by, min_balls, named)}
     notes: List[str] = []
     if shot_family:
         from services.shot_families import UnknownShotFamily, describe, shots_for
@@ -4588,6 +4661,7 @@ def _run_deliveries_query_uncached(
         dimension_filters=parsed_dimension_filters,
         metrics_perspective=metrics_perspective,
         partnership_players=partnership_players,
+        rank=rank,
     )
     if isinstance(result, dict) and query_mode == "delivery" and group_by and ball_aggregation != "cumulative":
         tag_filters = [t for t, on in (("line", line), ("length", length), ("shot", shot),

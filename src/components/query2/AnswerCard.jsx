@@ -51,7 +51,7 @@ const Ranked = ({ rows, lowerBetter, signed }) => {
     // Ten rows tall, then it scrolls: the whole ranking in order, not a top ten.
     <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, maxHeight: rows.length > 10 ? 560 : 'none', overflowY: 'auto', overscrollBehavior: 'contain' }}>
       {rows.map((r) => (
-        <Box component="li" key={r.label}
+        <Box component="li" key={`${r.rank} ${r.label}`}
           sx={{ display: 'grid', gridTemplateColumns: '18px minmax(0, 1fr) 64px 50px', columnGap: 1, alignItems: 'center', py: 0.8,
             borderBottom: `1px solid ${colors.border}` }}>
           <Box component="span" sx={{ fontFamily: fonts.mono, fontSize: 12, color: colors.textLo }}>{r.rank}</Box>
@@ -99,7 +99,7 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
   useEffect(() => { if (autoGraphic && groupBy.length) setGraphic(true); }, [autoGraphic, groupBy.length]);
   const [copied, setCopied] = useState(false);
   const Visual = answer.chart ? POST_VISUALS[answer.chart.visual] : null;
-  const lowerBetter = MEASURES[answer.measure]?.better === 'lower';
+  const lowerBetter = answer.lower ?? MEASURES[answer.measure]?.better === 'lower';
   const copy = () => {
     try { navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* no clipboard */ }
     setMenu(null);
@@ -145,7 +145,7 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
       )}
       {allCols && (
         <Box sx={{ mx: -1 }}>
-          <QueryResults results={results} groupBy={groupBy} filters={filters} isMobile={isMobile} recommendedColumns={[]} />
+          <QueryResults results={results} groupBy={groupBy} filters={filters} isMobile={isMobile} recommendedColumns={answer.measure ? [answer.measure] : []} />
         </Box>
       )}
       {graphic && (

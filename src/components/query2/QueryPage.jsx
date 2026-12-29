@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, CircularProgress } from '@mui/material';
+import { Box, CircularProgress, Divider, Menu, MenuItem } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -13,7 +13,8 @@ import { track } from '../../utils/analytics';
 import { PageFooter } from '../pageKit/pageKit';
 import AnswerCard from './AnswerCard';
 import FilterSheet from './FilterSheet';
-import { ASKABLE, measureAsked, perspectiveOf, shapeAnswer } from './answerShape';
+import { ASKABLE, MEASURES, measureAsked, perspectiveOf, shapeAnswer } from './answerShape';
+import { askedOrder, choices, dropFloor, forMeasure, forSide, hasImpact, isRanking, lowerIsBetter, PRIMER, rankFor, usualMeasure } from './rankBy';
 import { CATCH_MAP, CONDITION_FORMATS, followLabel, forFielding, isCatchMap, forFormat, groupChipsFor, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
 
 // The query builder, rebuilt for the phone (QUERY_BUILDER_PLAN.md, signed off 5 Nov 2026). The question is the way in:
@@ -25,7 +26,7 @@ const SKIP_DEFAULTS = { limit: 1000, offset: 0, include_international: false, sh
 const RECENT_KEY = 'hindsight.qb.recent';
 
 /** The URL for a query: its filters (defaults left out), group-by and the question that made it. */
-const toSearch = (filters, groupBy, q, m, fmtSlug = null) => {
+const toSearch = (filters, groupBy, q, m, fmtSlug = null, order = null) => {
   const p = new URLSearchParams();
   Object.entries(filters || {}).forEach(([k, v]) => {
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
@@ -35,6 +36,7 @@ const toSearch = (filters, groupBy, q, m, fmtSlug = null) => {
   (groupBy || []).forEach((g) => p.append('group_by', g));
   if (q) p.set('q', q);
   if (m) p.set('m', m);
+  if (order) p.set('o', order);
   // ODI links carry their format (App.js applies ?fmt=), so a shared ODI answer opens in ODIs.
   if (fmtSlug && fmtSlug !== 'mens-t20') p.set('fmt', fmtSlug);
   return `?${p.toString()}`;
@@ -71,6 +73,9 @@ const Chip = ({ children, onClick, onRemove, tone = 'set' }) => (
     )}
   </Box>
 );
+
+/** "Sixes" mid-sentence; Impact, WPA and RAA keep their capitals. */
+const lowerFirst = (s) => (/^(Impact|WPA|RAA)/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
 const Eyebrow = ({ children }) => (
   <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5,   color: colors.textLo }}>{children}</Box>
@@ -148,8 +153,8 @@ const QueryPage = ({ isMobile }) => {
   useEffect(() => {
     if (!formatsLoading && formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
   }, [formatsLoading, formatParams.format, allChosen, selectFormat]);
-  const filters = useMemo(() => forFormat(parseUrlParams(location.search), fmt), [location.search, fmt]);
   const groupBy = useMemo(() => params.getAll('group_by').filter((g) => (CONDITION_FORMATS[g] || [fmt]).includes(fmt)), [params, fmt]);
+  const filters = useMemo(() => dropFloor(forFormat(parseUrlParams(location.search), fmt), question, groupBy), [location.search, fmt, question, groupBy]);
   const live = hasQuery(filters, groupBy);
   // Tests show once their data is loaded (GET /formats).
   const shownFormats = Object.keys(PAGE_FORMATS).filter((f) => f !== 'TEST' || (formats || []).some((x) => x.format === f && x.available));
@@ -162,6 +167,13 @@ const QueryPage = ({ isMobile }) => {
 
   // Across formats every row says which one it is: a T20 strike rate and a Test one are never added together.
   const runGroups = useMemo(() => (fmt === 'ALL' && !groupBy.includes('format') && !isCatchMap(groupBy) ? [...groupBy, 'format'] : groupBy), [fmt, groupBy]);
+  // What a ranking is ranked by, and which end comes first (?m=, ?o=; else the question's words; else the usual measure).
+  const persp = perspectiveOf(filters, runGroups);
+  const noImpact = PRIMER.includes(measure) && !hasImpact(filters, fmt);
+  const by = noImpact ? null : forSide(ASKABLE.includes(measure) ? measure : null, persp);
+  const order = ['asc', 'desc'].includes(params.get('o')) ? params.get('o') : measureAsked(question) && forSide(measureAsked(question), persp) === by ? askedOrder(question, by, persp) : null;
+  const rank = useMemo(() => rankFor(runGroups, filters, by, order, persp,
+    usualMeasure(runGroups, filters, persp, fmt) || (persp === 'bowl' ? 'economy' : ['TEST', 'ALL'].includes(fmt) ? 'average' : 'strike_rate')), [runGroups, filters, by, order, persp, fmt]);
 
   // The filter sheet's options (players, teams, venues, lines, lengths...).
   useEffect(() => {
@@ -205,6 +217,7 @@ const QueryPage = ({ isMobile }) => {
     // A named bowler's own figures, however they're split: without this, a split by year or by home and away counts the
     // run-outs and byes on his balls (Bumrah's Tests at home: 63 wickets, not his 62).
     if ((filters.bowlers || []).length && !filters.metrics_perspective && perspectiveOf(filters, runGroups) === 'bowl') p.set('metrics_perspective', 'bowling');
+    if (rank) { p.set('rank_by', rank.by); p.set('rank_order', rank.order); }
     if (nlRef.current) p.set('nl_ref', nlRef.current);
     const qs = p.toString();
     setRun({ status: 'loading', data: null, qs });
@@ -227,11 +240,12 @@ const QueryPage = ({ isMobile }) => {
     ask(0);
     return () => { cancelled = true; clearTimeout(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.search, fmt, runAttempt]);
+  }, [location.search, fmt, runAttempt, rank?.by, rank?.order]);
 
-  const go = useCallback((f0, g0, q, m = null, f2 = null) => {
-    const { filters: f, groupBy: g } = forFielding(f0, g0);
-    const search = toSearch(f, g, q, m, slugFor(f2 || fmt));
+  const go = useCallback((f0, g0, q, m = null, f2 = null, o = null) => {
+    const { filters: f1, groupBy: g1 } = forFielding(f0, g0);
+    const { filters: f, groupBy: g } = forMeasure(f1, g1, m);
+    const search = toSearch(f, g, q, m, slugFor(f2 || fmt), o);
     navigate({ search }, { replace: false });
     if (q) { saveRecent(q, search); setRecent(readRecent()); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,9 +272,14 @@ const QueryPage = ({ isMobile }) => {
       setFollow('');
       // The measure the question asks about, when it names one ("most wickets"); otherwise the page's default.
       // Words the parser has no column for ("average score") pick the measure first; a follow-up keeps the one in use.
-      const yAxis = measureAsked(t) || data.recommended_chart?.y_axis || (mode === 'follow' ? measure : null);
       const runFmt = PAGE_FORMATS[data.format] ? data.format : (fmtOverride || fmt);
-      go(merged, data.group_by || [], label, ASKABLE.includes(yAxis) ? yAxis : null, runFmt);
+      const g = data.group_by || [];
+      const side = perspectiveOf(merged, g);
+      // The parser's own pick is a guess when the question names nothing ("best death bowlers"): Impact leads where there is any.
+      const guess = isRanking(g, merged) && hasImpact(merged, runFmt) && usualMeasure(g, merged, side, runFmt) ? null : data.recommended_chart?.y_axis;
+      const yAxis = measureAsked(t) || (mode === 'follow' ? measure : null) || guess;
+      const o = measureAsked(t) ? askedOrder(t, forSide(yAxis, side), side) : mode === 'follow' ? order : null;
+      go(dropFloor(merged, label, g), g, label, ASKABLE.includes(yAxis) ? yAxis : null, runFmt, o);
     } catch (e) {
       const d = e.response?.data?.detail;
       setParseError(typeof d === 'string' ? d : "That question didn't parse. Try again in a moment.");
@@ -303,7 +322,10 @@ const QueryPage = ({ isMobile }) => {
         if (rows[0]) setHand(rows[0].bat_hand);
       }).catch(() => {});
   }, [wantsHand, oneBatter, fmt]);
-  const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, runGroups, measure, hand, fmt) : null), [run, filters, runGroups, measure, hand, fmt]);
+  const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, runGroups, by, hand, fmt, run.data?.metadata?.rank, run.data?.metadata?.total_groups) : null), [run, filters, runGroups, by, hand, fmt]);
+  const [rankMenu, setRankMenu] = useState(null);
+  const ranking = answer?.type === 'ranked' && rank && ASKABLE.includes(answer.measure) ? answer : null;
+  const rerank = (m, o) => { setRankMenu(null); go(filters, groupBy, question, m, null, o); };
   const groupKey = groupBy.join(',');
   const matchup = useMemo(() => (live ? matchupOfQuery(filters, fmt) : null), [live, filters, fmt]);
 
@@ -332,11 +354,26 @@ const QueryPage = ({ isMobile }) => {
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
           {chips.map((c) => (
             <Chip key={`${c.key}-${c.value ?? ''}`} onClick={() => setSheet({ open: true, focus: c.key === 'dates' ? 'dates' : c.key })}
-              onRemove={() => { const n = removeChip(filters, groupBy, c); go(n.filters, n.groupBy, questionAfterEdit(question, filters, n.filters), measure); }}>
+              onRemove={() => { const n = removeChip(filters, groupBy, c); go(n.filters, n.groupBy, questionAfterEdit(question, filters, n.filters), measure, null, params.get('o')); }}>
               {c.label}
             </Chip>
           ))}
+          {ranking && !filters.min_balls && ranking.minBalls > 1 && (
+            <Chip onClick={() => setSheet({ open: true, focus: 'min_balls' })}>{`${ranking.minBalls}+ balls`}</Chip>
+          )}
+          {ranking && (
+            <Chip tone="suggest" onClick={(e) => setRankMenu(e.currentTarget)}>{`Ranked by ${lowerFirst(MEASURES[ranking.measure].label)} ${ranking.order === 'asc' ? '↑' : '↓'}`}</Chip>
+          )}
           <Chip tone="add" onClick={() => setSheet({ open: true, focus: null })}>+ Add filter</Chip>
+          {ranking && (
+            <Menu anchorEl={rankMenu} open={Boolean(rankMenu)} onClose={() => setRankMenu(null)}>
+              <MenuItem onClick={() => rerank(ranking.measure, ranking.order === 'asc' ? 'desc' : 'asc')}>{ranking.order === 'asc' ? 'Highest first' : 'Lowest first'}</MenuItem>
+              <Divider />
+              {choices(runGroups, filters, persp, fmt).map((k) => (
+                <MenuItem key={k} selected={k === ranking.measure} onClick={() => rerank(k, lowerIsBetter(k, persp) ? 'asc' : 'desc')}>{MEASURES[k].label}</MenuItem>
+              ))}
+            </Menu>
+          )}
         </Box>
       )}
 
@@ -379,6 +416,11 @@ const QueryPage = ({ isMobile }) => {
           <Box sx={{ fontSize: 12, color: colors.textLo, mt: 0.25 }}>The answer below leaves these out.</Box>
         </Box>
       )}
+      {live && answer && noImpact && answer.type !== 'empty' && (
+        <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>
+          {`${MEASURES[measure].label} needs men’s T20s since 2015, so this is ${MEASURES[answer.measure].label.toLowerCase()} instead.`}
+        </Box>
+      )}
       {live && answer && (
         <AnswerCard answer={answer} results={run.data} filters={filters} groupBy={groupBy} isMobile={isMobile}
           apiQueryString={run.qs} autoGraphic={params.get('graphic') === '1'} />
@@ -414,7 +456,7 @@ const QueryPage = ({ isMobile }) => {
             {groupChipsFor(fmt).map(([label, g]) => {
               const on = g.join(',') === groupKey;
               return (
-                <Box key={label} component="button" type="button" onClick={() => go(filters, on ? [] : g, question, measure)}
+                <Box key={label} component="button" type="button" onClick={() => go(filters, on ? [] : g, question, measure, null, params.get('o'))}
                   sx={{ all: 'unset', cursor: 'pointer', border: `1px solid ${on ? colors.accent : colors.borderStrong}`, color: on ? colors.accent : colors.textMed,
                     borderRadius: '10px', px: 1.25, py: 0.6, fontSize: 13, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>{label}</Box>
               );
@@ -429,7 +471,7 @@ const QueryPage = ({ isMobile }) => {
 
       <PageFooter />
       <FilterSheet fmt={fmt} open={sheet.open} focus={sheet.focus} onClose={() => setSheet({ open: false, focus: null })}
-        filters={filters} groupBy={groupBy} options={options} onApply={(f, g) => go(f, g, questionAfterEdit(question, filters, f), measure)} />
+        filters={filters} groupBy={groupBy} options={options} onApply={(f, g) => go(f, g, questionAfterEdit(question, filters, f), measure, null, params.get('o'))} />
     </Box>
   );
 };

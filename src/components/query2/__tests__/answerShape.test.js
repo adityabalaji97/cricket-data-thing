@@ -117,7 +117,8 @@ test('Impact ranks with signs, lists the whole ranking in order, and is picked f
   expect(measureAsked('Highest impact in IPL since 2015 for RCB batters')).toBe('impact');
   expect(measureAsked('most WPA for MI')).toBe('wpa');
   expect(measureAsked('win probability added by Bumrah')).toBe('wpa');
-  expect(measureAsked('strike rate in the impact player era')).toBeNull();
+  expect(measureAsked('strike rate in the impact player era')).toBe('strike_rate');
+  expect(measureAsked('Kohli in the impact player era')).toBeNull();
 });
 
 test('a Test or cross-format batting answer leads with the average', () => {
