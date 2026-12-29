@@ -26,7 +26,7 @@ const Match = ({ m }) => {
 /**
  * One question and its picture. card: {id, title, svg, note, sample, claim, keys? (names, or {name, mark: good|bad|bar}), figure?, figs?, top?, rows?, points?, extra?, about?, query?, small?,
  * views?: [{name, svg, note}], drawings of the same thing to switch between, start?: which first, onView?: told of a switch,
- * hits?: {from, to, items: [{label, to} or {label, onClick}]}, a row of the picture each, from and to as shares of its height, pic?: the drawing for a shared picture, when the page's is too long}.
+ * hits?: {from, to, items: [{label, to} or {label, onClick}]}, a row of the picture each, from and to as shares of its height (across: the columns, when a row holds several, starting at left%), pic?: the drawing for a shared picture, when the page's is too long}.
  */
 const Card = ({ card: given, onShare }) => {
   const [view, setView] = useState(given.start || 0);
@@ -57,7 +57,7 @@ const Card = ({ card: given, onShare }) => {
       {card.svg && card.hits && (
         <div className="hs-over-pic">
           <div className="hs-pic" dangerouslySetInnerHTML={html} />
-          <div className="hs-hits" style={{ top: `${100 * card.hits.from}%`, bottom: `${100 * (1 - card.hits.to)}%` }}>
+          <div className="hs-hits" style={{ top: `${100 * card.hits.from}%`, bottom: `${100 * (1 - card.hits.to)}%`, ...(card.hits.across ? { gridTemplateColumns: card.hits.across, left: `${card.hits.left || 0}%` } : {}) }}>
             {card.hits.items.map((h, i) => (h.to ? <Link key={`${h.label}${i}`} to={h.to} aria-label={h.label} /> : h.onClick ? <button key={`${h.label}${i}`} type="button" aria-label={h.label} onClick={h.onClick} /> : <span key={`${h.label}${i}`} />))}
           </div>
         </div>
