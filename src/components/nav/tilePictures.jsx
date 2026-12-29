@@ -18,8 +18,8 @@ const PICTURES = {
       {['good', 'good', 'bad', 'good', 'good'].map((c, i) => <rect key={i} x={6 + i * 12.6} y="36" width="9.6" height="9.6" rx="2" fill={`var(--${c})`} />)}</>
   ),
   '/matchups': (
-    <>{[['good', 0.35], ['bad', 0.7], ['bad', 0.3], ['good', 0.75], ['good', 1], ['bad', 0.45], ['bad', 0.3], ['good', 0.5], ['bad', 1]].map(([c, o], i) => (
-      <rect key={i} x={15 + (i % 3) * 14.5} y={2 + Math.floor(i / 3) * 15} width="13" height="13.5" rx="2" fill={`color-mix(in oklab, var(--${c}) ${o * 100}%, var(--mid))`} />))}</>
+    <><path d="M36 2V46" stroke="var(--ring)" strokeWidth="1.5" />
+      {[24, -13, 17, -26].map((w, i) => <rect key={i} x={w > 0 ? 38 : 34 + w} y={4 + i * 11} width={Math.abs(w)} height="7.5" rx="2" fill={w > 0 ? 'var(--good)' : 'var(--bad)'} />)}</>
   ),
   '/compare': (
     <>{[[12, 46], [30, 58], [22, 38], [16, 62]].map(([a, b], i) => (
@@ -38,7 +38,9 @@ const PICTURES = {
       {[[26, 30, 'a'], [28, 33, 'b'], [47, 25, 'b']].map(([x, y, c]) => <circle key={`${x}${c}`} cx={x} cy={y} r="3" fill="var(--card)" stroke={`var(--${c})`} strokeWidth="2" />)}</>
   ),
   '/fielding': (
-    <><Ground /><Pitch />{[[28, 10], [31, 7], [35, 8], [24, 13], [12, 24], [56, 34], [60, 20], [46, 41], [22, 38]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.8" fill="var(--accent)" />)}</>
+    <>{[31, 34, 37].map((x) => <path key={x} d={`M${x} 30V44`} stroke="var(--ring)" strokeWidth="2" strokeLinecap="round" />)}
+      <path d="M8 27C18 4 50 1 63 17" fill="none" stroke="var(--lo)" strokeWidth="1.8" strokeDasharray="1 5" strokeLinecap="round" /><circle cx="63" cy="17" r="4.5" fill="var(--bad)" />
+      <path d="M53 27C55 37 69 37 71 27" {...line} strokeWidth="3" stroke="var(--ink)" />{[[8, 33], [19, 38], [51, 42]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="3" fill="var(--accent)" />)}</>
   ),
   '/fantasy': (
     <>{[[10, -9], [36, 9]].map(([x, r]) => <rect key={x} x={x + 1} y="7" width="24" height="33" rx="4" fill="var(--mid)" stroke="var(--ring)" strokeWidth="1.5" transform={`rotate(${r} ${x + 13} 24)`} />)}

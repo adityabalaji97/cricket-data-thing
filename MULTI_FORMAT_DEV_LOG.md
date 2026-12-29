@@ -565,6 +565,10 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-29 — The menu as pictures (Claude Code) — on branch `menu-tiles`, NOT live
+
+- `components/nav/MenuTiles.jsx` and `tilePictures.jsx`: every page outside the bottom bar as a drawing and its name, three across, nothing to scroll at 360 px. One component for the phone's "More" sheet and the desktop drawer, in the look (light or dark) chosen on the new pages. The groups (Explore, Compare, Play) are gone; the order is `NAV_ITEMS`. A new page needs a drawing (tested).
+
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 
 **Done:** `/team` with no side picked (`src/components/pages/TeamList.jsx`, `look/teamTableCards.js`): `?in=` one of 13 competitions, the IPL by default; old `?scope=` and `?league=` links still work.

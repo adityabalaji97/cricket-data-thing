@@ -25,14 +25,14 @@ export const NAV_ITEMS = [
   // The menu's tiles, three to a row, in this order (components/nav/MenuTiles.jsx).
   { path: '/player', label: 'Players', title: 'Player Profile' },
   { path: '/team', label: 'Teams', title: 'Teams' },
+  { path: '/scorecards', label: 'Scorecards', title: 'Scorecards' },
   { path: '/matchups', label: 'Matchups', title: 'Matchups' },
   { path: '/compare', label: 'Compare players', title: 'Compare', tile: 'Compare' },
-  { path: '/team-builder', label: 'Lineup Lab', title: 'Lineup Lab' },
   { path: '/venues', label: 'Venues', title: 'Venues' },
-  { path: '/scorecards', label: 'Scorecards', title: 'Scorecards' },
-  { path: '/fielding', label: 'Fielding', title: 'Fielding' },
   { path: '/fantasy', label: 'Fantasy 2027', title: 'Fantasy' },
   { path: '/games', label: 'Daily games', title: 'Daily games' },
+  { path: '/fielding', label: 'Fielding', title: 'Fielding' },
+  { path: '/team-builder', label: 'Lineup Lab', title: 'Lineup Lab' },
   { path: '/notes', label: 'Notes', title: 'Notes' },
 ];
 
