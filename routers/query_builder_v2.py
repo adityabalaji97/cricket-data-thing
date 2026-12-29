@@ -176,6 +176,13 @@ def query_deliveries(
                     "waa(_per_100), wpa, avg_leverage (Impact family men's T20 only).",
     ),
     
+    rank_by: Optional[str] = Query(default=None, description="Return the top groups by this measure (runs, sixes, hundreds, "
+                                   "strike_rate, economy, impact...) instead of those with the most balls. A rate gets a "
+                                   "sensible minimum number of balls unless min_balls is set (metadata.rank.min_balls)."),
+    rank_order: Literal["asc", "desc"] = Query(default="desc", description="With rank_by: highest or lowest first"),
+
+    finished: bool = Query(default=False, description="With rank_by, by match and batting_team: only innings all out or with their overs used"),
+
     # Pagination and limits
     limit: int = Query(default=1000, le=10000, description="Maximum results (max 10,000)"),
     offset: int = Query(default=0, ge=0, description="Results to skip"),
@@ -328,6 +335,7 @@ def query_deliveries(
             metrics_perspective=metrics_perspective,
             shot_family=shot_family,
             partnership_players=partnership_players,
+            **({"rank_by": rank_by, "rank_order": rank_order, **({"finished": True} if finished else {})} if rank_by else {}),
         )
         # Licensed tracking columns in aggregate only (services/tracking_guard.py).
         result = dict(result)

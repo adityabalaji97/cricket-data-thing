@@ -573,6 +573,13 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - **`/visualizations/venue/{v}/similar?leagues=`** never bound its leagues (500).
 - **Last-8 chips** (`FormChips.jsx`): a long score puts every chip's balls on a line below.
 **Verified:** `tests/test_live_faults.py`, and each address against full data, read-only.
+### 2026-12-29 — Query builder: ranked by what the question asks (Claude Code) — on branch `query-sort`, NOT live
+
+"Most sixes in the IPL" ranked by strike rate: the page knew ten measures, and the server only ever sent the 1,000 rows with the most balls.
+- **Server:** `rank_by`, `rank_order` on `/query/deliveries` (`services/query_rank.py`): the top of that ranking over every group. Rates get an automatic minimum (a quarter of the tenth-busiest row's balls, up to 400 in T20s, 1,000 in ODIs, 2,000 in Tests; averages 5 outs), given back in `metadata.rank.min_balls`. Without `rank_by` the answer is as before. New counts: hundreds, fifties, 50+, highest, five-fors.
+- **Page:** `query2/rankBy.js` reads the measure and the end asked for (`?m=`, `?o=`), else total Impact in T20s (per 100 balls for up to three named players) and average in ODIs and Tests. Seasons and single innings are ranked rows. ODI and T20I rates start with full members' players (`?sides=all` for everyone). Ducks, maidens and quickest-to-a-mark are said to be missing.
+- **Corrected data:** pre-2015 T20 queries leave out super overs and three matches stored twice (`524930 2`, `548352 2`, `571258 2`), so Gayle has 357 IPL sixes, not 358. The golden `qb_legacy_pre2015_window` moves for that. The copies (and `1324669 2`, `1359531 2`) are still in `matches`.
+**Verified:** `tests/test_query_rank.py`, `query2/__tests__/rankBy.test.js`, 736 real past questions, 18 record lists by the cricket advisor.
 
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 
