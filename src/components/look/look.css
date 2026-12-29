@@ -101,3 +101,6 @@ body[data-hs] .site-bar,body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c1
 .hs-comps{display:flex;gap:4px;margin:8px -4px 0;flex-wrap:wrap}.hs .hs-comps button,.hs .hs-comps select{min-height:44px;padding:0 11px;font-weight:600;font-size:16px;color:var(--med);border-bottom:2px solid transparent}
 .hs .hs-comps button[aria-pressed=true],.hs .hs-comps select.on{color:var(--ink);border-bottom-color:var(--accent)}
 .hs .hs-comps select{appearance:none;-webkit-appearance:none;border-width:0 0 2px;border-radius:0;cursor:pointer;padding-right:26px;field-sizing:content;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%238090a0' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center/11px}.hs-comps option{color:#111;background:#fff}
+/* Fielding: the three parts of the field. */
+.hs-keys span.part-ink::before{background:var(--ink)!important}.hs-keys span.part-p1::before{background:var(--p1)!important}.hs-keys span.part-p2::before{background:var(--p2)!important}
+.hs .hs-views button{white-space:nowrap}@media(max-width:400px){.hs .hs-views button{min-width:64px;padding:0 6px}}@media(max-width:374px){.hs .hs-comps button,.hs .hs-comps select{padding-left:7px}.hs .hs-comps button{padding-right:7px}}

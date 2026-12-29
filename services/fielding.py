@@ -91,23 +91,26 @@ def _pid(db, player: str) -> Optional[int]:
         GROUP BY f.pid ORDER BY BOOL_OR(i.display_name = :n) DESC NULLS LAST, COUNT(*) DESC LIMIT 1"""), {"n": player}).scalar()
 
 
-def player(db, name: str, fmt: str = "T20") -> Optional[Dict[str, Any]]:
+def player(db, name: str, fmt: str = "T20", comp: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """A fielder's counts, year by year, and where the catches were taken (not those as a substitute, which no record counts)."""
     pid = _pid(db, name)
     if pid is None:
         return None
+    more: Dict[str, Any] = {}
+    scope = _scope(comp, more) if comp else _pin(fmt)
     years = db.execute(text(f"""
         SELECT EXTRACT(YEAR FROM m.date)::int AS year, COUNT(*) AS matches, SUM(f.catches) AS catches, SUM(f.stumpings) AS stumpings,
                SUM(f.run_outs_direct) + SUM(f.run_outs_shared) AS run_outs
-        FROM match_fielding f JOIN matches m ON m.id = f.match_id WHERE f.pid = :p AND {_pin(fmt)}
-        GROUP BY 1 ORDER BY 1"""), {"p": pid}).mappings().all()
+        FROM match_fielding f JOIN matches m ON m.id = f.match_id WHERE f.pid = :p AND {scope}
+        GROUP BY 1 ORDER BY 1"""), {"p": pid, **more}).mappings().all()
     if not years:
         return None
     spots = db.execute(text(f"""
         SELECT dd.wagon_x AS x, dd.wagon_y AS y, {BAND_SQL} AS band, COUNT(*) AS n
         FROM wicket_fielders w JOIN delivery_details dd ON dd.p_match = w.match_id AND dd.inns = w.inns AND dd.p_out = w.out_pid
+        JOIN matches m ON m.id = w.match_id AND {scope}
         WHERE w.pid = :p AND w.kind = 'caught' AND NOT w.substitute AND dd.dismissal = 'caught' AND dd.format = :f AND {_SPOT}
-        GROUP BY 1, 2, 3"""), {"p": pid, "f": fmt}).mappings().all()
+        GROUP BY 1, 2, 3"""), {"p": pid, "f": fmt, **more}).mappings().all()
     plotted = sum(s["n"] for s in spots)
     bands = {k: sum(s["n"] for s in spots if s["band"] == k) for k, _ in BANDS}
     total = {k: sum(int(y[k]) for y in years) for k in ("matches", "catches", "stumpings", "run_outs")}
@@ -127,3 +130,87 @@ def names(db, fmt: str = "ALL", at_least: int = 5) -> List[str]:
         SELECT COALESCE(i.display_name, MAX(w.player)) FROM wicket_fielders w LEFT JOIN player_identity i ON i.pid = w.pid
         WHERE w.pid IS NOT NULL AND w.n = 1 {pin} GROUP BY w.pid, i.display_name HAVING COUNT(*) >= :n ORDER BY COUNT(*) DESC"""),
                            {"n": at_least}).scalars())
+
+
+# --- the Fielding page: one competition's boards -------------------------------------------------------------------------
+TOP = 10
+BUSY = 0.25   # a rate needs this share of the matches of the tenth-busiest fielder
+INTERNATIONAL = {"T20I": "T20", "ODI": "ODI", "TEST": "TEST"}
+VERSION = "f2"
+
+
+def _part_keeper(fmt: str, stumpings: int, behind: int, spots: int) -> bool:
+    """In T20s nobody but a keeper takes 40% of his catches behind the bat; in ODIs a slip does (Jayawardene), so a stumping too."""
+    return behind >= 0.4 * max(spots, 1) and (stumpings >= 1 or (fmt == "T20" and behind >= 5))
+
+
+def _scope(comp: str, p: Dict[str, Any]) -> str:
+    """The matches of a competition: T20Is, ODIs and Tests between any two countries, or one league."""
+    if comp in ("ODI", "TEST"):
+        return _pin(comp)
+    p["comp"] = comp
+    return f"{_pin('T20')} AND {_competition()} = :comp"
+
+
+def boards(db, comp: str) -> Optional[Dict[str, Any]]:
+    """Who takes most catches in a competition, in all and a match, who runs most out, the keepers, and who is best behind the bat,
+    in the infield and in the deep."""
+    p: Dict[str, Any] = {}
+    fmt, scope = INTERNATIONAL.get(comp, "T20"), _scope(comp, p)
+    rows = db.execute(text(f"""
+        SELECT f.pid, COALESCE(MAX(i.display_name), MAX(f.player)) AS player, COUNT(*) AS matches, SUM(f.catches) AS catches,
+               SUM(f.stumpings) AS stumpings, SUM(f.run_outs_direct) AS direct, SUM(f.run_outs_shared) AS shared, MAX(m.date) AS last
+        FROM match_fielding f JOIN matches m ON m.id = f.match_id LEFT JOIN player_identity i ON i.pid = f.pid
+        WHERE f.pid IS NOT NULL AND {scope} GROUP BY f.pid"""), p).mappings().all()
+    if not rows:
+        return None
+    held, named, first = db.execute(text(f"""
+        SELECT COUNT(*), COUNT(f.match_id), MIN(EXTRACT(YEAR FROM m.date)) FILTER (WHERE f.match_id IS NOT NULL)
+        FROM matches m LEFT JOIN (SELECT DISTINCT match_id FROM match_fielding) f ON f.match_id = m.id WHERE {scope}"""), p).one()
+    people = [{"player": r["player"], "matches": int(r["matches"]), "catches": int(r["catches"]), "stumpings": int(r["stumpings"]),
+               "run_outs": int(r["direct"] + r["shared"]), "direct": int(r["direct"]), "per_match": round(r["catches"] / r["matches"], 2),
+               "keeper": _kept(r["stumpings"], r["catches"], r["matches"]), "pid": r["pid"]} for r in rows]
+    spots = db.execute(text(f"""
+        SELECT w.pid, {BAND_SQL} AS band, COUNT(*) AS n
+        FROM wicket_fielders w JOIN matches m ON m.id = w.match_id
+        JOIN delivery_details dd ON dd.p_match = w.match_id AND dd.inns = w.inns AND dd.p_out = w.out_pid
+        WHERE w.kind = 'caught' AND NOT w.substitute AND w.pid IS NOT NULL AND dd.dismissal = 'caught' AND {_SPOT} AND {scope}
+        GROUP BY 1, 2"""), p).mappings().all()
+    if fmt != "TEST":  # a part-time keeper (Buttler in the IPL) isn't a fielder
+        behind, all_spots = {}, {}
+        for r in spots:
+            all_spots[r["pid"]] = all_spots.get(r["pid"], 0) + r["n"]
+            if r["band"] == "behind":
+                behind[r["pid"]] = r["n"]
+        for q in people:
+            q["keeper"] = q["keeper"] or _part_keeper(fmt, q["stumpings"], behind.get(q["pid"], 0), all_spots.get(q["pid"], 0))
+    field = [q for q in people if not q["keeper"]]
+    busiest = sorted((q["matches"] for q in field), reverse=True)[:10]
+    least = max(5, round(BUSY * busiest[-1])) if busiest else 5
+    who = {q["pid"]: q for q in people}
+    where = {}
+    for k, _ in BANDS:
+        best = sorted((s for s in spots if s["band"] == k and s["pid"] in who and not who[s["pid"]]["keeper"]), key=lambda s: -s["n"])[:TOP]
+        where[k] = [{"player": who[s["pid"]]["player"], "n": int(s["n"]), "matches": who[s["pid"]]["matches"]} for s in best]
+    counted = {k: sum(int(s["n"]) for s in spots if s["band"] == k) for k, _ in BANDS}
+    total = sum(counted.values())
+
+    def top(pool, key):
+        return [{k: v for k, v in q.items() if k not in ("pid", "keeper")} for q in sorted(pool, key=key)[:TOP]]
+    return {
+        "version": VERSION, "in": comp, "format": fmt, "since": int(first) if first else None, "matches": int(named),
+        "coverage": round(100 * named / held) if held else 0, "least": least,
+        "catches": top(field, lambda q: (-q["catches"], q["matches"])),
+        "rate": top([q for q in field if q["matches"] >= least], lambda q: (-q["catches"] / q["matches"], -q["matches"])),
+        "run_outs": top(field, lambda q: (-q["run_outs"], q["matches"])),
+        "keepers": top([q for q in people if q["keeper"]], lambda q: (-(q["catches"] + q["stumpings"]), q["matches"])),
+        "where": where, "spots": total, "share": {k: round(100 * v / total) for k, v in counted.items()} if total else None,
+    }
+
+
+def get_boards(db, comp: str) -> Optional[Dict[str, Any]]:
+    from database import format_tables
+    from services.query_cache import cached_run
+
+    with format_tables(db, INTERNATIONAL.get(comp, "T20")):
+        return cached_run(db, {"kind": "fielding_boards", "v": VERSION, "in": comp}, lambda: boards(db, comp) or {}) or None
