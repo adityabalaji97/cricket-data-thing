@@ -1159,6 +1159,7 @@ const Matchups = ({
             {postTossMode === 'off' && matchupData && !matrixOnly && (
                 <KeyBattles
                     sides={keyBattleSides}
+                    format={matchFormat}
                 />
             )}
 

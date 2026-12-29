@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-const Icon = ({ d }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+export const Icon = ({ d }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const SUN = 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4';
 const MOON = 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z';
 const UP = 'M12 15V4m0 0L8 8m4-4l4 4M5 13v6h14v-6';
@@ -26,7 +26,7 @@ const Match = ({ m }) => {
 /**
  * One question and its picture. card: {id, title, svg, note, sample, claim, keys? (names, or {name, mark: good|bad|bar}), figure?, figs?, top?, rows?, points?, extra?, about?, query?, small?,
  * views?: [{name, svg, note}], drawings of the same thing to switch between, start?: which first, onView?: told of a switch,
- * hits?: {from, to, items: [{label, to} or {label, onClick}]}, a row of the picture each, from and to as shares of its height}.
+ * hits?: {from, to, items: [{label, to} or {label, onClick}]}, a row of the picture each, from and to as shares of its height, pic?: the drawing for a shared picture, when the page's is too long}.
  */
 const Card = ({ card: given, onShare }) => {
   const [view, setView] = useState(given.start || 0);

@@ -42,6 +42,7 @@ const LineupLabPage = lazyWithRetry(() => import('./components/pages/LineupLabPa
 const VenuePage = lazyWithRetry(() => import('./components/pages/VenuePage'));
 const QueryPage = lazyWithRetry(() => import('./components/query2/QueryPage'));
 const ComparePage = lazyWithRetry(() => import('./components/pages/ComparePage'));
+const MatchupsPage = lazyWithRetry(() => import('./components/pages/MatchupsPage'));
 const GamesPage = lazyWithRetry(() => import('./components/pages/GamesPage'));
 const ConnectPage = lazyWithRetry(() => import('./components/pages/ConnectPage'));
 const TestPreviewPage = lazyWithRetry(() => import('./components/pages/TestPreviewPage'));
@@ -766,7 +767,7 @@ const AppContent = () => {
         <Route path="/bowler" element={<BowlerRedirect />} />
         {/* The menu overhaul (5 Nov 2026): retired pages redirect to what replaced them. */}
         <Route path="/comparison" element={<Navigate to="/compare" replace />} />
-        <Route path="/matchups" element={<Navigate to="/compare?tab=matchup" replace />} />
+        <Route path="/matchups" element={<MatchupsPage />} />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/games" element={<GamesPage />} />
         <Route path="/auction" element={<AuctionPage />} />

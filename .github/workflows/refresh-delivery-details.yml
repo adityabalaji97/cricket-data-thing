@@ -241,6 +241,12 @@ jobs:
         continue-on-error: true
         run: python scripts/warm_intl_xi.py
 
+      # Matchups: everyone against each kind of bowling in T20s, which a batter's page is read against. About a minute
+      # and a half. Never blocks the rest of the run.
+      - name: Warm Matchups
+        continue-on-error: true
+        run: python scripts/warm_matchups.py
+
       # The venue and team pages (TEAM_VENUE_PLAN.md) are 15-30 s cold: build the likeliest ones (fixtures in the next
       # 48 hours, the IPL, then every ground and side with a T20 in the last month), capped at 40 minutes.
       - name: Warm venue and team pages

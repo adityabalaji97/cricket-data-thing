@@ -15,7 +15,8 @@
 // The menu overhaul (5 Nov 2026): 19 entries down to 8, by use over the previous 60 days. Rankings, Doppelgangers,
 // Batter Comparison, Matchups and Team Comparison went (their routes redirect; Compare replaces the comparisons);
 // Make a Graphic is reached from the query builder; IPL Predictions and the Fantasy Planner are off the menu until the
-// IPL; 2025 Wrapped is off until the next one. Their URLs still work. Lineup Lab joined Explore on 19 Dec 2026.
+// IPL; 2025 Wrapped is off until the next one. Their URLs still work. Lineup Lab joined Explore on 19 Dec 2026; Matchups came
+// back on 29 Dec 2026 as its own page, for any batting side against any bowling side.
 export const NAV_ITEMS = [
   { path: '/', label: 'Home', title: 'Home', group: 'primary', short: 'Home' },
   { path: '/search', label: 'Search', title: 'Search', group: 'primary', short: 'Search' },
@@ -28,7 +29,8 @@ export const NAV_ITEMS = [
   { path: '/fielding', label: 'Fielding', title: 'Fielding', group: 'explore' },
   { path: '/scorecards', label: 'Scorecards', title: 'Scorecards', group: 'explore' },
   { path: '/notes', label: 'Notes', title: 'Notes', group: 'explore' },
-  { path: '/compare', label: 'Compare', title: 'Compare', group: 'compare' },
+  { path: '/matchups', label: 'Matchups', title: 'Matchups', group: 'compare' },
+  { path: '/compare', label: 'Compare players', title: 'Compare', group: 'compare' },
   { path: '/fantasy', label: 'Fantasy 2027', title: 'Fantasy', group: 'play' },
   { path: '/games', label: 'Daily games', title: 'Daily games', group: 'play' },
 ];

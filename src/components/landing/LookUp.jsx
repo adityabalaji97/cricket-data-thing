@@ -9,7 +9,7 @@ import { SectionHeader } from './sectionKit';
 // over a third of the people who opened the home page left from it. Owner: curate the questions; each link opens its answer.
 export const LOOK_UPS = [
   { key: 'splits', name: 'Splits', ask: 'Is Kohli better at home or away in Tests?', to: '/query?fmt=mens-test&batters=Virat+Kohli&group_by=home_away' },
-  { key: 'matchup', name: 'Batter v bowler', ask: 'Who wins, Kohli or Bumrah?', to: '/compare?tab=matchup&bat=Virat%20Kohli&bowl=Jasprit%20Bumrah' },
+  { key: 'matchup', name: 'Matchups', ask: 'Who wins, Kohli or Bumrah?', to: '/matchups?bat=Virat%20Kohli&bowl=Jasprit%20Bumrah' },
   { key: 'catches', name: 'Catch maps', ask: 'Where does Joe Root take his catches?', to: '/fielding?format=TEST&player=Joe%20Root' },
   { key: 'player', name: 'Player profiles', ask: 'What makes Bumrah so hard to hit?', to: '/player?name=Jasprit%20Bumrah' },
   { key: 'venue', name: 'Grounds', ask: 'Is the Wankhede a chasing ground?', to: '/venue?venue=Wankhede%20Stadium' },

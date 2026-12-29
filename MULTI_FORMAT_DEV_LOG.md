@@ -565,6 +565,14 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-29 — Matchups: any batting side against any bowling side (Claude Code) — live
+
+**Done:** `/matchups` replaces batter v bowler (`/compare?tab=matchup` links go to it). A side is a player, a team, a hand or a kind of bowling, in one format and optionally one competition, country, length and first year. `pages/MatchupsPage.jsx`, `look/SideSheet.jsx`, `look/matchupCards.js` (what is on the page), `look/matchupDraw.js` (its drawings), `look/names.js`, `utils/matchupLinks.js` (the address). Its own menu entry; ways in from the query page, player pages (bowling types, hands), the preview's key battles and the landing page.
+- **Server:** `services/matchup_page.py`, `GET /matchup-page` and `/matchup-options`. One scan a frame with GROUPING SETS; every frame but the matchup itself is cached on its own (`matchup_frame`). Built in the background; `page_builds.get_or_build(patience=9)` waits for a quick one before the 503. `scripts/warm_matchups.py` builds the widest shared frames each night. `GET /matchup` stays for pages already open; nothing on the site calls it now.
+- **Rules:** balls leave out wides, wickets are the bowler's; run-outs at either end count only against a whole side. T20s before 2015 only for a batter against a bowler. Two IPL sides open on today's squads for any side (`squads=0`: their games). The edge is Impact with a 95% range in T20s, and outs against his usual average (that country, pulled towards all his matches) with an exact Poisson tail elsewhere. Squares and areas are coloured against everyone's, same-handed for one batter.
+- **Two-round reviews** by the UI/UX and cricket advisors, on a prototype; both said go.
+**Verified:** `tests/test_matchup_page.py`, `look/__tests__/matchupCards.test.js`, `utils/__tests__/matchupLinks.test.js`; `scripts/check_matchups.py` holds figures checked by hand against the query builder, with the last day fixed; the golden endpoints are unchanged on the local database (the two random games differ on every call).
+
 ### 2026-12-29 — The team page in the new look (Claude Code) — live
 
 **Done:** `/team?team=…` is redrawn as `pages/TeamPage.jsx` with `look/teamCards.js` and `look/SlotSheet.jsx`. `teamCards.jsx`, `TestTeamCards.jsx`, `XICard.jsx` and `TeamSquad.jsx` are gone; the list of sides (`TeamList.jsx`) keeps the old look.

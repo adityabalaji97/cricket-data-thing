@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, CircularProgress } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { matchupHref, matchupOfQuery } from '../../utils/matchupLinks';
 import axios from 'axios';
 import config from '../../config';
 import { colors, fonts } from '../../theme/hindsightDark';
@@ -304,6 +305,7 @@ const QueryPage = ({ isMobile }) => {
   }, [wantsHand, oneBatter, fmt]);
   const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, runGroups, measure, hand, fmt) : null), [run, filters, runGroups, measure, hand, fmt]);
   const groupKey = groupBy.join(',');
+  const matchup = useMemo(() => (live ? matchupOfQuery(filters, fmt) : null), [live, filters, fmt]);
 
   return (
     <Box sx={{ maxWidth: 640, mx: 'auto', px: 2, pt: 1.5, pb: 3, display: 'flex', flexDirection: 'column', gap: 1.5, color: colors.textHi }}>
@@ -381,6 +383,13 @@ const QueryPage = ({ isMobile }) => {
         <AnswerCard answer={answer} results={run.data} filters={filters} groupBy={groupBy} isMobile={isMobile}
           apiQueryString={run.qs} autoGraphic={params.get('graphic') === '1'} />
       )}
+      {matchup && run.status === 'ready' && answer?.type !== 'empty' && (
+        <Box component={Link} to={matchupHref(matchup)} onClick={() => window.scrollTo(0, 0)}
+          sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, minHeight: 48, px: 1.75, border: `1px solid ${colors.borderStrong}`, borderRadius: '14px', bgcolor: colors.surface1, color: colors.textHi, textDecoration: 'none', fontWeight: 600, fontSize: 15, '&:hover': { borderColor: colors.accent } }}>
+          <span>See this matchup in pictures</span><Box component="span" aria-hidden sx={{ color: colors.accent }}>›</Box>
+        </Box>
+      )}
+
       {live && answer?.type === 'empty' && (filters.start_date || filters.end_date) && (
         <Box sx={{ display: 'flex' }}>
           <Chip tone="add" onClick={() => go({ ...filters, start_date: null, end_date: null }, groupBy, question, measure)}>

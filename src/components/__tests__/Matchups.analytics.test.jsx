@@ -9,6 +9,7 @@ jest.mock('../../context/FormatContext', () => ({
   useFormat: () => ({ pinnedFormatParams: { format: 'T20', gender: 'male' } }),
 }));
 
+jest.mock('react-router-dom', () => ({ Link: () => null }), { virtual: true });
 jest.mock('axios', () => ({
   __esModule: true,
   default: {

@@ -1,5 +1,5 @@
 import { playerHref } from '../common/PlayerLink';
-import { call } from './matchupCards';
+import { call } from './names';
 import { INK, bars, clamp, gaps, num, ordinal, ranks, sign, svg, text, tint } from './kit';
 
 /**

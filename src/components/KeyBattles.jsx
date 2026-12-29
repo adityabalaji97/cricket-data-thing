@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { colors as hs, fonts } from '../theme/hindsightDark';
 import { DIVERGING } from '../theme/chartDefaults';
+import { Link } from 'react-router-dom';
+import { matchupHref } from '../utils/matchupLinks';
 import DetailSheet from './ui/DetailSheet';
 
 export const MIN_BATTLE_BALLS = 12;
@@ -95,7 +97,7 @@ const fmt1 = (v) => (v == null ? 'none' : v.toFixed(1));
  * The phone-first replacement for reading the batter x bowler matrices: the most lopsided pairs as
  * cards, each tappable for the full numbers. The matrices stay available below.
  */
-const KeyBattles = ({ sides }) => {
+const KeyBattles = ({ sides, format = 'T20' }) => {
   const battles = useMemo(() => rankBattles(sides), [sides]);
   const [open, setOpen] = useState(null);
 
@@ -155,6 +157,7 @@ const KeyBattles = ({ sides }) => {
           { label: 'Dot %', value: open.dots != null ? `${Number(open.dots).toFixed(0)}%` : '–' },
           { label: 'Boundary %', value: open.boundaries != null ? `${Number(open.boundaries).toFixed(0)}%` : '–' },
         ] : []}
+        footer={open && <Link to={matchupHref({ bat: open.batter, bowl: open.bowler, format })} style={{ color: hs.accent, fontWeight: 600, display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>See the matchup in pictures ›</Link>}
       />
     </Box>
   );
