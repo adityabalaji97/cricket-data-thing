@@ -3,6 +3,7 @@ from fastapi import HTTPException
 from typing import List, Optional, Dict
 from datetime import date
 from models import teams_mapping
+from services.team_names import other_names
 
 # matches.team1_elo / team2_elo are the ratings the two sides came INTO the match with: right for a prediction, one result
 # behind for "how strong are they now". Anything that shows a side's rating shows it after the match, moved by the result
@@ -54,7 +55,7 @@ def get_all_team_name_variations(team_name: str) -> List[str]:
     if abbrev and abbrev in reverse_mapping:
         return reverse_mapping[abbrev]
     
-    return [team_name]
+    return other_names(team_name)
 
 def get_team_elo_stats_service(
     team_name: str,

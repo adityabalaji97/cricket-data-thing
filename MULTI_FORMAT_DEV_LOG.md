@@ -565,6 +565,14 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
+
+**Done:** `/team` with no side picked (`src/components/pages/TeamList.jsx`, `look/teamTableCards.js`): `?in=` one of 13 competitions, the IPL by default; old `?scope=` and `?league=` links still work.
+- **Server:** `services/team_table.py`, `GET /team-table?in=`: rating after the latest match, the move in a year, last five, batting against bowling, who beats whom. `/teams/elo-rankings` stays (the landing page uses it).
+- **One side, one rating:** `services/team_names.py` holds every renamed side (moved from `query_dimensions.RENAMED`, plus the Hundred's three of 2026). `elo_calculator.normalize_team_name` and both `get_all_team_name_variations` read it, so a side keeps its rating and its history through a change of name. `elo_update_service` now reads a renamed side's latest rating last (they came in no set order).
+- **To do on production once deployed:** `python scripts/recompute_elo.py --write --undo old_elo.csv`. Measured read-only: 2,003 of 12,848 T20 matches change (Blast, CPL, India's and Sri Lanka's domestic T20s, ILT20, the Hundred, BPL), none in the IPL, T20Is, ODIs or Tests. Needs the owner's yes.
+**Verified:** `tests/test_team_table.py`, `look/__tests__/teamTableCards.test.js`, `pages/__tests__/teamList.test.js`; hero endpoints the same as main on the same local data.
+
 ### 2026-12-29 — Two players side by side in the new look (Claude Code) — live
 
 **Done:** `/compare?a=&b=` rewritten (`src/components/pages/ComparePage.jsx`, `look/compareCards.js`, `look/WhoSheet.jsx`); options are `format`, `role` (left out: bowling for two who have bowled more balls than they have faced, else batting), `in` (a competition or `all`; default strong sides) and `since` (default: this year and the two before in T20s, else 2015). Old `?a=&b=&format=` and `?tab=matchup` links still work.

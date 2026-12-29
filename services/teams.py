@@ -1,3 +1,4 @@
+from services.team_names import other_names
 from sqlalchemy.sql import text
 from fastapi import HTTPException
 from typing import List, Optional
@@ -22,8 +23,8 @@ def get_all_team_name_variations(team_name: str) -> List[str]:
     if abbrev and abbrev in reverse_mapping:
         return reverse_mapping[abbrev]
     
-    # If not found in mapping, return just the original name
-    return [team_name]
+    # Not in the mapping: the name, and any the side has gone by
+    return other_names(team_name)
 
 def get_team_matches_service(
     team_name: str,

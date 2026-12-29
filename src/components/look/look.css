@@ -97,3 +97,7 @@ body[data-hs] .site-bar,body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c1
 .hs{--p1:#2a62c4;--p2:#d67c00;--p1-t:#2a62c4;--p2-t:#8a4b00}.hs[data-look=night]{--p1:#4d8df0;--p2:#ef9a24;--p1-t:#7badf8;--p2-t:#f5ab45}
 .hs-keys span.p1::before{background:var(--p1)!important}.hs-keys span.p2::before{background:var(--p2)!important}
 .hs .hs-q button.p1{background-image:linear-gradient(var(--p1),var(--p1))}.hs .hs-q button.p2{background-image:linear-gradient(var(--p2),var(--p2))}
+/* The competitions of the Teams page: the four most asked for, and the rest behind the last. */
+.hs-comps{display:flex;gap:4px;margin:8px -4px 0;flex-wrap:wrap}.hs .hs-comps button,.hs .hs-comps select{min-height:44px;padding:0 11px;font-weight:600;font-size:16px;color:var(--med);border-bottom:2px solid transparent}
+.hs .hs-comps button[aria-pressed=true],.hs .hs-comps select.on{color:var(--ink);border-bottom-color:var(--accent)}
+.hs .hs-comps select{appearance:none;-webkit-appearance:none;border-width:0 0 2px;border-radius:0;cursor:pointer;padding-right:26px;field-sizing:content;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%238090a0' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center/11px}.hs-comps option{color:#111;background:#fff}
