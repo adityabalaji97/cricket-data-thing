@@ -45,3 +45,18 @@ def test_the_rating_includes_the_latest_result():
     assert r["series"] == [{"date": "2025-01-01", "elo": 1499}]  # 1516, less 17 for the loss
     assert (r["now"], r["rank"], r["of"]) == (1499, 2, 3)        # behind Australia, now 1517
     assert tt.ratings_after([], ["India"], [], date(2022, 1, 1)) is None
+
+
+def test_an_adopted_home_is_home_but_not_in_the_hosts_own_country():
+    games = tt.games_of([
+        match(3, "Zimbabwe", "United Arab Emirates", [("Zimbabwe", 300, 10), ("Afghanistan", 200, 10)]),
+        match(2, "India", "India", [("India", 474, 10), ("Afghanistan", 109, 10)]),
+        match(1, "Afghanistan", "India", [("Ireland", 172, 10), ("Afghanistan", 314, 10)]),
+    ], ["Afghanistan"])
+    assert [g["home"] for g in games] == [True, False, True]
+
+
+def test_totals_are_written_as_cricket_writes_them():
+    from services.team_page import total
+
+    assert [total(191, 7), total(140, 10), total(180, None)] == ["191/7", "140", "180"]

@@ -3,8 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
 import { rememberEntity } from '../../utils/recentEntities';
 import Card, { LookSwitch } from '../look/Card';
+import FitSheet from '../look/FitSheet';
 import ShareSheet from '../look/ShareSheet';
 import SlotSheet from '../look/SlotSheet';
+import Stack from '../look/Stack';
 import When from '../look/When';
 import { squadCards, teamCards } from '../look/teamCards';
 import { useLook } from '../look/useLook';
@@ -23,7 +25,7 @@ const IPL_TEAMS = new Set(['Chennai Super Kings', 'Delhi Capitals', 'Gujarat Tit
 const PICK_XI = new Set(['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'Pakistan', 'West Indies', 'Sri Lanka', 'Afghanistan', 'Bangladesh']);
 // The sides with Tests in our data: only they get the Test choice.
 const TEST_SIDES = new Set([...PICK_XI, 'Zimbabwe', 'Ireland']);
-const OLD_IDS = { 'squad-board': 'squad' }; // cards renamed since links to them were shared
+const OLD_IDS = { 'squad-board': 'squad', 'squad-cases': 'squad-value', fits: 'squad-template', 'where-they-win': 'against' }; // cards renamed since links to them were shared
 
 export const TeamPicker = TeamList;
 
@@ -70,12 +72,14 @@ const TeamPage = () => {
 
   const view = q.get('xi');
   const cards = useMemo(() => (status === 'ready' ? teamCards(data, { win, xi, view, onSlot: (n) => setQ({ slot: String(n), xi: 'last' }), onView: (i) => setQ({ xi: i ? 'last' : null, slot: null }) }) : []), [status, data, win, xi, view, setQ]);
-  const own = useMemo(() => (status === 'ready' && squad ? squadCards(squad) : []), [status, squad]);
+  const own = useMemo(() => (status === 'ready' && squad ? squadCards(squad, { onGap: (gap) => setQ({ gap }) }) : { cards: [], gaps: [] }), [status, squad, setQ]);
+  const fill = own.gaps.find((g) => g.key === q.get('gap')) || null;
+  const closeGap = useCallback(() => setQ({ gap: null }), [setQ]);
   const slot = xi?.slots?.find((s) => s.n === Number(q.get('slot')) && s.contenders?.length) || null;
   const closeSlot = useCallback(() => setQ({ slot: null }), [setQ]);
 
   // A shared card link (#rating, #squad…) scrolls to its card once it is drawn; the squad comes after the rest.
-  const ready = status === 'ready'; const hasSquad = own.length > 0;
+  const ready = status === 'ready'; const hasSquad = own.cards.length > 0;
   useEffect(() => {
     const id = location.hash.slice(1);
     if (ready && id) document.getElementById(OLD_IDS[id] || id)?.scrollIntoView({ block: 'start' });
@@ -83,8 +87,10 @@ const TeamPage = () => {
 
   if (!team) return <TeamPicker />;
   const hasTests = win.fmt === 'TEST' || TEST_SIDES.has(name);
+  // A franchise plays only T20s; the choice stays while a link asks for anything else.
+  const formats = win.fmt === 'T20' && (IPL_TEAMS.has(name) || data?.scope?.kind === 'league') ? ['T20'] : hasTests ? WITH_TESTS : ['T20', 'ODI'];
   const word = `${FORMAT_WORDS[win.fmt]}s`;
-  const draw = (list) => <div className="hs-grid">{list.map((c) => <Card key={`${name}-${win.fmt}-${c.id}`} card={c} onShare={setSharing} />)}</div>;
+  const draw = (list) => <Stack>{list.map((c) => <Card key={`${name}-${win.fmt}-${c.id}`} card={c} onShare={setSharing} />)}</Stack>;
 
   return (
     <div className="hs" data-look={look}>
@@ -96,7 +102,7 @@ const TeamPage = () => {
             <ShareButton variant="icon" kind="team" title={`${name} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>
-        <When win={win} formats={hasTests ? WITH_TESTS : ['T20', 'ODI']} from={data?.window?.start_date} onChange={changeWindow} />
+        <When win={win} formats={formats} from={data?.window?.start_date} onChange={changeWindow} />
 
         {(status === 'loading' || status === 'building') && (
           <>
@@ -112,7 +118,7 @@ const TeamPage = () => {
         )}
         {status === 'error' && <p className="hs-msg">This page couldn’t load just now. Try again shortly.</p>}
         {ready && draw(cards)}
-        {ready && hasSquad && <><h2 className="hs-part">IPL 2027 squad</h2>{draw(own)}</>}
+        {ready && hasSquad && <><h2 className="hs-part">IPL 2027 squad</h2>{draw(own.cards)}</>}
 
         <div className="hs-acts">
           {ready && IPL_TEAMS.has(name) && <Link className="hs-btn" to={`/team-builder?team=${encodeURIComponent(name)}`}>Lineup Lab</Link>}
@@ -122,6 +128,7 @@ const TeamPage = () => {
         <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet{t20 && <><br />Metrics: Himanish Ganjoo’s T20 Primer</>}</div>
       </div>
       {sharing && <ShareSheet card={sharing} name={`${name}, ${word}`} look={look} kind="team_card" link={window.location.href.split('#')[0]} onClose={stopSharing} />}
+      {fill && !sharing && <FitSheet key={fill.key} card={fill} look={look} onShare={setSharing} onClose={closeGap} />}
       {slot && <SlotSheet key={slot.n} data={xi} slot={slot} look={look} onClose={closeSlot} />}
     </div>
   );

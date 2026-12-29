@@ -67,3 +67,19 @@ def test_auction_buys_releases_and_a_retained_replacement(monkeypatch):
     assert sq["Nahid Rana"]["overseas"] and sq["Nahid Rana"]["price"] == 15
     assert sq["Sonny Baker"]["overseas"] and sq["Sonny Baker"]["price"] == 24
     assert not sq["Uncapped Newcomer"]["overseas"] and sq["Uncapped Newcomer"]["pid"] is None
+
+
+def test_after_the_auction_only_its_unsold_can_be_signed(monkeypatch):
+    class DB:
+        def __init__(self, bought):
+            self.bought = bought
+
+        def execute(self, sql, params=None):
+            q = str(sql)
+            rows = ["Riley Meredith", "Dan Lawrence"] if "ANY(:p)" in q else ["Liam Livingstone", "Dan Lawrence"]  # the list; last year's pool
+            return type("R", (), {"scalar": lambda _: self.bought, "scalars": lambda s: s, "all": lambda _: rows})()
+
+    monkeypatch.setattr(S, "_list_countries", lambda: {1: "Australia", 2: "England"})
+    monkeypatch.setattr(S, "squad", lambda db, c, season: {"Dan Lawrence": {}} if c == "KKR" else {})
+    assert S.available(DB(68)) == {"Riley Meredith"}       # Livingstone retired and never entered; Lawrence was bought
+    assert S.available(DB(0)) == {"Liam Livingstone"}      # before the auction: last year's unsold and the released

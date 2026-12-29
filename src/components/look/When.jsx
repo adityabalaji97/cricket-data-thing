@@ -15,9 +15,9 @@ const When = ({ children, win, formats, from, onChange }) => {
     <>
       <div className="hs-ask">
         {children}
-        <select className="hs-word" aria-label="Format" value={win.fmt} onChange={(e) => onChange({ fmt: e.target.value })}>
+        {formats.length < 2 ? `${FORMAT_WORDS[win.fmt]}s` : <select className="hs-word" aria-label="Format" value={win.fmt} onChange={(e) => onChange({ fmt: e.target.value })}>
           {formats.map((f) => <option key={f} value={f}>{FORMAT_WORDS[f]}s</option>)}
-        </select>{' '}
+        </select>}{' '}
         <select className="hs-word" aria-label="Period" value={dates ? 'dates' : win.period} onChange={(e) => setPeriod(e.target.value)}>
           <option value="recent">{recent}</option>
           <option value="career">all years</option>

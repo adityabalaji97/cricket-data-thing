@@ -1,25 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { track } from '../../utils/analytics';
 import { cardPng } from './picture';
+import { useSheet } from './useSheet';
 
 /** One card as a picture to post: the phone's share sheet where it takes images, otherwise a download, otherwise the picture to hold. */
 const ShareSheet = ({ card, name, look, link, onClose, kind = 'venue_card' }) => {
   const [wide, setWide] = useState(false);
   const [say, setSay] = useState(null);
   const [made, setMade] = useState(null);
-  const sheet = useRef(null); const close = useRef(null);
-  useEffect(() => {
-    const from = document.activeElement; const was = document.body.style.overflow; document.body.style.overflow = 'hidden'; close.current.focus();
-    const key = (e) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key !== 'Tab') return;
-      const stops = [...sheet.current.querySelectorAll('button')]; const end = e.shiftKey ? stops[0] : stops[stops.length - 1];
-      if (document.activeElement === end) { e.preventDefault(); (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus(); }
-    };
-    document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('keydown', key); document.body.style.overflow = was; if (from?.focus) from.focus({ preventScroll: true }); };
-  }, [onClose]);
+  const { sheet, close } = useSheet(onClose);
 
   const send = async () => {
     track('share', { kind, card: card.id });

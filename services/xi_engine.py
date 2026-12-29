@@ -114,7 +114,7 @@ def payload(db, code: str, season: int = 2027) -> Dict[str, Any]:
     from sqlalchemy import text
 
     from services.fit import END, START, pool
-    from services.ipl_squads import squad as squad_of
+    from services.ipl_squads import available, squad as squad_of
     from services.query_cache import cached_run
     from services.squad_grade import load_template, squad_players
     from services.squad_view import TEAMS
@@ -124,11 +124,7 @@ def payload(db, code: str, season: int = 2027) -> Dict[str, Any]:
     def run():
         sq = squad_of(db, code, season)
         ipl = {p["name"]: p for p in pool(db)}
-        avail = set(db.execute(text("""
-            SELECT p.display_name FROM auction_lots a JOIN player_identity p ON p.pid = a.pid
-            WHERE a.tournament = 'ipl' AND a.year = :y AND a.status = 'unsold'
-            UNION SELECT player_name FROM squad_moves WHERE league = 'ipl' AND season = :s AND kind = 'released'"""),
-            {"y": season - 1, "s": season}).scalars().all())
+        avail = available(db, season)
         # No IPL balls in the window (an uncapped signing, an overseas player new to the league): his record in every
         # men's T20 instead (SMAT, SA20, T20Is...), unadjusted and flagged "outside": league factors didn't beat the IPL
         # average for newcomers (X4D_LEAGUE_FACTORS.md), so the raw numbers are shown as what they are. 13 Nov 2026.
@@ -146,12 +142,8 @@ def payload(db, code: str, season: int = 2027) -> Dict[str, Any]:
             SELECT DISTINCT ON (p.display_name) p.display_name, a.price_lakh, a.base_lakh, a.overseas, a.role
             FROM auction_lots a JOIN player_identity p ON p.pid = a.pid
             WHERE a.tournament = 'ipl' ORDER BY p.display_name, a.year DESC"""))}
-        # Anyone in a squad (bought at the auction, or retained) has left the pool, whichever team.
-        taken = {name for c in TEAMS for name in squad_of(db, c, season)}
         pool_rows = []
         for n in sorted(avail):
-            if n in taken:
-                continue
             lot = lots.get(n)
             # A stand-in price until the auction: his last price, else his base (rule 6), labelled on the screen.
             price = float((lot[1] or lot[2] or 30) if lot else 30) / 100
@@ -164,7 +156,7 @@ def payload(db, code: str, season: int = 2027) -> Dict[str, Any]:
                           for k, v in tmpl["benchmarks"].items()},
                 "roles": [{"key": r[0], "label": r[1], "side": r[2], "measure": r[4], "n": r[5], "lower": r[6]}
                           for r in ROLES]}
-    return cached_run(db, {"kind": "xi_payload", "v": 3, "code": code, "day": date.today(), "moves": moves}, run)
+    return cached_run(db, {"kind": "xi_payload", "v": 4, "code": code, "day": date.today(), "moves": moves}, run)
 
 
 def score_link(db, code: str, add: List[str], drop: List[str], pin: List[str]) -> Dict[str, Any]:

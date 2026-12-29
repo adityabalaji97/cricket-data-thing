@@ -31,6 +31,7 @@
 .hs-grid{display:grid;gap:12px;margin-top:12px}.hs-grid>*{min-width:0}
 @media(min-width:760px){.hs-grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:1140px){.hs-grid{grid-template-columns:repeat(3,1fr)}}
+.hs-stack>*{align-self:start}
 .hs-card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:4px 12px 10px;display:flex;flex-direction:column;scroll-margin-top:72px}
 .hs-card#matchup{align-self:start}
 .hs-head{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:8px}
@@ -47,7 +48,7 @@
 .hs-extra{font-size:14px}
 .hs-part{font:var(--wt) calc(21px*var(--hs))/1.1 var(--fd);color:var(--ink);margin:26px 0 0}
 .hs-keys span.lo::before{background:var(--lo)!important}.hs-keys span.a::before{background:var(--a)!important}.hs-keys span.b::before{background:var(--b)!important}
-.hs-sheet.hs-slot{max-width:440px;display:block;justify-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:4px 14px 12px}.hs-slot p{margin:0 0 6px;font-size:14px}.hs-slot .hs-views{flex-wrap:wrap;margin-bottom:10px}.hs .hs-slot .hs-views button{min-width:0;padding:0 8px}
+.hs-sheet.hs-slot{max-width:440px;display:block;justify-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:4px 14px 12px}.hs-slot p{margin:0 0 6px;font-size:14px}.hs-slot .hs-views{justify-content:space-between;gap:0;margin-bottom:10px}.hs .hs-slot .hs-views button{min-width:0;padding:0 3px;font-size:clamp(13px,3.8vw,15px);white-space:nowrap}.hs-sheet.hs-fit{max-width:440px;justify-items:stretch;gap:4px}.hs-sc .hs-go{display:none}
 .hs-hits [aria-pressed=true]{background:color-mix(in oklab,var(--ink) 8%,transparent)}
 .hs-case{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}.hs-case a{font-weight:600;font-size:16px;color:var(--ink);display:inline-flex;align-items:center;min-height:44px}.hs-case .for,.hs-case .against{padding-left:18px;position:relative}.hs-case .for::before,.hs-case .against::before{position:absolute;left:0;font-weight:600}.hs-case .for::before{content:'+';color:var(--good-t)}.hs-case .against::before{content:'−';color:var(--bad-t)}
 .hs-foot{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--lo);margin-top:auto;padding-top:8px;line-height:1.35}.hs-foot span+span{text-align:right;flex:none;max-width:55%}

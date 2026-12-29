@@ -4,9 +4,8 @@ fill it, on the same measure the template grades (services/squad_grade.py ROLES)
 
 Pool: everyone with IPL balls in the template window (2024-26) at any side. Each player's own value in a role is his
 record in it (batting: his main batting slot, as the grade holds them; bowling: the phase and kind), shrunk toward the
-league's rate in the role by K balls, so 109 balls can't top a list. Two lists per gap: the auction pool (players who
-entered the last auction and went unsold, then the released lists from 17 Nov: in no squad isn't enough, it includes
-the retired, Karthik and Dhawan) and players at other sides (they'd need a trade). Only players who'd improve the role
+league's rate in the role by K balls, so 109 balls can't top a list. Two lists per gap: who can still be signed
+(services/ipl_squads.available: in no squad isn't enough, it includes the retired, Karthik and Dhawan) and players at other sides (they'd need a trade). Only players who'd improve the role
 on the squad's own number are listed. Fit, not a verdict: the numbers and samples are shown.
 """
 from __future__ import annotations
@@ -70,10 +69,8 @@ def fits(db, code: str, gaps: List[Dict[str, Any]], season: int = 2027) -> List[
     """For each gap ({key, value, playoff_level, ...} from the grade, depth aside): two proven holders elsewhere as the
     profile's examples; the auction pool's best on their IPL record (shrunk; improvements only); and the auction pool's
     best on all T20s for those the IPL hasn't seen enough of (unadjusted until X4d)."""
-    from services.ipl_squads import squad
+    from services.ipl_squads import available as who_is_available, squad
     from services.squad_view import TEAMS
-
-    from sqlalchemy import text
 
     players = pool(db)
     rates = _league_rates(players)
@@ -81,17 +78,12 @@ def fits(db, code: str, gaps: List[Dict[str, Any]], season: int = 2027) -> List[
     for c in TEAMS:
         for name in squad(db, c, season):
             side_of[name] = c
-    # The auction pool: unsold at the last auction (and, from 17 Nov, released: squad_moves kind 'released').
-    available = set(db.execute(text("""
-        SELECT p.display_name FROM auction_lots a JOIN player_identity p ON p.pid = a.pid
-        WHERE a.tournament = 'ipl' AND a.year = :y AND a.status = 'unsold'
-        UNION SELECT player_name FROM squad_moves WHERE league = 'ipl' AND season = :s AND kind = 'released'"""),
-        {"y": season - 1, "s": season}).scalars().all())
+    available = who_is_available(db, season)
     # The auction pool's records in every T20 we hold (SMAT, other leagues, T20Is), for players the IPL hasn't seen
     # enough of in a role. Not adjusted for strength yet (X4d): shown as such, after the IPL-proven.
     from services.query_cache import cached_run
 
-    wide = cached_run(db, {"kind": "fit_available_all_t20", "v": 1, "day": date.today(), "n": len(available)},
+    wide = cached_run(db, {"kind": "fit_available_all_t20", "v": 2, "day": date.today(), "names": sorted(available)},
                       lambda: squad_players(db, None, sorted(available), START, END)) if available else []
     roles = {r[0]: r for r in ROLES}
     out = []
