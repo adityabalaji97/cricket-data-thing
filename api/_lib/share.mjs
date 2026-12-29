@@ -604,6 +604,10 @@ export async function summarize(pathname, search) {
   if (pathname.startsWith('/player') && params.get('name')) return playerSummary(params.get('name'));
   if (/^\/matchups\/?$/.test(pathname) && ['bat', 'bat_team', 'bowl', 'bowl_team'].some((k) => params.get(k))) return matchupSummary(params);
   if (/^\/compare\/?$/.test(pathname) && params.get('a') && params.get('b')) return compareSummary(params);
+  if (/^\/team\/?$/.test(pathname) && !params.get('team')) {
+    const comp = params.get('in') || 'IPL'; const word = { T20I: 'T20Is', ODI: 'ODIs', TEST: 'Tests', MLC: 'MLC', "Men's Hundred": 'the Hundred' }[comp] || `the ${comp}`; const headline = `Who’s best in ${word}?`;
+    return { kind: 'text', title: `${headline} | ${SITE_NAME}`, description: 'Every side by its rating, its last five, whether it wins with bat or ball, and who beats whom.', card: { kicker: 'Teams', headline } };
+  }
   if (/^\/team\/?$/.test(pathname) && params.get('team')) return teamSummary(params.get('team'));
   if (/^\/team-builder\/?$/.test(pathname)) return builderSummary(params);
   { const m = pathname.match(/^\/games\/(19-0|15-0|season-draft)\/?$/); if (m) return draftSummary(params, m[1]); }

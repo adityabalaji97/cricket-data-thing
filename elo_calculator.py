@@ -11,6 +11,7 @@ from typing import Dict, Tuple, Optional
 from datetime import datetime
 from database import get_session
 from models import Match, teams_mapping, INTERNATIONAL_TEAMS_RANKED
+from services.team_names import one_name
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -24,7 +25,8 @@ def normalize_team_name(team_name: str) -> str:
     This handles variations like 'Royal Challengers Bangalore' -> 'RCB'
     """
     # Return the mapped abbreviation if it exists, otherwise return original name
-    return teams_mapping.get(team_name, team_name)
+    now = one_name(team_name)  # "Birmingham Bears" and "Warwickshire" share a rating
+    return teams_mapping.get(now, now)
 
 def teams_are_same(team1: str, team2: str) -> bool:
     """

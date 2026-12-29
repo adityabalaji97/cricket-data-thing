@@ -48,6 +48,8 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from services.team_names import RENAMED  # matches, delivery_details and the pre-2015 table don't always use the same name
+
 from services.metrics import sql_defs
 
 
@@ -169,14 +171,6 @@ HOME_LEAGUES = ("IPL", "BBL", "T20 Blast", "CPL", "PSL", "Super Smash", "Men's H
 #: Seasons moved to neutral grounds: a side that happened to play most of the games at one wasn't at home.
 NEUTRAL_SEASONS = (("IPL", 2009), ("IPL", 2020), ("IPL", 2021), ("IPL", 2022), ("PSL", 2016), ("PSL", 2017), ("PSL", 2018),
                    ("PSL", 2019), ("PSL", 2021), ("PSL", 2022))
-
-
-#: Sides renamed since: matches, delivery_details and the pre-2015 table don't always use the same one.
-RENAMED = {"Royal Challengers Bangalore": "Royal Challengers Bengaluru", "Kings XI Punjab": "Punjab Kings",
-           "Delhi Daredevils": "Delhi Capitals", "Rising Pune Supergiant": "Rising Pune Supergiants",
-           "Barbados Tridents": "Barbados Royals", "St Lucia Zouks": "St Lucia Kings", "St Lucia Stars": "St Lucia Kings",
-           "Trinidad & Tobago Red Steel": "Trinbago Knight Riders", "Birmingham Bears": "Warwickshire",
-           "Sharjah Warriors": "Sharjah Warriorz"}
 
 
 def _name_now(expr: str) -> str:

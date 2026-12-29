@@ -249,6 +249,17 @@ def matchup_page(response: Response, ask=Depends(_ask), db: Session = Depends(ge
     return page
 
 
+@router.get("/team-table")
+def team_table(response: Response, comp: str = Query(default="IPL", alias="in", max_length=40, description="T20I, ODI, TEST or a T20 league"), db: Session = Depends(get_session)):
+    """The sides of one competition, best first (services/team_table.py)."""
+    from services.team_table import INTERNATIONAL, LEAGUES, get_table
+
+    if comp not in INTERNATIONAL and comp not in LEAGUES:
+        raise HTTPException(status_code=404, detail="Not a competition listed here")
+    response.headers["Cache-Control"] = CACHE
+    return get_table(db, comp)
+
+
 @router.get("/compare-page")
 def compare_page(
     response: Response,

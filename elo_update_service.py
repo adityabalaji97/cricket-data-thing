@@ -248,6 +248,7 @@ class ELOUpdateService:
             SELECT team, date, team_elo, opponent_elo, winner
             FROM latest_per_team
             WHERE final_rn = 1
+            ORDER BY date  -- a renamed side is here under each name: its latest is read last, and stays
         """)
 
         results = session.execute(
