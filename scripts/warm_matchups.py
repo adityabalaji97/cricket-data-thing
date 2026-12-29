@@ -2,6 +2,7 @@
 """
 Build the widest frames the Matchups page shares (services/matchup_page.warm) into the query cache after the nightly load:
 everyone against each kind of bowling in T20s and in the IPL, right- and left-handers. Cold, one is 3 to 8 seconds.
+Then the pools the two-player page reads its places from (services/compare_page.warm).
 
     python scripts/warm_matchups.py
 """
@@ -16,10 +17,14 @@ logging.disable(logging.INFO)
 
 def main() -> int:
     from database import get_session
+    from services import compare_page
     from services.matchup_page import warm
 
     t = time.time()
-    print(f"{warm(next(get_session()))} frames in {time.time() - t:.0f}s")
+    db = next(get_session())
+    print(f"{warm(db)} frames in {time.time() - t:.0f}s")
+    t = time.time()
+    print(f"{compare_page.warm(db)} comparison pools in {time.time() - t:.0f}s")
     return 0
 
 

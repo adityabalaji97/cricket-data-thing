@@ -249,6 +249,27 @@ def matchup_page(response: Response, ask=Depends(_ask), db: Session = Depends(ge
     return page
 
 
+@router.get("/compare-page")
+def compare_page(
+    response: Response,
+    a: str = Query(..., min_length=2, max_length=80), b: str = Query(..., min_length=2, max_length=80),
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"), role: Literal["bat", "bowl"] = Query(default="bat"),
+    scope: str = Query(default="strong", max_length=60, description="'strong' sides, 'all', or a T20 competition"),
+    since: Optional[int] = Query(default=None, ge=2015, le=2100, description="First year"),
+    db: Session = Depends(get_session),
+):
+    """Two players side by side, one role at a time (services/compare_page.py)."""
+    from services.compare_page import default_since, get_page
+    from services.page_builds import PageBuilding
+
+    try:
+        page = get_page(db, a, b, format, role, scope if format == "T20" or scope == "all" else "strong", since or default_since(format))
+    except PageBuilding:
+        raise HTTPException(status_code=503, detail="Working this comparison out; try again in a few seconds", headers=BUSY)
+    response.headers["Cache-Control"] = CACHE
+    return page
+
+
 @router.get("/matchup-options")
 def matchup_options(response: Response, side: Literal["bat", "bowl", "more"] = Query(...), ask=Depends(_ask), db: Session = Depends(get_session)):
     """What can be chosen for one side of a matchup, with the balls each choice leaves."""

@@ -6,7 +6,7 @@ import Card, { LookSwitch } from '../look/Card';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
 import WhoSheet from '../look/WhoSheet';
-import { compareCards, sides } from '../look/compareCards';
+import { compareCards, figure, sides } from '../look/compareCards';
 import { useLook } from '../look/useLook';
 import '../look/look.css';
 import { usePageData } from '../pageKit/pageKit';
@@ -30,13 +30,17 @@ const Word = ({ label, value, options, onChange }) => <select className="hs-word
 const ComparePage = () => {
   const { search } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook(); const [sharing, setSharing] = useState(null); const [who, setWho] = useState(null);
   const q = useMemo(() => { const p = new URLSearchParams(search); const o = {}; ['a', 'b', 'format', 'role', 'in', 'since', 'tab', 'bat', 'bowl'].forEach((k) => { if (p.get(k)) o[k] = p.get(k); }); o.format = ['ODI', 'TEST'].includes(o.format) ? o.format : 'T20'; return o; }, [search]);
-  const { a, b, format } = q; const t20 = format === 'T20'; const role = q.role === 'bowl' ? 'bowl' : 'bat'; const since = q.since || (t20 ? '2024' : '2015'); const where = format === 'TEST' ? 'all' : q.in || 'strong'; const both = Boolean(a && b);
+  const { a, b, format } = q; const t20 = format === 'T20'; const start = t20 ? String(new Date().getFullYear() - 2) : '2015'; /* as default_since on the server */ const role = q.role === 'bowl' ? 'bowl' : 'bat'; const since = q.since || start; const where = format === 'TEST' ? 'all' : q.in || 'strong'; const both = Boolean(a && b);
   const { status, data: d } = usePageData(both ? '/compare-page' : null, both ? new URLSearchParams({ a, b, format, role, scope: where, since }).toString() : '');
-  const to = useCallback((patch) => { setWho(null); navigate(compareHref({ ...q, ...patch })); }, [q, navigate]);
+  const to = useCallback((patch) => {
+    const next = { ...q, ...patch }; if (next.a && next.a === next.b) { if (patch.a) next.b = q.a; else next.a = q.b; } /* the other one picked: they change places */
+    setWho(null); navigate(compareHref(next));
+  }, [q, navigate]);
   const cards = useMemo(() => (both && status === 'ready' ? compareCards(d) : []), [both, status, d]); const title = both ? `${a} or ${b}?` : 'Compare two players';
   useEffect(() => { document.title = `${both ? `${a} v ${b}` : 'Compare'} · Hindsight`; }, [a, b, both]);
   if (q.tab === 'matchup') return <Navigate to={matchupHref({ format, bat: q.bat, bowl: q.bowl })} replace />;
 
+  const other = who === 'a' ? 'b' : 'a'; const near = (both && status === 'ready' && d.like?.[other] ? d.like[other] : []).map(([n, v]) => [n, figure(d, v)]);
   const places = [['strong', 'against strong sides'], ...(t20 ? LEAGUES.map((l) => [l, `in ${l === 'T20I' ? 'T20Is' : `the ${l}`}`]) : []), ['all', 'against anyone']]; const N = d?.names ? sides(d) : [];
   return (
     <div className="hs" data-look={look}>
@@ -55,7 +59,7 @@ const ComparePage = () => {
             <Word label="Batting or bowling" value={role} options={[['bat', 'Batting'], ['bowl', 'Bowling']]} onChange={(v) => to({ role: v })} />{' in '}
             <Word label="Format" value={format} options={FORMATS} onChange={(v) => to({ format: v, in: null, since: null })} />{' '}
             {format !== 'TEST' && <><Word label="Where" value={where} options={places} onChange={(v) => to({ in: v === 'strong' ? null : v })} />{' '}</>}
-            <Word label="Years" value={since} options={[...new Set([...YEARS, since])].sort().map((y) => [y, `since ${y}`])} onChange={(v) => to({ since: v === (t20 ? '2024' : '2015') ? null : v })} />
+            <Word label="Years" value={since} options={[...new Set([...YEARS, since])].sort().map((y) => [y, `since ${y}`])} onChange={(v) => to({ since: v === start ? null : v })} />
           </div>
         )}
         {!both && (
@@ -71,7 +75,7 @@ const ComparePage = () => {
         {both && <div className="hs-acts">{[a, b].map((n) => <Link key={n} className="hs-btn" to={playerHref(n, { fmt: format })}>{n}</Link>)}{status === 'ready' && d.both && [[a, b, N[0], N[1]], [b, a, N[1], N[0]]].map(([x, y, m, n]) => <Link key={x} className="hs-btn" to={matchupHref({ format, bat: x, bowl: y })}>{m} facing {n}</Link>)}</div>}
         <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet{t20 && <><br />Metrics: Himanish Ganjoo’s T20 Primer</>}</div>
       </div>
-      {who && <WhoSheet title={who === 'a' ? 'First player' : 'Second player'} now={q[who]} near={d?.near || []} look={look} onPick={(n) => { if (!both && who === 'a' && !b) { navigate(compareHref({ ...q, a: n })); setWho('b'); } else to({ [who]: n }); }} onClose={() => setWho(null)} />}
+      {who && <WhoSheet title={who === 'a' ? 'First player' : 'Second player'} now={q[who]} near={near} nearTitle={`${{ T20: 'Impact', ODI: role === 'bat' ? 'Strike rate' : 'Economy', TEST: 'Average' }[format]} closest to ${other === 'a' ? N[0] : N[1]}`} look={look} onPick={(n) => { if (!both && who === 'a' && !b) { navigate(compareHref({ ...q, a: n })); setWho('b'); /* straight on to the second */ } else to({ [who]: n }); }} onClose={() => setWho(null)} />}
       {sharing && <ShareSheet card={sharing} name={`${a} v ${b}: ${[role === 'bat' ? 'batting' : 'bowling', FORMATS.find((f) => f[0] === format)[1], where === 'strong' ? 'v strong sides' : where === 'all' ? '' : where, `since ${since}`].filter(Boolean).join(', ')}`} look={look} kind="compare_card" link={window.location.href.split('#')[0]} onClose={() => setSharing(null)} />}
     </div>
   );

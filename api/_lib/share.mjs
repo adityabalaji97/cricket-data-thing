@@ -228,6 +228,24 @@ async function matchupSummary(params) {
   return out;
 }
 
+// Two players side by side (/compare?a=&b=…): the question, and each one's leading figure when that is already worked out.
+async function compareSummary(params) {
+  const get = (k) => params.get(k) || '';
+  const fmt = ['ODI', 'TEST'].includes(get('format')) ? get('format') : 'T20'; const bowl = get('role') === 'bowl'; const [a, b] = [get('a'), get('b')];
+  const where = `${bowl ? 'bowling' : 'batting'} in ${fmt === 'T20' && !['', 'strong', 'all'].includes(get('in')) ? (get('in') === 'T20I' ? 'T20Is' : `the ${get('in')}`) : { T20: 'T20s', ODI: 'ODIs', TEST: 'Tests' }[fmt]}`;
+  const headline = `${a} or ${b}?`;
+  const out = { kind: 'text', title: `${headline} ${where[0].toUpperCase()}${where.slice(1)} | ${SITE_NAME}`, description: 'Who is worth more, where each is the better one, and how they did against the same opponents.', card: { kicker: `Compare, ${where}`, headline } };
+  const q = new URLSearchParams({ a, b, format: fmt, role: bowl ? 'bowl' : 'bat', scope: get('in') || 'strong' });
+  if (/^\d{4}$/.test(get('since'))) q.set('since', get('since'));
+  const d = await getJSON(`/compare-page?${q}`, 8000);
+  if (d?.a && d?.b) {
+    const say = (p) => { const v = p.all[d.main]; return v == null ? null : d.main === 'im' ? `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}` : v.toFixed({ sr: 0, ec: 2, av: 1 }[d.main]); };
+    const [x, y] = [say(d.a), say(d.b)];
+    if (x && y) out.description = `${{ im: 'Impact per 100 balls', sr: 'Strike rate', ec: 'Economy', av: 'Average' }[d.main]} since ${d.since}: ${a} ${x}, ${b} ${y}. Where each is the better one, and how they did against the same opponents.`;
+  }
+  return out;
+}
+
 // A built squad (/team-builder?team=&add=&drop=&pin=, XI_BUILDER_PLAN.md X7): scored by the server the way the page
 // scores it, so the preview and the page agree.
 // The XI tab of Fix my team (?tab=xi&xi=&sub=&force=, on top of the squad's add/drop): scored by api/_lib/xiEngine.mjs, a
@@ -584,6 +602,7 @@ export async function summarize(pathname, search) {
   if (scorecard) return scorecardSummary(decodeURIComponent(scorecard[1]));
   if (pathname.startsWith('/player') && params.get('name')) return playerSummary(params.get('name'));
   if (/^\/matchups\/?$/.test(pathname) && ['bat', 'bat_team', 'bowl', 'bowl_team'].some((k) => params.get(k))) return matchupSummary(params);
+  if (/^\/compare\/?$/.test(pathname) && params.get('a') && params.get('b')) return compareSummary(params);
   if (/^\/team\/?$/.test(pathname) && params.get('team')) return teamSummary(params.get('team'));
   if (/^\/team-builder\/?$/.test(pathname)) return builderSummary(params);
   { const m = pathname.match(/^\/games\/(19-0|15-0|season-draft)\/?$/); if (m) return draftSummary(params, m[1]); }
