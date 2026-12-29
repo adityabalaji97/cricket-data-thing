@@ -12,6 +12,9 @@ RENAMED: Dict[str, str] = {
     "Barbados Tridents": "Barbados Royals", "St Lucia Zouks": "St Lucia Kings", "St Lucia Stars": "St Lucia Kings",
     "Trinidad & Tobago Red Steel": "Trinbago Knight Riders", "Birmingham Bears": "Warwickshire",
     "Sharjah Warriors": "Sharjah Warriorz",
+    # One side under two spellings or names. The Dhaka franchises of other years are other owners' sides, and stay apart.
+    "Swaziland": "Eswatini", "Kerala": "Keralam", "Himachal": "Himachal Pradesh", "Dhaka Capital": "Dhaka Capitals",
+    "Negambo Cricket Club": "Negombo Cricket Club",
     # The Hundred's new owners, 2026
     "Oval Invincibles (Men)": "MI London (Men)", "Manchester Originals (Men)": "Manchester Super Giants (Men)",
     "Northern Superchargers (Men)": "Sunrisers Leeds (Men)",
