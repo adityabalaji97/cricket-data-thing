@@ -5,6 +5,7 @@ since (squad_moves, migration 040) applied. One source for the retention posts, 
     squad(db, code, season=2027, as_of=None, reported=True)   {display name: player}
     moves(db, code=None, season=2027, as_of=None)             the moves (one team's, or all), oldest first
     deals(db, code, ...)                                       the moves grouped by deal, for "News first" copy
+    available(db, season=2027)                                 who a side can still sign, by display name
 
 A player: name (our display name), pid, role, price (crore), overseas, and for a move in: traded_in (the side he came
 from), state (confirmed / reported). `reported=False` leaves out moves that aren't official yet.
@@ -70,6 +71,24 @@ def squad(db, code: str, season: int = 2027, as_of: Optional[date] = None, repor
             if m["price_lakh"] is not None:  # the retention price replaces his auction price
                 out[key]["price"] = float(m["price_lakh"]) / 100
     return out
+
+
+def available(db, season: int = 2027) -> set:
+    """Who a side can still sign. Once the season's auction is done: the players on its list that no side holds (a player
+    released who never entered it, or has retired, isn't one). Before it: unsold at the last auction, or released since."""
+    from services.squad_view import TEAMS
+
+    done = db.execute(text("SELECT COUNT(*) FROM squad_moves WHERE league = 'ipl' AND season = :s AND kind = 'bought'"), {"s": season}).scalar()
+    entered = list(_list_countries()) if done and season == 2027 else []
+    if entered:
+        names = set(db.execute(text("SELECT display_name FROM player_identity WHERE pid = ANY(:p)"), {"p": entered}).scalars().all())
+    else:
+        names = set(db.execute(text("""
+            SELECT p.display_name FROM auction_lots a JOIN player_identity p ON p.pid = a.pid
+            WHERE a.tournament = 'ipl' AND a.year = :y AND a.status = 'unsold'
+            UNION SELECT player_name FROM squad_moves WHERE league = 'ipl' AND season = :s AND kind = 'released'"""),
+            {"y": season - 1, "s": season}).scalars().all())
+    return {n for n in names if n} - {n for c in TEAMS for n in squad(db, c, season)}
 
 
 def _overseas(db, pid: Optional[int]) -> bool:

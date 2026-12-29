@@ -19,6 +19,8 @@ PEER_MIN_TESTS = 5       # fewer Tests in the window than this: not ranked
 PEER_MIN_WICKETS = 30    # a side needs this many wickets against (or by) pace or spin to be ranked on it
 ORDER_TESTS = 10         # "who bats where" is the side now, not everyone since the window began
 TOP_BAT_BALLS, TOP_BOWL_BALLS = 300, 400
+# Where a side has hosted Tests outside its own country: home, unless the other side lives there.
+ADOPTED = {"Afghanistan": {"United Arab Emirates", "India"}, "Pakistan": {"United Arab Emirates"}}
 KINDS = {"pace bowler": "pace", "spin bowler": "spin"}
 
 
@@ -32,13 +34,14 @@ def games_of(tests: Sequence[Dict[str, Any]], names: Sequence[str]) -> List[Dict
     from services.test_matches import innings_declared, side_line
 
     out = []
+    adopted = set().union(*(ADOPTED.get(n, set()) for n in names))
     for m in tests:
         n = len(m["innings"])
         mine = [{**i, "declared": innings_declared(i["innings"], i["wickets"], k == n - 1, m["outcome"].get("declared"))}
                 for k, i in enumerate(m["innings"]) if i["team"] in names]
         opp = m["team2"] if m["team1"] in names else m["team1"]
         out.append({"match_id": str(m["id"]), "date": str(m["date"]), "opp": opp, "opp_short": _short(opp), "country": m["city"],
-                    "home": m["city"] in names, "first": m["innings"][0]["team"] in names, "score": side_line(mine),
+                    "home": m["city"] in names or (m["city"] in adopted and m["city"] != opp), "first": m["innings"][0]["team"] in names, "score": side_line(mine),
                     "result": "won" if m["winner"] in names else "lost" if m["winner"] else "drew"})
     return out
 
@@ -139,7 +142,8 @@ def build(db, team: str, period: str, start: date, end: date) -> Dict[str, Any]:
             "wicket": {"bat": ranked(batting, "batting_team", names, peers, "high"), "bowl": ranked(bowling, "bowling_team", names, peers, "low")},
             "results": {
                 "last": games[:LAST],
-                "home": record([g for g in games if g["home"]]), "away": record([g for g in games if not g["home"]]),
+                "home": record([g for g in games if g["home"]]), "home_in": sorted({_short(g["country"]) for g in games if g["home"] and g["country"] not in names}),
+                "away": record([g for g in games if not g["home"]]),
                 "batting_first": record([g for g in games if g["first"]]), "batting_second": record([g for g in games if not g["first"]]),
                 "abroad": grouped([g for g in games if not g["home"]], "country"), "against": grouped(games, "opp"),
             },

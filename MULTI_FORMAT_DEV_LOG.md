@@ -565,6 +565,19 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-29 — The team page in the new look (Claude Code) — live
+
+**Done:** `/team?team=…` is redrawn as `pages/TeamPage.jsx` with `look/teamCards.js` and `look/SlotSheet.jsx`. `teamCards.jsx`, `TestTeamCards.jsx`, `XICard.jsx` and `TeamSquad.jsx` are gone; the list of sides (`TeamList.jsx`) keeps the old look.
+- Kept: T20, ODI and Test, recent, all years and own dates, ranks, last 8 to scorecards, rating, who bats and bowls when, the last XI with who else fits (`?xi=last&slot=N`), top players, where they win, against each side, Test wins by country, all five IPL squad cards, Lineup Lab, old `#card` links (`#squad`, `#fits`, `#squad-board`).
+- New: the batting order as its own card; ODI innings to the 50th over (the old card stopped at the 20th); every card can be shared.
+- Changed: the summary lines are now one picture of ranks. In who else fits, players without a T20I since 2025 are marked "no T20Is".
+- `look/When.jsx` (format and years) is shared with the ground page; `Card.jsx` takes `hits`, rows of a picture that lead somewhere.
+- After the advisor's review (29 Dec): 14 cards are 11 for an IPL side, 9 are 8 for India. Three calls are notes under the price chart, who fits the gaps opens from a role that is short (`FitSheet.jsx`, `?gap=death_pace`), and won and lost is one card. Units on every rank, years on dates, franchises offer T20s only, `look/Stack.jsx` packs the cards on wide screens. `useSheet.js` is the sheets' shared focus and Escape.
+- **Server, ships with it:** `ipl_squads.available` is who can still be signed: since the 16 Dec auction, players on its list whom no side holds. Who-fits and Lineup Lab used last year's unsold and the released, so they offered Livingstone (retired), and who-fits also offered players bought or retained elsewhere (Lawrence, Shanaka). `/team-squad` gains `unplayed`; its `deals` leave out a player since gone.
+- `/team-page` v8: first-innings totals carry wickets (`191/7`; all out is `140`). Tests: `results.home` counts adopted homes (`ADOPTED`: Afghanistan in the UAE and India, Pakistan in the UAE), listed in `results.home_in`.
+- Zia-ur-Rehman (left-arm spin) and Ziaur Rahman (Afghanistan) (pace) are two players: both bowled in Test 1555123. Don't merge them.
+**Verified:** `look/__tests__/teamCards.test.js`; recorded data for seven sides, 56 views and 880 share pictures by script, no words overlapping; the ground page's date picker.
+
 ### 2026-12-28 — Batter v bowler in the new look (Claude Code) — live
 
 **Done:** `/compare?tab=matchup` is redrawn as `pages/MatchupPage.jsx` with `look/matchupCards.js`; `MatchupView.jsx` is gone. `GET /matchup` is unchanged. The card, switch and icons moved out of `VenuePage.jsx` to `look/Card.jsx`; `kit.js` gained a pitch and a mirrored wheel. "Two players" keeps the old look.

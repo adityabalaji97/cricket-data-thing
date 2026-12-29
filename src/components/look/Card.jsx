@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const Icon = ({ d }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -25,11 +25,13 @@ const Match = ({ m }) => {
 
 /**
  * One question and its picture. card: {id, title, svg, note, sample, claim, keys? (names, or {name, mark: good|bad|bar}), figure?, figs?, top?, rows?, points?, extra?, about?, query?, small?,
- * views?: [{name, svg, note}], drawings of the same thing to switch between, start?: which first}.
+ * views?: [{name, svg, note}], drawings of the same thing to switch between, start?: which first, onView?: told of a switch,
+ * hits?: {from, to, items: [{label, to} or {label, onClick}]}, a row of the picture each, from and to as shares of its height}.
  */
 const Card = ({ card: given, onShare }) => {
   const [view, setView] = useState(given.start || 0);
   const card = given.views ? { ...given, ...given.views[view] } : given;
+  useEffect(() => setView(given.start || 0), [given.start]);
   const [open, setOpen] = useState(false);
   const [dot, setDot] = useState(null);
   const html = useMemo(() => ({ __html: card.svg }), [card.svg]);
@@ -51,9 +53,17 @@ const Card = ({ card: given, onShare }) => {
       {card.figs && <div className="hs-figs">{card.figs.map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>}
       {card.keys && <div className="hs-keys">{card.keys.map((k) => <span key={k.name || k} className={k.mark}>{k.name || k}</span>)}</div>}
       {/* The picture is our own markup, with everything from the data escaped (kit.js). */}
-      {card.svg && <div className="hs-pic" onClick={touch} dangerouslySetInnerHTML={html} />}
+      {card.svg && !card.hits && <div className="hs-pic" onClick={touch} dangerouslySetInnerHTML={html} />}
+      {card.svg && card.hits && (
+        <div className="hs-over-pic">
+          <div className="hs-pic" dangerouslySetInnerHTML={html} />
+          <div className="hs-hits" style={{ top: `${100 * card.hits.from}%`, bottom: `${100 * (1 - card.hits.to)}%` }}>
+            {card.hits.items.map((h, i) => (h.to ? <Link key={`${h.label}${i}`} to={h.to} aria-label={h.label} /> : h.onClick ? <button key={`${h.label}${i}`} type="button" aria-label={h.label} onClick={h.onClick} /> : <span key={`${h.label}${i}`} />))}
+          </div>
+        </div>
+      )}
       {dot && <div className="hs-dot" role="status"><span>{dot.total} in {dot.year}, {dot.won ? 'defended' : 'chased down'}</span>{dot.match_id && <Link to={`/scorecard/${dot.match_id}`}>Scorecard</Link>}</div>}
-      {given.views?.length > 1 && <div className="hs-views">{given.views.map((v, i) => <button key={v.name} type="button" aria-pressed={i === view} onClick={() => setView(i)}>{v.name}</button>)}</div>}
+      {given.views?.length > 1 && <div className="hs-views">{given.views.map((v, i) => <button key={v.name} type="button" aria-pressed={i === view} onClick={() => { setView(i); given.onView?.(i); }}>{v.name}</button>)}</div>}
       {card.extra && <div className="hs-extra">{card.extra}</div>}
       {card.rows?.map((m) => <Match key={m.id || m.date + m.sides[0].team} m={m} />)}
       {open && (

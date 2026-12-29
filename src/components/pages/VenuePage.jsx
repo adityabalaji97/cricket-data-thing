@@ -6,6 +6,7 @@ import ShareButton from '../ui/ShareButton';
 import Card, { LookSwitch } from '../look/Card';
 import { groundCards } from '../look/groundCards';
 import ShareSheet from '../look/ShareSheet';
+import When from '../look/When';
 import { useLook } from '../look/useLook';
 import '../look/look.css';
 import { readWindow, usePageData, windowQuery, writeSearch, FORMAT_WORDS, WITH_TESTS } from '../pageKit/pageKit';
@@ -79,7 +80,6 @@ const VenuePage = () => {
   const venue = new URLSearchParams(location.search).get('venue');
   const win = useMemo(() => readWindow(location.search, WITH_TESTS), [location.search]);
   const [picking, setPicking] = useState(false);
-  const [dates, setDates] = useState(null); // {start, end} while they are being chosen
   const [sharing, setSharing] = useState(null);
   const stopSharing = useCallback(() => setSharing(null), []);
 
@@ -88,12 +88,6 @@ const VenuePage = () => {
     if (patch.period && patch.period !== 'custom') { next.start = null; next.end = null; }
     navigate({ search: writeSearch({ venue }, next), hash: '' }, { replace: true });
   }, [win, venue, navigate]);
-  const setPeriod = (period) => {
-    if (period === 'dates') { setDates({ start: win.start || data?.window?.start_date || '', end: win.end || '' }); return; }
-    setDates(null);
-    if (period !== 'custom') changeWindow({ period });
-  };
-
   useEffect(() => { if (venue) { document.title = `${venue} · Hindsight`; rememberEntity('venue', venue); } }, [venue]);
   const { status, data } = usePageData(venue ? '/venue-page' : null, `venue=${encodeURIComponent(venue || '')}&${windowQuery(win)}`);
   const cards = useMemo(() => (data ? groundCards(data) : []), [data]);
@@ -104,9 +98,7 @@ const VenuePage = () => {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
   }, [status, location.hash]);
 
-  const recent = win.period === 'recent' && data?.window?.start_date ? `since ${data.window.start_date.slice(0, 4)}` : 'recent years';
   const [name, ...where] = (venue || '').split(', ');
-  const ok = dates && dates.start && (!dates.end || dates.end >= dates.start);
   return (
     <div className="hs" data-look={look}>
       <div className="hs-page">
@@ -117,25 +109,7 @@ const VenuePage = () => {
             <ShareButton variant="icon" kind="venue" title={`${venue} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>
-        <div className="hs-ask">
-          {where.length > 0 && `${where.join(', ')}, `}
-          <select className="hs-word" aria-label="Format" value={win.fmt} onChange={(e) => changeWindow({ fmt: e.target.value })}>
-            {WITH_TESTS.map((f) => <option key={f} value={f}>{FORMAT_WORDS[f]}s</option>)}
-          </select>{' '}
-          <select className="hs-word" aria-label="Period" value={dates ? 'dates' : win.period} onChange={(e) => setPeriod(e.target.value)}>
-            <option value="recent">{recent}</option>
-            <option value="career">all years</option>
-            {win.period === 'custom' && <option value="custom">{`${win.start}${win.end ? ` to ${win.end}` : ' on'}`}</option>}
-            <option value="dates">choose dates</option>
-          </select>
-        </div>
-        {dates && (
-          <div className="hs-pick" style={{ marginTop: 8 }}>
-            {[['start', 'From'], ['end', 'To']].map(([k, l]) => <input key={k} type="date" aria-label={l} value={dates[k]} onChange={(e) => setDates({ ...dates, [k]: e.target.value })} />)}
-            <button type="button" className="hs-btn on" style={{ justifyContent: 'center' }} disabled={!ok}
-              onClick={() => { changeWindow({ period: 'custom', start: dates.start, end: dates.end || null }); setDates(null); }}>Show</button>
-          </div>
-        )}
+        <When win={win} formats={WITH_TESTS} from={data?.window?.start_date} onChange={changeWindow}>{where.length > 0 && `${where.join(', ')}, `}</When>
         <div className="hs-acts">
           <NextHere venue={venue} test={win.fmt === 'TEST'} />
           <button type="button" className="hs-btn" aria-pressed={picking} aria-expanded={picking} onClick={() => setPicking(!picking)}>Preview a match here</button>
@@ -151,7 +125,7 @@ const VenuePage = () => {
         {status === 'empty' && (
           <div className="hs-msg">
             <p>No {FORMAT_WORDS[win.fmt]}s here in that time.</p>
-            {win.period !== 'career' && <button type="button" className="hs-btn" onClick={() => setPeriod('career')}>All years</button>}
+            {win.period !== 'career' && <button type="button" className="hs-btn" onClick={() => changeWindow({ period: 'career' })}>All years</button>}
           </div>
         )}
         {status === 'error' && <p className="hs-msg">This page couldn’t load just now. Try again shortly.</p>}

@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
-PAGE_VERSION = "v7"  # 27 Dec 2026: ratings after the latest match (services/elo.py)
+PAGE_VERSION = "v8"  # 29 Dec 2026: wickets on first-innings totals; adopted homes in Tests
 PEER_MIN_BALLS = 600          # a side needs this many balls in a phase to be ranked in it
 TOP_BAT_BALLS, TOP_BOWL_BALLS = 60, 120
 POSITIONS = 8
@@ -93,6 +93,11 @@ def phases(db, team: str, scope) -> Dict[str, Any]:
     return {"phases": out, "peers": sorted(peers)}
 
 
+def total(runs, wickets) -> str:
+    """An innings as cricket writes it: 191/7, and 140 for all out."""
+    return f"{runs}" if wickets is None or wickets >= 10 else f"{runs}/{wickets}"
+
+
 def results(db, team: str, scope, peers: List[str]) -> Dict[str, Any]:
     """Every match in scope from the ball-by-ball feed: won-lost, batting first v chasing, last 8, against each side."""
     from services.analytics_common import format_filter_sql
@@ -104,7 +109,7 @@ def results(db, team: str, scope, peers: List[str]) -> Dict[str, Any]:
         SELECT p_match, MIN(match_date) AS d, MAX(winner) AS winner, MAX(ground) AS ground,
                MAX(CASE WHEN inns = 1 THEN team_bat END) AS bat1, MAX(CASE WHEN inns = 2 THEN team_bat END) AS bat2,
                MAX(CASE WHEN inns = 1 THEN inns_runs END) AS r1, MAX(CASE WHEN inns = 2 THEN inns_runs END) AS r2,
-               MAX(CASE WHEN inns = 2 THEN inns_wkts END) AS w2
+               MAX(CASE WHEN inns = 1 THEN inns_wkts END) AS w1, MAX(CASE WHEN inns = 2 THEN inns_wkts END) AS w2
         FROM delivery_details dd
         WHERE (team_bat = ANY(:t) OR team_bowl = ANY(:t)) AND competition = ANY(:c) AND {format_filter_sql('dd', f['fmt'], 'male')}
           AND match_date >= :s AND match_date <= :e AND inns IN (1, 2)
@@ -122,7 +127,7 @@ def results(db, team: str, scope, peers: List[str]) -> Dict[str, Any]:
             continue  # internationals count matches between the top sides only
         result = None if not r["winner"] else ("won" if r["winner"] in names else "lost")
         games.append({"match_id": str(r["p_match"]), "date": str(r["d"]), "opp": opp, "opp_short": _short(opp), "first": mine_first, "result": result,
-                      "score": f"{r['r1']}" if mine_first else f"{r['r2']}/{r['w2']}", "ground": r["ground"]})
+                      "score": total(r["r1"], r["w1"]) if mine_first else total(r["r2"], r["w2"]), "ground": r["ground"]})
     decided = [g for g in games if g["result"]]
     opp = defaultdict(lambda: {"won": 0, "lost": 0})
     for g in decided:
