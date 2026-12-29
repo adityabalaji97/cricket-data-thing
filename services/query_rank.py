@@ -39,6 +39,7 @@ INNINGS = {
 PER_OUT = {"average", "balls_per_dismissal"}
 MIN_OUTS = 5       # an average from fewer dismissals is mostly luck
 STEPS = (6, 12, 20, 30, 50, 60, 100, 120, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000)
+FULL = {"T20": 120, "ODI": 300}  # balls in an innings that ran its course; a Test's only when all out
 CAPS = {"T20": 400, "ODI": 1000, "TEST": 2000}
 
 
@@ -96,6 +97,15 @@ def ranked(rows: List[Dict[str, Any]], rank_by: str, order: str) -> List[Dict[st
 def enough(rows: List[Dict[str, Any]], rank_by: str, floor: int, group_by: List[str]) -> List[Dict[str, Any]]:
     outs = MIN_OUTS if rank_by in PER_OUT and "match_id" not in group_by else 0
     return [r for r in rows if (r.get("balls") or 0) >= floor and (r.get("wickets") or 0) >= outs]
+
+
+def finished_sql(fmt: str) -> str:
+    return "(wickets >= 10" + (f" OR balls >= {FULL[fmt]})" if fmt in FULL else ")")
+
+
+def finished(rows: List[Dict[str, Any]], fmt: str) -> List[Dict[str, Any]]:
+    """Innings all out or with their overs used: a washout's 7 for none is nobody's lowest total."""
+    return [r for r in rows if (r.get("wickets") or 0) >= 10 or (fmt in FULL and (r.get("balls") or 0) >= FULL[fmt])]
 
 
 def name_matches(db, rows: List[Dict[str, Any]]) -> None:

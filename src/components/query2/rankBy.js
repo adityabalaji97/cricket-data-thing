@@ -150,9 +150,20 @@ export const cantRank = (text) => {
   const t = text || '';
   if (/\bducks?\b/i.test(t) && !/duckworth/i.test(t)) return 'Ducks aren’t counted here yet';
   if (/\bmaidens?\b/i.test(t)) return 'Maidens aren’t counted here yet';
-  if (/\b(?:fastest|quickest)\s+(?:batters?\s+|bowlers?\s+)?to\s+(?:reach\s+)?\d/i.test(t)) return 'Who was quickest to a career mark isn’t counted here yet';
+  if (/\b(?:fastest|quickest)\s+(?:batters?\s+|bowlers?\s+)?to\s+(?:reach\s+)?\d|\bfewest\s+(?:balls|innings|matches)\s+to\b/i.test(t)) return 'Who was quickest to a career mark isn’t counted here yet';
   return null;
 };
+
+/** The line shown over an answer that isn't quite what was asked; from the question, so a shared link says it too. */
+export const caveat = (text) => {
+  if (speedMark(text)) return 'How many balls the mark itself took isn’t counted, so this is strike rate over the whole innings.';
+  const cant = cantRank(text);
+  return cant ? `${cant}, so this is ranked another way.` : null;
+};
+
+/** "Lowest totals" is about innings that ran their course: a side's innings, fewest runs first. */
+export const wantsFinished = (rank, groups) => Boolean(rank) && rank.by === 'runs' && rank.order === 'asc' && (groups || []).includes('match_id')
+  && (groups || []).includes('batting_team') && !(groups || []).some((g) => PEOPLE.includes(g));
 
 export const FULL_MEMBERS = ['India', 'Australia', 'England', 'West Indies', 'New Zealand', 'South Africa', 'Pakistan', 'Sri Lanka', 'Bangladesh', 'Afghanistan', 'Ireland', 'Zimbabwe'];
 /** ODIs and T20Is rank full members' players on rates (their own games in full, whoever they were against); totals take everyone.

@@ -14,7 +14,7 @@ import { PageFooter } from '../pageKit/pageKit';
 import AnswerCard from './AnswerCard';
 import FilterSheet from './FilterSheet';
 import { ASKABLE, MEASURES, measureAsked, perspectiveOf, shapeAnswer } from './answerShape';
-import { askedOrder, cantRank, choices, FULL_MEMBERS, fullMembers, speedMark, dropFloor, forMeasure, forSide, hasImpact, isRanking, lowerIsBetter, PRIMER, rankFor, usualMeasure } from './rankBy';
+import { askedOrder, caveat, choices, FULL_MEMBERS, fullMembers, speedMark, wantsFinished, dropFloor, forMeasure, forSide, hasImpact, isRanking, lowerIsBetter, PRIMER, rankFor, usualMeasure } from './rankBy';
 import { CATCH_MAP, CONDITION_FORMATS, followLabel, forFielding, isCatchMap, forFormat, groupChipsFor, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
 
 // The query builder, rebuilt for the phone (QUERY_BUILDER_PLAN.md, signed off 5 Nov 2026). The question is the way in:
@@ -223,6 +223,7 @@ const QueryPage = ({ isMobile }) => {
     if ((filters.bowlers || []).length && !filters.metrics_perspective && perspectiveOf(filters, runGroups) === 'bowl') p.set('metrics_perspective', 'bowling');
     if (members && !everySide) FULL_MEMBERS.forEach((t) => p.append(members, t));
     if (rank) { p.set('rank_by', rank.by); p.set('rank_order', rank.order); }
+    if (wantsFinished(rank, runGroups) && filters.over_max == null && filters.over_min == null) p.set('finished', 'true');
     if (nlRef.current) p.set('nl_ref', nlRef.current);
     const qs = p.toString();
     setRun({ status: 'loading', data: null, qs });
@@ -281,9 +282,7 @@ const QueryPage = ({ isMobile }) => {
       const mark = speedMark(t);
       if (mark) merged.min_runs = mark.minRuns;
       const g = mark ? mark.groupBy : data.group_by || [];
-      const cant = cantRank(t);
-      const more = mark ? 'How many balls the mark itself took isn’t counted, so this is strike rate over the whole innings.' : cant ? `${cant}, so this is ranked another way.` : null;
-      if (more) setNotes((was) => [...was.filter((w) => !/duck|maiden|fastest|quickest/i.test(w)), more]);
+      if (caveat(t)) setNotes((was) => was.filter((w) => !/duck|maiden|fastest|quickest|fewest/i.test(w)));
       const side = perspectiveOf(merged, g);
       // The parser's own pick is a guess when the question names nothing ("best death bowlers"): Impact leads where there is any.
       const guess = isRanking(g, merged) && hasImpact(merged, runFmt) && usualMeasure(g, merged, side, runFmt) ? null : data.recommended_chart?.y_axis;
@@ -433,6 +432,9 @@ const QueryPage = ({ isMobile }) => {
           {notes.map((n) => <Box key={n}>{n}</Box>)}
           {notes.some((n) => /^Couldn/.test(n)) && <Box sx={{ fontSize: 12, color: colors.textLo, mt: 0.25 }}>The answer below leaves these out.</Box>}
         </Box>
+      )}
+      {live && answer && caveat(question) && (
+        <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>{caveat(question)}</Box>
       )}
       {live && answer && noImpact && answer.type !== 'empty' && (
         <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>

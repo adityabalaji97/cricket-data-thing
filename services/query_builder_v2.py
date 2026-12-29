@@ -2640,7 +2640,7 @@ def query_deliveries_service(
                     dimension_filters=dimension_filters,
                     metrics_perspective=metrics_perspective,
                     coverage_tags=coverage_tags,
-                    rank={**rank, "floor": False} if rank and merging else rank,
+                    rank={**rank, "floor": False, "finished": False} if rank and merging else rank,
                 )
                 new_results = result['data']
                 new_total_count = result['metadata']['total_groups']
@@ -2808,6 +2808,8 @@ def query_deliveries_service(
                     metric_thresholds=metric_thresholds,
                 )
                 if rank:
+                    if rank.get("finished"):
+                        merged_data = query_rank.finished(merged_data, fmt)
                     if rank["floor"]:
                         rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt)
                         merged_data = query_rank.enough(merged_data, rank["by"], rank["min_balls"], group_by)
@@ -2844,6 +2846,8 @@ def query_deliveries_service(
                     metric_thresholds=metric_thresholds,
                 )
                 if rank:
+                    if rank.get("finished"):
+                        merged_data = query_rank.finished(merged_data, fmt)
                     if rank["floor"]:
                         rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt)
                         merged_data = query_rank.enough(merged_data, rank["by"], rank["min_balls"], group_by)
@@ -4067,6 +4071,8 @@ def handle_grouped_query(
             outs = query_rank.MIN_OUTS if rank["by"] in query_rank.PER_OUT and "match_id" not in group_by else 0
             having_where_clause = f"WHERE {having_predicate} AND balls >= rank_floor AND wickets >= {outs}"
             coverage_selects += ", q.rank_floor AS rank_floor"
+        if rank.get("finished"):
+            having_where_clause = f"{having_where_clause or 'WHERE TRUE'} AND {query_rank.finished_sql(fmt)}"
     final_rank = rank_order if not rank else re.sub(r"\b(balls|runs|wickets|innings_count|r_\w+)\b", r"q.\1", rank_order)
     stage1_inner_extra = "".join(f",\n                {c}" for c in inner_extra)
     stage1_outer_extra = "".join(f",\n                {c}" for c in outer_extra)
@@ -4530,6 +4536,7 @@ def _run_deliveries_query_uncached(
     partnership_players: Optional[List[str]] = None,
     rank_by: Optional[str] = None,
     rank_order: Optional[str] = None,
+    finished: bool = False,
 ) -> Dict[str, Any]:
     """Validate and run a query-builder request. Raises QueryValidationError on bad bounds.
 
@@ -4551,7 +4558,8 @@ def _run_deliveries_query_uncached(
         if group_by and query_mode == "delivery" and ball_aggregation != "cumulative":
             named = bool(batters or bowlers or players or partnership_players or match_ids)
             rank = {"by": rank_by, "order": "asc" if rank_order == "asc" else "desc",
-                    "floor": query_rank.needs_floor(rank_by, min_balls, named)}
+                    "floor": query_rank.needs_floor(rank_by, min_balls, named),
+                    "finished": finished and {"match_id", "batting_team"} <= set(group_by)}
     notes: List[str] = []
     if shot_family:
         from services.shot_families import UnknownShotFamily, describe, shots_for

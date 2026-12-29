@@ -205,7 +205,7 @@ const rankedDetail = (r, g, persp, mKey) => {
   if (g.includes('match_id')) {
     const people = g.some((k) => PEOPLE_FIRST.includes(k));
     const figures = persp === 'bowl' ? `${r.wickets}-${r.runs} (${n(r.balls)} balls)` : mKey === 'runs' ? `${n(r.balls)} balls` : `${r.runs} (${r.balls})`;
-    return [figures, r.match && people ? r.match.teams.map((t) => getTeamAbbr(t) || t).join(' v ') : null, r.match ? dayOf(r.match.date) : null].filter(Boolean).join(' · ');
+    return [figures, r.match && people ? r.match.teams.map((t) => ({ 'United States of America': 'USA', 'United Arab Emirates': 'UAE' }[t] || getTeamAbbr(t) || t)).join(' v ') : null, r.match ? dayOf(r.match.date) : null].filter(Boolean).join(' · ');
   }
   if (mKey === 'hundreds') return `${n(r.innings_count)} innings · ${r.fifties} fifties`;
   if (mKey === 'fifties') return `${n(r.innings_count)} innings · ${r.hundreds} hundreds`;

@@ -53,3 +53,10 @@ def test_unknown_measure_is_refused():
 
     with pytest.raises(QueryValidationError):
         _run_deliveries_query_uncached(None, group_by=["batter"], rank_by="swagger", fmt="T20")
+
+
+def test_a_washout_is_nobodys_lowest_total():
+    rows = [{"runs": 7, "wickets": 0, "balls": 9}, {"runs": 49, "wickets": 10, "balls": 58}, {"runs": 90, "wickets": 8, "balls": 120}]
+    assert [r["runs"] for r in qr.finished(rows, "T20")] == [49, 90]
+    assert [r["runs"] for r in qr.finished(rows, "TEST")] == [49]
+    assert qr.finished_sql("TEST") == "(wickets >= 10)"

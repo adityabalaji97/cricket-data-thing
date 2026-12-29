@@ -1,4 +1,4 @@
-import { askedOrder, cantRank, choices, fullMembers, speedMark, dropFloor, forMeasure, isRanking, namedMeasure, rankFor, usualMeasure } from '../rankBy';
+import { askedOrder, cantRank, choices, caveat, fullMembers, speedMark, wantsFinished, dropFloor, forMeasure, isRanking, namedMeasure, rankFor, usualMeasure } from '../rankBy';
 import { MEASURES, shapeAnswer } from '../answerShape';
 
 const IPL = { leagues: ['IPL'] };
@@ -36,6 +36,12 @@ test('which end comes first', () => {
   expect(cantRank('most ducks in the IPL')).toMatch(/Ducks/);
   expect(cantRank('Fastest to 5000 runs in ODIs')).toBeTruthy();
   expect(cantRank('Most sixes in the IPL')).toBeNull();
+  expect(cantRank('Fewest balls to 1000 runs')).toBeTruthy();
+  expect(caveat('most ducks in IPL')).toMatch(/^Ducks/);
+  expect(caveat('fastest century in the IPL')).toMatch(/strike rate/);
+  expect(caveat('most runs in IPL')).toBeNull();
+  expect(wantsFinished({ by: 'runs', order: 'asc' }, ['match_id', 'innings', 'batting_team'])).toBe(true);
+  expect(wantsFinished({ by: 'runs', order: 'desc' }, ['match_id', 'innings', 'batting_team'])).toBe(false);
 });
 
 test('what is a ranking, and its usual measure', () => {
