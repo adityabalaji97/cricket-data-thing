@@ -52,6 +52,8 @@
 .hs .hs-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;border-top:1px solid var(--line);font-size:16px;font-weight:600;color:var(--ink);padding:0 6px;text-decoration:none}
 .hs .hs-row.in{padding-left:22px;font-weight:500}.hs .hs-row small{font-size:13px;font-weight:400;color:var(--lo);flex:none}.hs .hs-row span small{display:block}.hs .hs-row[aria-pressed=true]{background:color-mix(in oklab,var(--ink) 8%,transparent);box-shadow:inset 3px 0 0 var(--accent)}.hs .hs-row:disabled{opacity:.5}.hs .hs-row.few span{color:var(--lo);font-weight:400}
 .hs .hs-find{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:400 16px var(--fb);padding:0 12px;margin:2px 0 8px}
+.hs .hs-step{justify-content:space-between;width:100%}
+.hs-ask a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:2px solid var(--line)}
 .hs-rows{max-width:620px}.hs-rows h3,.hs-slot h3{font:600 14px var(--fb);color:var(--lo);margin:18px 0 2px}
 .hs-part{font:var(--wt) calc(21px*var(--hs))/1.1 var(--fd);color:var(--ink);margin:26px 0 0}
 .hs-keys span.lo::before{background:var(--lo)!important}.hs-keys span.a::before{background:var(--a)!important}.hs-keys span.b::before{background:var(--b)!important}
