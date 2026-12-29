@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Autocomplete, Box, TextField } from '@mui/material';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
 import { colors, fonts } from '../../theme/hindsightDark';
 import ProfileCard from '../playerProfile/cards/ProfileCard';
 import { ordinal, signed } from '../playerProfile/verdict/verdictFormat';
 import { Eyebrow, PageFooter, PageSkeleton, usePageData } from '../pageKit/pageKit';
-import MatchupPage from './MatchupPage';
+import { matchupHref } from '../../utils/matchupLinks';
 
 // Compare (the menu overhaul, 5 Nov 2026): one page in place of Batter Comparison, Matchups, Team Comparison and the
 // Doppelgangers leaderboard. Two players side by side on every ranked measure from /player-compare (overall, by phase,
-// by opponent; same pool, same window, so both dots sit on one spread), or a batter against a bowler from /matchup (MatchupPage).
+// by opponent; same pool, same window, so both dots sit on one spread), and the old batter-v-bowler tab's links go to Matchups.
 
 const A_COL = colors.accent;
 const B_COL = '#5b9bf0';
@@ -241,13 +241,12 @@ const ComparePage = () => {
     navigate({ search: `?${next.toString()}` }, { replace: true });
   };
   useEffect(() => { if (tab === 'players') document.title = 'Compare · Hindsight'; }, [tab]);
-  if (tab === 'matchup') return <MatchupPage bat={q.get('bat')} bowl={q.get('bowl')} fmt={fmt} setParams={setParams} players={players} />;
+  if (tab === 'matchup') return <Navigate to={matchupHref({ format: fmt, bat: q.get('bat'), bowl: q.get('bowl') })} replace />;
 
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', px: 2, pt: 1.5, pb: 3, display: 'flex', flexDirection: 'column', gap: 1.5, color: colors.textHi }}>
       <Box component="h1" sx={{ m: 0, fontFamily: fonts.display, fontWeight: 700, fontSize: 27 }}>Compare</Box>
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-        <Pills label="Compare" items={[['players', 'Two players'], ['matchup', 'Batter v bowler']]} value={tab} onChange={(t) => setParams({ tab: t === 'players' ? '' : t })} />
         <Pills label="Format" items={[['T20', 'T20'], ['ODI', 'ODI'], ['TEST', 'Test']]} value={fmt} onChange={(f) => setParams({ format: f === 'T20' ? '' : f })} />
       </Box>
       <PlayersTab a={q.get('a')} b={q.get('b')} fmt={fmt} setParams={setParams} players={players} />

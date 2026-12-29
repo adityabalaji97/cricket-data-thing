@@ -206,6 +206,28 @@ async function teamSummary(team) {
   };
 }
 
+// A matchup (/matchups?bat=&bowl=…): who against whom, and what it comes to when that is already worked out. The page's own rules for its
+// address are in src/utils/matchupLinks.js; the names here are the address's.
+const MATCHUP_KINDS = { pace: 'pace', spin: 'spin', rap: 'right-arm pace', lap: 'left-arm pace', off: 'off spin', leg: 'leg spin', sla: 'left-arm orthodox', lws: 'left-arm wrist spin' };
+async function matchupSummary(params) {
+  const get = (k) => params.get(k) || '';
+  const hand = { LHB: 'left-handers', RHB: 'right-handers' }[get('bat_hand')];
+  const bat = get('bat') || [get('bat_team'), hand].filter(Boolean).join(' ') || 'Everyone';
+  const bowl = get('bowl') || [get('bowl_team'), MATCHUP_KINDS[get('bowl_type')]].filter(Boolean).join(' ') || 'all bowling';
+  const fmt = ['ODI', 'TEST'].includes(get('format')) ? get('format') : 'T20';
+  const where = [{ T20: get('league') || 'T20s', ODI: 'ODIs', TEST: 'Tests' }[fmt], get('country') && `in ${get('country')}`].filter(Boolean).join(' ');
+  const headline = `${bat} v ${bowl}`;
+  const out = { kind: 'text', title: `${headline}, ${where} | ${SITE_NAME}`, description: `Every ball: who comes out ahead, where they bowl it, where the runs go and how the wickets fall.`, card: { kicker: `Matchups, ${where}`, headline } };
+  // Two players only: a side's page depends on its squads, and its first build can outlast a link preview.
+  if (get('bat') && get('bowl') && !get('squads') && !get('bat_team') && !get('bowl_team')) {
+    const q = new URLSearchParams(['bat', 'bowl', 'format', 'league', 'country', 'length'].filter((k) => get(k)).map((k) => [k, get(k)]));
+    if (get('since')) q.set('since', get('since') === 'all' ? '1990' : get('since'));
+    const d = await getJSON(`/matchup-page?${q}`, 8000);
+    if (d?.o) out.description = `${d.o.r} off ${d.o.b}, ${d.o.w ? `out ${d.o.w === 1 ? 'once' : `${d.o.w} times`}` : 'never out'}, ${d.since}–${d.until}. Where it pitched, where the runs went, and what each is used to.`;
+  }
+  return out;
+}
+
 // A built squad (/team-builder?team=&add=&drop=&pin=, XI_BUILDER_PLAN.md X7): scored by the server the way the page
 // scores it, so the preview and the page agree.
 // The XI tab of Fix my team (?tab=xi&xi=&sub=&force=, on top of the squad's add/drop): scored by api/_lib/xiEngine.mjs, a
@@ -561,6 +583,7 @@ export async function summarize(pathname, search) {
   const scorecard = pathname.match(/^\/scorecard\/([^/]+)/);
   if (scorecard) return scorecardSummary(decodeURIComponent(scorecard[1]));
   if (pathname.startsWith('/player') && params.get('name')) return playerSummary(params.get('name'));
+  if (/^\/matchups\/?$/.test(pathname) && ['bat', 'bat_team', 'bowl', 'bowl_team'].some((k) => params.get(k))) return matchupSummary(params);
   if (/^\/team\/?$/.test(pathname) && params.get('team')) return teamSummary(params.get('team'));
   if (/^\/team-builder\/?$/.test(pathname)) return builderSummary(params);
   { const m = pathname.match(/^\/games\/(19-0|15-0|season-draft)\/?$/); if (m) return draftSummary(params, m[1]); }

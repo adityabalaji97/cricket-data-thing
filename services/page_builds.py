@@ -55,8 +55,9 @@ def _build(key: Dict[str, Any], build: Callable[[Any], Any]) -> None:
             _BUILDING.discard(ks)
 
 
-def get_or_build(db, key: Dict[str, Any], build: Callable[[Any], Any], wait: bool = False) -> Any:
-    """The cached page, or start building it (PageBuilding). wait=True builds inline (the nightly warm job)."""
+def get_or_build(db, key: Dict[str, Any], build: Callable[[Any], Any], wait: bool = False, patience: float = 0) -> Any:
+    """The cached page, or start building it (PageBuilding). wait=True builds inline (the nightly warm job); patience: seconds to
+    stay for a build that is usually quick, before asking the visitor's page to come back."""
     from services.query_cache import cached_get, cached_run
 
     hit = cached_get(db, key)
@@ -74,4 +75,12 @@ def get_or_build(db, key: Dict[str, Any], build: Callable[[Any], Any], wait: boo
         if ks not in _BUILDING:
             _BUILDING.add(ks)
             threading.Thread(target=_build, args=(key, build), daemon=True).start()
+    until = time.monotonic() + patience
+    while time.monotonic() < until:
+        time.sleep(0.15)
+        with _LOCK:
+            if ks in _DONE:
+                return _DONE[ks]
+            if ks not in _BUILDING:
+                break
     raise PageBuilding(ks)

@@ -1,3 +1,5 @@
+jest.mock('react-router-dom', () => ({ Link: () => null }), { virtual: true });
+
 import { rankBattles } from '../KeyBattles';
 
 const side = {

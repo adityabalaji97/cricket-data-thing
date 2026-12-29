@@ -2,7 +2,9 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { Box } from '@mui/material';
 import { colors, fonts } from '../../../theme/hindsightDark';
 import ProfileCard from './ProfileCard';
+import { Link } from 'react-router-dom';
 import config from '../../../config';
+import { matchupHref } from '../../../utils/matchupLinks';
 import { getMirroredZone } from '../../../utils/wagonZones';
 
 // The role cards below the verdict and "plays like" (PROFILE_SIMPLIFY_PLAN.md P3-P5), drawn from GET
@@ -38,7 +40,8 @@ const BarRows = ({ rows, format = (v) => v }) => {
       {rows.map((r) => (
         <Box key={r.label} sx={{ display: 'grid', gridTemplateColumns: '136px 1fr 40px', alignItems: 'center', gap: 1 }}>
           <Box sx={{ minWidth: 0, lineHeight: 1.15 }}>
-            <Box sx={{ fontSize: 13.5, whiteSpace: 'nowrap' }}>{r.label}</Box>
+            {r.to ? <Box component={Link} to={r.to} onClick={() => window.scrollTo(0, 0)} sx={{ fontSize: 13.5, whiteSpace: 'nowrap', color: 'inherit', py: '4px', textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: colors.textLo, textUnderlineOffset: '3px', '&:hover': { color: colors.accent } }}>{r.label}</Box>
+              : <Box sx={{ fontSize: 13.5, whiteSpace: 'nowrap' }}>{r.label}</Box>}
             {r.detail && <Box sx={{ fontSize: 11, color: colors.textLo, whiteSpace: 'nowrap' }}>{r.detail}</Box>}
           </Box>
           <Box sx={{ height: 12, bgcolor: 'rgba(255,255,255,0.04)', borderRadius: '4px', overflow: 'hidden' }}>
@@ -50,6 +53,10 @@ const BarRows = ({ rows, format = (v) => v }) => {
     </Box>
   );
 };
+
+// A row's own matchup page: him against that kind of bowling, or that hand against him.
+const FAMILY = { 'right-arm pace': 'rap', 'left-arm pace': 'lap', 'off-spin': 'off', 'leg-spin': 'leg', 'left-arm orthodox': 'sla', 'left-arm wrist spin': 'lws' };
+const facing = (format, bat, family) => { const t = FAMILY[(family || '').toLowerCase()]; return t ? matchupHref({ format, bat, bowl_type: t }) : null; };
 
 // ---- batters ------------------------------------------------------------------------------------------------------
 
@@ -301,7 +308,7 @@ const TestFamilies = ({ player, families }) => {
   return (
     <ProfileCard id="bowling-types" title="Who to bowl to him" player={player} note="Average against each type · out 5+ times">
       <BarRows format={(v) => v.toFixed(1)}
-        rows={rows.map((f) => ({ label: f.family, value: f.average, detail: `${Number(f.runs).toLocaleString('en-US')} runs · ${f.outs} out`,
+        rows={rows.map((f) => ({ label: f.family, to: facing('TEST', player, f.family), value: f.average, detail: `${Number(f.runs).toLocaleString('en-US')} runs · ${f.outs} out`,
           colour: rows.length < 2 ? SLATE : f === high ? LIME : f === low ? RED : SLATE }))} />
     </ProfileCard>
   );
@@ -310,7 +317,7 @@ const TestFamilies = ({ player, families }) => {
 /** Who to bowl to him: strike rate against each of six bowling families, and against his own; fastest in lime,
  * slowest in red. The bowler's type, not the variation (we don't have slower balls or googlies). */
 export const FamiliesCard = ({ player, families, strikeRate }) => {
-  const test = useContext(CardFormat) === 'TEST';
+  const format = useContext(CardFormat); const test = format === 'TEST';
   if (!families?.length) return null;
   if (test) return <TestFamilies player={player} families={families} />;
   const best = families.reduce((a, b) => (b.strike_rate > a.strike_rate ? b : a));
@@ -319,7 +326,7 @@ export const FamiliesCard = ({ player, families, strikeRate }) => {
     <ProfileCard id="bowling-types" title="Who to bowl to him" player={player}
       note="Strike rate · bowler's type, not variation · 40+ balls">
       <BarRows format={(v) => Math.round(v)}
-        rows={families.map((f) => ({ label: f.family, value: f.strike_rate,
+        rows={families.map((f) => ({ label: f.family, to: facing(format, player, f.family), value: f.strike_rate,
           detail: `${f.balls} balls · ${f.outs} out${f.vs_own != null ? ` · ${sign(f.vs_own, 0)}% v his` : ''}`,
           colour: f === best ? LIME : f === worst && families.length > 1 ? RED : SLATE }))} />
     </ProfileCard>
@@ -597,7 +604,7 @@ export const PhaseCard = ({ player, phases }) => {
 
 /** Economy to right- and left-handers. */
 export const HandsCard = ({ player, hands }) => {
-  const test = useContext(CardFormat) === 'TEST';
+  const format = useContext(CardFormat); const test = format === 'TEST';
   if (!hands || hands.length < 2 || (test && hands.some((h) => !h.wickets))) return null;
   const rate = (h) => (test ? bowlAverage(h) : h.economy);
   const better = hands.reduce((a, b) => (rate(b) < rate(a) ? b : a));
@@ -606,7 +613,7 @@ export const HandsCard = ({ player, hands }) => {
     <ProfileCard id="hands" title="Right- v left-handers" player={player} note={test ? 'Bowling average' : 'Runs an over'}>
       <BarRows format={(v) => v.toFixed(1)}
         rows={['RHB', 'LHB'].map((h) => hands.find((x) => x.hand === h)).filter(Boolean).map((h) => ({
-          label: names[h.hand], detail: `${h.balls} balls · ${h.wickets} wkts · ${Math.round(h.dot_percentage)}% dots`,
+          label: names[h.hand], to: matchupHref({ format, bowl: player, bat_hand: h.hand }), detail: `${h.balls} balls · ${h.wickets} wkts · ${Math.round(h.dot_percentage)}% dots`,
           value: rate(h), colour: h === better ? LIME : SLATE }))} />
     </ProfileCard>
   );

@@ -211,6 +211,53 @@ def query_recent(response: Response, db: Session = Depends(get_session)):
     return {"items": recent_questions(db)}
 
 
+def _ask(
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"),
+    bat: Optional[str] = Query(default=None, description="A batter"),
+    bat_team: Optional[str] = Query(default=None, description="The batting side; with `bat`, the side he is seen as part of"),
+    bat_hand: Optional[Literal["LHB", "RHB"]] = Query(default=None),
+    bowl: Optional[str] = Query(default=None, description="A bowler"),
+    bowl_team: Optional[str] = Query(default=None),
+    bowl_type: Optional[Literal["pace", "spin", "rap", "lap", "off", "leg", "sla", "lws"]] = Query(default=None),
+    league: Optional[str] = Query(default=None, description="A T20 competition, as the query builder names it"),
+    country: Optional[str] = Query(default=None, description="Matches played in this country"),
+    length: Optional[Literal["SHORT", "SHORT_OF_A_GOOD_LENGTH", "GOOD_LENGTH", "FULL", "YORKER", "FULL_TOSS"]] = Query(default=None),
+    since: Optional[int] = Query(default=None, ge=1990, le=2100, description="First year"),
+    squads: bool = Query(default=False, description="Two IPL sides' players today, for any side"),
+):
+    from services.matchup_page import ask_from
+
+    if not (bat or bowl or bat_team or bowl_team):
+        raise HTTPException(status_code=422, detail="Name a player or a team on at least one side")
+    return ask_from(format, bat=bat, bat_team=bat_team, bat_hand=None if bat else bat_hand, bowl=bowl, bowl_team=bowl_team, bowl_type=None if bowl else bowl_type,
+                    league=league if format == "T20" else None, country=country, length=length, since=since, squads=squads)
+
+
+@router.get("/matchup-page")
+def matchup_page(response: Response, ask=Depends(_ask), db: Session = Depends(get_session)):
+    """Matchups: any batting side against any bowling side (services/matchup_page.py)."""
+    from services.matchup_page import get_page
+    from services.page_builds import PageBuilding
+
+    try:
+        page = get_page(db, ask)
+    except PageBuilding:
+        raise HTTPException(status_code=503, detail="Working this matchup out; try again in a few seconds", headers=BUSY)
+    if not page.get("balls"):
+        raise HTTPException(status_code=404, detail="They haven't met in this")
+    response.headers["Cache-Control"] = CACHE
+    return page
+
+
+@router.get("/matchup-options")
+def matchup_options(response: Response, side: Literal["bat", "bowl", "more"] = Query(...), ask=Depends(_ask), db: Session = Depends(get_session)):
+    """What can be chosen for one side of a matchup, with the balls each choice leaves."""
+    from services.matchup_page import get_options
+
+    response.headers["Cache-Control"] = CACHE
+    return get_options(db, ask, side)
+
+
 @router.get("/matchup")
 def matchup(
     response: Response,
