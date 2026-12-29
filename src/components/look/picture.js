@@ -9,7 +9,7 @@ export const cardPng = async (card) => {
   const at = (x, y) => [(x - R.left) * k, (y - R.top) * k];
 
   const art = card.querySelector('svg'); const box = art.getBoundingClientRect(); const copy = art.cloneNode(true);
-  copy.querySelectorAll('text').forEach((t) => t.remove());
+  copy.querySelectorAll('text,.hs-go').forEach((t) => t.remove()); // the arrows that open a row are for the page only
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); copy.setAttribute('width', box.width * k); copy.setAttribute('height', box.height * k);
   const source = new XMLSerializer().serializeToString(copy).replace(/var\((--[\w-]+)\)/g, (_, v) => css.getPropertyValue(v).trim());
   const image = new Image();
