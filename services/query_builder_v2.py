@@ -2887,6 +2887,8 @@ def query_deliveries_service(
         
     except HTTPException:
         raise
+    except query_dimensions.DimensionFilterError as e:  # the visitor's mistake, not ours
+        raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
         logger.error(f"Error in query_deliveries_service: {str(e)}")
         import traceback

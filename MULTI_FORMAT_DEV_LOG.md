@@ -565,6 +565,15 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
+### 2026-12-29 — Five faults on the live site (Claude Code) — on branch `live-faults`, NOT live
+
+- **Required rate:** `required_rate:gte:8` compared its labels as words, so "under 4" came back and "10-11.9" and "12+" didn't. More-or-less-than now uses the number behind the group (`Dimension.number`; also `lead`, `wickets_down_bucket`); other groups refuse it with a 422.
+- **`/teams/elo-history`** mixed a side's formats: takes `format` (T20 by default) and `gender`.
+- **`/teams/elo-rankings?league=IPL`** returned international sides and one spelling of the league: a league now means its own sides under every spelling, unless `include_international=true`.
+- **`/visualizations/venue/{v}/similar?leagues=`** never bound its leagues (500).
+- **Last-8 chips** (`FormChips.jsx`): a long score puts every chip's balls on a line below.
+**Verified:** `tests/test_live_faults.py`, and each address against full data, read-only.
+
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 
 **Done:** `/team` with no side picked (`src/components/pages/TeamList.jsx`, `look/teamTableCards.js`): `?in=` one of 13 competitions, the IPL by default; old `?scope=` and `?league=` links still work.

@@ -36,6 +36,8 @@ const short = (team) => {
 // scorecard.
 const FormChips = ({ games }) => {
   if (!games || !games.length) return null;
+  // "105* (112)" is wider than a chip on a phone: if any score is that long, every chip has its balls on a line below.
+  const long = games.some((g) => g.bat && `${g.bat.runs}${g.bat.wickets ? '' : '*'} (${g.bat.balls})`.length > 7);
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${games.length}, minmax(0, 1fr))`, gap: '4px' }}>
       {games.map((g) => {
@@ -68,7 +70,7 @@ const FormChips = ({ games }) => {
               {g.bat && (
                 <Box component="span" sx={{ fontFamily: fonts.display, fontWeight: g.bowl ? 500 : 600, fontSize: g.bowl ? 11 : 12.5, lineHeight: 1.15, color: g.bowl ? colors.textMed : colors.textHi, whiteSpace: 'nowrap' }}>
                   {g.bat.runs}{g.bat.wickets ? '' : '*'}
-                  <Box component="span" sx={{ color: colors.textLo, fontWeight: 500 }}> ({g.bat.balls})</Box>
+                  <Box component="span" sx={{ color: colors.textLo, fontWeight: 500, ...(long ? { display: 'block', textAlign: 'center', fontSize: 11 } : {}) }}>{long ? '' : ' '}({g.bat.balls})</Box>
                 </Box>
               )}
               <Box component="span" sx={{ fontFamily: fonts.mono, fontSize: 11, color: colors.textLo, mt: '1px' }}>{short(g.opponent)}</Box>

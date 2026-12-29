@@ -116,6 +116,7 @@ class Dimension:
     numeric: bool                 # filter values are numbers
     filter_expr: Optional[str] = None  # filter on this instead of expr (e.g. unrounded RAA)
     order: Tuple[str, ...] = ()   # natural order of bucket labels
+    number: Optional[str] = None  # for buckets: the number behind the label, so 'gte:8' compares numbers, not words
 
 
 SENA = ("South Africa", "England", "New Zealand", "Australia")
@@ -277,15 +278,16 @@ def state_dimensions(legacy: bool = False) -> Dict[str, "Dimension"]:
         "lead": Dimension(
             f"(CASE WHEN NOT ({test} AND dd.inns >= 2) THEN NULL WHEN {lead} <= -100 THEN 'behind by 100+' "
             f"WHEN {lead} < 0 THEN 'behind by 1-99' WHEN {lead} < 150 THEN 'level to 149 ahead' "
-            f"WHEN {lead} < 300 THEN '150-299 ahead' ELSE '300+ ahead' END)", None, False, order=LEAD_BUCKETS),
+            f"WHEN {lead} < 300 THEN '150-299 ahead' ELSE '300+ ahead' END)", None, False, order=LEAD_BUCKETS,
+            number=f"(CASE WHEN {test} AND dd.inns >= 2 THEN {lead} END)"),
         "ball_colour": Dimension(f"(CASE WHEN {test} THEN (CASE WHEN dd.daynight = 'day/night match' THEN 'pink ball' "
                                  "ELSE 'red ball' END) END)", None, False, order=("red ball", "pink ball")),
         "required_rate": Dimension(
             f"(CASE WHEN {rate} IS NULL THEN NULL WHEN {rate} < 4 THEN 'under 4' WHEN {rate} < 6 THEN '4-5.9' "
             f"WHEN {rate} < 8 THEN '6-7.9' WHEN {rate} < 10 THEN '8-9.9' WHEN {rate} < 12 THEN '10-11.9' ELSE '12+' END)",
-            None, False, order=RATE_BUCKETS),
+            None, False, order=RATE_BUCKETS, number=rate),
         "wickets_down": Dimension(down, None, True),
-        "wickets_down_bucket": Dimension(_int_bucket_sql(down, WICKETS_BUCKETS), None, False, order=tuple(b[0] for b in WICKETS_BUCKETS)),
+        "wickets_down_bucket": Dimension(_int_bucket_sql(down, WICKETS_BUCKETS), None, False, order=tuple(b[0] for b in WICKETS_BUCKETS), number=down),
     }
 
 
@@ -439,8 +441,13 @@ def filter_sql(filters, dims: Dict[str, Dimension], params: Dict, prefix: str = 
         dim = dims[name]
         expr = dim.filter_expr or dim.expr
         cast = []
+        numeric = dim.numeric
+        if not numeric and dim.order and op in ("gt", "gte", "lt", "lte"):
+            if dim.number is None:
+                raise DimensionFilterError(f"{name} takes one of its groups ({', '.join(dim.order)}), not more or less than.")
+            expr, numeric = dim.number, True
         for v in values:
-            if dim.numeric:
+            if numeric:
                 try:
                     cast.append(float(v) if "." in v else int(v))
                 except ValueError:

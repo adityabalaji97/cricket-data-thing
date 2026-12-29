@@ -268,6 +268,10 @@ def _build_delivery_details_filters(
         leagues is not None or include_international is not None or top_teams is not None
     )
     if apply_competition_filter:
+        if leagues:
+            from services.competition_aliases import variants_for
+
+            params["leagues"] = sorted({name for league in leagues for name in (league, *variants_for(league))})
         competition_filter = build_competition_filter_delivery_details(
             leagues=leagues or [],
             include_international=include_international if include_international is not None else False,
