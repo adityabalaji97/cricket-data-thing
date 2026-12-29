@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-29 — Two players side by side in the new look (Claude Code) — on branch `two-players`, NOT live
+### 2026-12-29 — Two players side by side in the new look (Claude Code) — live
 
 **Done:** `/compare?a=&b=` rewritten (`src/components/pages/ComparePage.jsx`, `look/compareCards.js`, `look/WhoSheet.jsx`); options are `format`, `role=bowl`, `in` (a competition or `all`; default strong sides) and `since` (default: this year and the two before in T20s, else 2015). Old `?a=&b=&format=` and `?tab=matchup` links still work.
 - **Server:** `services/compare_page.py`, `GET /compare-page`, built in the background if slow; pools warmed by `scripts/warm_matchups.py`. `GET /player-compare` stays, though the site no longer calls it.
