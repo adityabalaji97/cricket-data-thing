@@ -14,7 +14,7 @@ import ShareButton from '../ui/ShareButton';
 
 const PAGE = 24;
 const MAIN = [['IPL', 'IPL'], ['T20I', 'T20Is'], ['ODI', 'ODIs'], ['Test', 'Tests']];
-const WORDS = { '': '', IPL: 'in the IPL', T20I: 'in T20Is', ODI: 'in ODIs', Test: 'in Tests' };
+const WORDS = { '': '', all: '', IPL: 'in the IPL', T20I: 'in T20Is', ODI: 'in ODIs', Test: 'in Tests' };
 const THE = ['BBL', 'PSL', 'SA20', 'CPL', 'T20 Blast', 'ILT20', 'BPL', 'LPL', 'SMAT'];
 const SHORT = { India: 'IND', Australia: 'AUS', England: 'ENG', 'West Indies': 'WI', 'New Zealand': 'NZ', 'South Africa': 'SA', Pakistan: 'PAK', 'Sri Lanka': 'SL', Bangladesh: 'BAN', Afghanistan: 'AFG', Ireland: 'IRE', Zimbabwe: 'ZIM' };
 const KEYS = ['competition', 'team', 'opponent', 'year', 'on', 'sort'];
@@ -42,15 +42,18 @@ export const Match = ({ m, showComp }) => {
         <div>{[0, 1].map((i) => <p key={i} className={won === i ? 'won' : ''}><span>{short(nameOf(i))}</span><b>{score(i)}</b></p>)}</div>
         <div className="hs-pic" dangerouslySetInnerHTML={{ __html: c ? chanceLine(c) : s.length ? runBars(s.slice(0, 2), won) : '' }} />
       </div>
-      <p className="hs-game-say">{m.result_text}</p>
-      {(m.top || comeback(c)) && <p className="hs-game-top"><em>{comeback(c) ? `from ${percent(c.low)} in the ${ordinal(c.over)} over` : ''}</em>{m.top && <span>{m.top.name} <b>{m.top.impact > 0 ? '+' : '−'}{Math.abs(m.top.impact).toFixed(0)}</b></span>}</p>}
+      <div className="hs-game-say">
+        <span className={comeback(c) ? 'own' : ''}>{(m.result_text || '').replace(/by 1 (run|wicket)s/, 'by 1 $1')}</span>
+        {comeback(c) && <em>{`from ${percent(c.low)} in the ${ordinal(c.over)} over`}</em>}
+        {m.top && <span className="who">{m.top.name} <b>{m.top.impact > 0 ? '+' : '−'}{Math.abs(m.top.impact).toFixed(0)}</b></span>}
+      </div>
     </Link>
   );
 };
 
 const ScorecardList = () => {
   const { search } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook();
-  const f = useMemo(() => { const p = new URLSearchParams(search); const o = Object.fromEntries(KEYS.map((k) => [k, p.get(k) || ''])); return { ...o, competition: o.competition === 'all' ? '' : o.competition }; }, [search]);
+  const f = useMemo(() => { const p = new URLSearchParams(search); const o = Object.fromEntries(KEYS.map((k) => [k, p.get(k) || ''])); return o; }, [search]);
   const [leagues, setLeagues] = useState([]); const [list, setList] = useState(null); const [state, setState] = useState('loading'); const [finding, setFinding] = useState(null);
   const heading = headingOf(f); const winModel = !['ODI', 'Test'].includes(f.competition); const sort = winModel ? f.sort : '';
   useEffect(() => { document.title = 'Scorecards · Hindsight'; }, []);
@@ -59,7 +62,7 @@ const ScorecardList = () => {
       .then((d) => setLeagues((d.filter_options?.competitions || []).map((c) => [c.key, c.label]).filter(([k]) => k !== 'all' && !MAIN.some((m) => m[0] === k)))).catch(() => {});
   }, []);
   const load = (offset) => {
-    const p = new URLSearchParams({ competition: f.competition || 'all', limit: PAGE, offset });
+    const p = new URLSearchParams({ competition: f.competition || (f.team ? 'all' : 'main'), limit: PAGE, offset });
     if (f.team) p.set('team', f.team); if (f.team && f.opponent) p.set('opponent', f.opponent); if (f.year) p.set('year', f.year); if (f.on) p.set('month_day', f.on); if (sort) p.set('sort', sort);
     setState('loading');
     return fetch(`${config.API_URL}/recent-matches/browse?${p}`).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
@@ -71,7 +74,7 @@ const ScorecardList = () => {
   }, [f.competition, f.team, f.opponent, f.year, f.on, sort]); // eslint-disable-line react-hooks/exhaustive-deps
   const more = () => load(list.next_offset).then((d) => { setList((was) => ({ ...d, matches: [...was.matches, ...d.matches] })); setState('ready'); }).catch(() => setState('error'));
   const set = (change) => { const p = new URLSearchParams(search); Object.entries(change).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k))); navigate({ search: `?${p}` }, { replace: true }); };
-  const years = Array.from({ length: new Date().getFullYear() - 1999 }, (_, i) => String(new Date().getFullYear() - i)); const main = MAIN.some((m) => m[0] === f.competition); const known = !f.competition || leagues.some((l) => l[0] === f.competition);
+  const years = Array.from({ length: new Date().getFullYear() - 1999 }, (_, i) => String(new Date().getFullYear() - i)); const main = MAIN.some((m) => m[0] === f.competition); const known = ['', 'all'].includes(f.competition) || leagues.some((l) => l[0] === f.competition);
   return (
     <div className="hs" data-look={look}>
       <div className="hs-page">
@@ -86,7 +89,7 @@ const ScorecardList = () => {
         <nav className="hs-comps" aria-label="Competition">
           {MAIN.map(([v, n]) => <button key={n} type="button" aria-pressed={v === f.competition} onClick={() => set({ competition: v })}>{n}</button>)}
           <select aria-label="All or another league" className={main ? '' : 'on'} value={main ? 'more' : f.competition} onChange={(e) => set({ competition: e.target.value })}>
-            {main && <option value="more" disabled>More</option>}<option value="">All</option>{!main && !known && <option value={f.competition}>{f.competition}</option>}{leagues.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            {main && <option value="more" disabled>More</option>}<option value="">Main</option><option value="all">All</option>{!main && !known && <option value={f.competition}>{f.competition}</option>}{leagues.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
         </nav>
         <div className="hs-acts hs-game-acts">
@@ -97,9 +100,9 @@ const ScorecardList = () => {
           {winModel && <button type="button" className="hs-btn" aria-pressed={sort === 'comebacks'} onClick={() => set({ sort: sort ? '' : 'comebacks' })}>Comebacks</button>}
           {KEYS.filter((k) => k !== 'competition' && f[k]).length > 1 && <button type="button" className="hs-btn plain" onClick={() => set({ team: '', opponent: '', year: '', on: '', sort: '' })}>Clear</button>}
         </div>
-        {list && list.matches.length > 0 && <p className="hs-keys hs-game-key">{list.matches.some((m) => m.chance) && <><span className="good">winner ahead</span><span className="bad">behind</span><span className="none">+ most Impact</span></>}<em>{sort ? 'T20s since 2015' : `${list.total.toLocaleString('en-US')} ${list.total === 1 ? 'match' : 'matches'}`}</em></p>}
+        {list && list.matches.length > 0 && <p className="hs-keys hs-game-key">{list.matches.some((m) => m.chance) && <><span className="good">winner ahead</span><span className="bad">behind</span></>}<em>{sort ? 'T20s since 2015' : `${list.total.toLocaleString('en-US')} ${list.total === 1 ? 'match' : 'matches'}`}</em></p>}
         {!list && state === 'loading' && <div className="hs-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="hs-wait" style={{ height: 150 }} />)}</div>}
-        {list && <div className="hs-grid hs-games">{list.matches.map((m) => <Match key={m.match_id} m={m} showComp={!f.competition} />)}</div>}
+        {list && <div className="hs-grid hs-games">{list.matches.map((m) => <Match key={m.match_id} m={m} showComp={['', 'all'].includes(f.competition)} />)}</div>}
         {state === 'error' && <p className="hs-msg">This couldn’t load just now. Try again shortly.</p>}
         {list && !list.matches.length && <p className="hs-msg">{sort ? 'No win from under 25% here.' : 'No matches here.'}</p>}
         {list?.has_more && <div className="hs-acts" style={{ justifyContent: 'center' }}><button type="button" className="hs-btn" disabled={state === 'loading'} onClick={more}>{state === 'loading' ? 'Loading…' : 'More'}</button></div>}

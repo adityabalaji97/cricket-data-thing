@@ -77,7 +77,7 @@ def get_recent_matches_discover(
 
 @router.get("/browse")
 def browse_matches(
-    competition: str = Query("all", description="all, T20I, ODI, Test, or a league"),
+    competition: str = Query("all", description="all, main (internationals and the big leagues), T20I, ODI, Test, or a league"),
     team: Optional[str] = Query(None, description="A side, either team1 or team2"),
     opponent: Optional[str] = Query(None, description="The other side, for head-to-heads"),
     year: Optional[int] = Query(None, ge=2000, le=2100),

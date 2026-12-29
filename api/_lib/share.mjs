@@ -589,6 +589,13 @@ export async function summarize(pathname, search) {
     };
   }
   if (/^\/scorecards\/?$/.test(pathname)) {
+    const asked = new URLSearchParams(search || '');
+    if (asked.get('sort') === 'comebacks') {
+      const comp = asked.get('competition') || ''; const [a, b] = [asked.get('team'), asked.get('opponent')];
+      const where = { T20I: ' in T20Is', MLC: ' in MLC', "Men's Hundred": ' in the Hundred', '': '', all: '' }[comp] ?? ` in the ${comp}`;
+      const headline = a ? `${a}${b ? ` v ${b}` : ''}: the biggest comebacks${where}` : `The biggest comebacks${where}`;
+      return { kind: 'text', title: `${headline} | ${SITE_NAME}`, description: 'T20s won from the worst position since 2015, with the winner’s chance ball by ball.', card: { kicker: 'Scorecards', headline, sub: 'Won from the worst position' } };
+    }
     return {
       kind: 'text',
       title: `Scorecards: every T20 and ODI, with Impact | ${SITE_NAME}`,

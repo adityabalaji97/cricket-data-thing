@@ -49,6 +49,11 @@ def _where(competition: str, team: Optional[str], opponent: Optional[str], year:
     if bucket:
         clauses.append("m.match_type = 'international' AND UPPER(COALESCE(m.format, 'T20')) = :intl_format")
         params["intl_format"] = {"T20I": "T20", "ODI": "ODI", "Test": "TEST"}[bucket]
+    elif comp.lower() == "main":  # what the list opens on: internationals and the leagues of the Teams page
+        from services.team_table import LEAGUES
+
+        clauses.append("(m.match_type = 'international' OR m.competition = ANY(:competition_values))")
+        params["competition_values"] = sorted({v for league in LEAGUES for v in _competition_values_for_key(league)})
     elif comp.lower() != "all":
         clauses.append("m.match_type = 'league' AND m.competition = ANY(:competition_values)")
         params["competition_values"] = _competition_values_for_key(comp)
