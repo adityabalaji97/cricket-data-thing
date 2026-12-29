@@ -269,22 +269,25 @@ def role_of(counts: Sequence[Sequence[int]]) -> str:
     return "bowl" if all(bowled > faced for faced, bowled in counts) else "bat"
 
 
-def settle(db, a: str, b: str, fmt: str, since: int) -> str:
+def settle(db, a: str, b: str, fmt: str) -> str:
+    """The role for two players, by their careers' balls: only the player indexes are read, so it adds little to a first visit."""
     from database import format_tables
     from services.query_builder_v2 import _player_ids
     from services.query_cache import cached_run
 
-    def count(name, me):
+    def run():
+        ids = [_player_ids([n], db) or [-1] for n in (a, b)]
+        sql = "SELECT " + ", ".join(f"(SELECT COUNT(*) FROM delivery_details WHERE {me} = ANY(:i{k}))" for k in (0, 1) for me in ("p_bat", "p_bowl"))
         with format_tables(db, fmt):
-            return int(db.execute(text(f"SELECT COUNT(*) FROM delivery_details dd WHERE dd.{me} = ANY(:ids) AND dd.format = :fmt AND dd.match_date >= :start"),
-                                  {"ids": _player_ids([name], db) or [-1], "fmt": fmt, "start": f"{since}-01-01"}).scalar() or 0)
-    return cached_run(db, {"kind": "compare_page_role", "a": a, "b": b, "fmt": fmt, "since": since}, lambda: {"role": role_of([(count(n, "p_bat"), count(n, "p_bowl")) for n in (a, b)])})["role"]
+            n = [int(v or 0) for v in db.execute(text(sql), {"i0": ids[0], "i1": ids[1]}).one()]
+        return {"role": role_of([n[:2], n[2:]])}
+    return cached_run(db, {"kind": "compare_page_role", "a": a, "b": b, "fmt": fmt}, run)["role"]
 
 
 def get_page(db, a: str, b: str, fmt: str = "T20", role: Optional[str] = None, scope: str = "strong", since: int = 2024) -> Dict[str, Any]:
     from services.page_builds import get_or_build
 
-    role = role or settle(db, a.strip(), b.strip(), fmt, since)
+    role = role or settle(db, a.strip(), b.strip(), fmt)
     key = {"kind": "compare_page", "v": VERSION, "a": a.strip(), "b": b.strip(), "fmt": fmt, "role": role, "scope": "all" if fmt == "TEST" else scope, "since": since}
     return get_or_build(db, key, lambda s: build(s, key["a"], key["b"], fmt, role, key["scope"], since), patience=9)
 
