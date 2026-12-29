@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Literal, Optional
 from database import get_session
 from services.recent_matches import get_recent_matches_by_league_service, get_recent_matches_discover_service
 
@@ -77,13 +77,14 @@ def get_recent_matches_discover(
 
 @router.get("/browse")
 def browse_matches(
-    competition: str = Query("all", description="all, T20I, ODI, Test, or a league"),
+    competition: str = Query("all", description="all, main (internationals and the big leagues), T20I, ODI, Test, or a league"),
     team: Optional[str] = Query(None, description="A side, either team1 or team2"),
     opponent: Optional[str] = Query(None, description="The other side, for head-to-heads"),
     year: Optional[int] = Query(None, ge=2000, le=2100),
     month_day: Optional[str] = Query(None, description="MM-DD: this calendar day in every year (on this day)"),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
+    sort: Literal["latest", "comebacks"] = Query("latest", description="comebacks: won from the worst position first (T20s since 2015)"),
     limit: int = Query(24, ge=1, le=48),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_session),
@@ -93,6 +94,6 @@ def browse_matches(
 
     try:
         return browse(db, competition=competition, team=team, opponent=opponent, year=year, month_day=month_day,
-                      date_from=date_from, date_to=date_to, limit=limit, offset=offset)
+                      date_from=date_from, date_to=date_to, limit=limit, offset=offset, sort=sort)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

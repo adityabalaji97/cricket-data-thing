@@ -583,6 +583,10 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 ### 2026-12-29 — The menu as pictures (Claude Code) — on branch `menu-tiles`, NOT live
 
 - `components/nav/MenuTiles.jsx` and `tilePictures.jsx`: every page outside the bottom bar as a drawing and its name, three across, nothing to scroll at 360 px. One component for the phone's "More" sheet and the desktop drawer, in the look (light or dark) chosen on the new pages. The groups (Explore, Compare, Play) are gone; the order is `NAV_ITEMS`. A new page needs a drawing (tested).
+### 2026-12-29 — Scorecards list in the new look, and the biggest comebacks (Claude Code) — on branch `scorecards-look`, NOT live
+
+- `/scorecards` is `pages/ScorecardList.jsx` (was `scorecard/ScorecardsBrowse.jsx`; old addresses still work). A card a match: scores, a picture (`look/matchRow.js`: the winner's chance ball by ball in T20s since 2015, else runs as bars), result, most Impact. Opens on internationals and the big leagues (`competition=main`); `competition=all` has every match.
+- `?sort=comebacks`: the winner's lowest chance in the chase, before the last ball, under 25%, worst first (`match_browse._comebacks`, cached for the day, warmed by `scripts/warm_pages.py`). Under 1% they go by how long the side was behind (sides win from under 0.5% about twice as often as the model says). Left out: shortened chases (the model takes them to be 20 overs) and wins whose line never gets back over half (a gap in the feed). Ties now say who won the super over.
 
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 
