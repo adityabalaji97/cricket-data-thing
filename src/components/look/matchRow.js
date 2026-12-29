@@ -2,7 +2,7 @@ import { clamp, svg } from './kit';
 
 /** One match of the scorecards list: its picture. A T20 since 2015 has the winner's chance ball by ball; any other match its runs, innings by innings. */
 const f1 = (v) => v.toFixed(1);
-export const percent = (p) => (p < 0.0095 ? `${Math.max(0.1, p * 100).toFixed(1)}%` : `${Math.round(p * 100)}%`);
+export const percent = (p) => (p < 0.01 ? 'under 1%' : `${Math.round(p * 100)}%`); // the model can't tell 0.1% from 0.5%
 
 /** The winner's chance: over the middle line they were ahead. A win from under 25% has its lowest point marked. */
 export const chanceLine = (c) => {

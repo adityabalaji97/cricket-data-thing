@@ -15,7 +15,7 @@ test('the heading says what the filters say', () => {
 test('a comeback is a win from under 25%', () => {
   const c = { points: [[0, 0.5], [0.5, 0.2], [0.98, 0.0011], [1, 1]], low: 0.0011, low_at: 0.98, over: 19 };
   expect(comeback(c)).toBe(true); expect(comeback({ ...c, low: 0.3 })).toBe(false); expect(comeback(null)).toBe(false);
-  expect(percent(0.0011)).toBe('0.1%'); expect(percent(0.0118)).toBe('1%');
+  expect(percent(0.0011)).toBe('under 1%'); expect(percent(0.0118)).toBe('1%');
   expect(chanceLine(c)).toContain('<circle'); expect(chanceLine({ ...c, low: 0.4 })).not.toContain('<circle');
 });
 

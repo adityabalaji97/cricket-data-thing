@@ -31,8 +31,8 @@ def test_the_winners_chance_and_its_lowest_point():
 
     from services.match_browse import chances
 
-    def ball(inns, over, bat, wp):
-        return N(p_match="1", inns=inns, over=over, team_bat=bat, wp=wp)
+    def ball(inns, over, bat, wp, cut=False):
+        return N(p_match="1", inns=inns, over=over, team_bat=bat, wp=wp, cut=cut)
 
     class DB:
         def __init__(self, balls):
@@ -44,5 +44,6 @@ def test_the_winners_chance_and_its_lowest_point():
     balls = [ball(1, 0, "A", 0.5), ball(1, 1, "A", 0.9), ball(2, 0, "B", 0.4), ball(2, 18, "B", 0.99), ball(2, 19, "B", 0.0)]
     c = chances(DB(balls), {"1": "A"})["1"]
     assert (c["low"], c["over"], c["points"][-1][1]) == (0.01, 19, 1.0)  # B were 99% to win it
+    assert chances(DB(balls[:-1] + [ball(2, 6, "B", 0.0, True)]), {"1": "A"}) == {}  # a shortened chase
     # The winning ball missing from the feed: no line at all, rather than a win from nothing.
     assert chances(DB(balls[:-1]), {"1": "A"}) == {}

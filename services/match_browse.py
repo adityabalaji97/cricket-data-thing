@@ -112,7 +112,8 @@ def chances(db: Session, winners: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
     if not winners:
         return {}
     rows = db.execute(text("""
-        SELECT dd.p_match, dd.inns, dd.over, dd.team_bat, bm.wp_after AS wp
+        SELECT dd.p_match, dd.inns, dd.over, dd.team_bat, bm.wp_after AS wp,
+               dd.inns = 2 AND COALESCE(dd.max_balls::text, '') NOT IN ('', '0', '120') AS cut
         FROM delivery_details dd JOIN ball_metrics bm ON bm.delivery_id = dd.id
         WHERE dd.p_match = ANY(:ids) AND dd.inns IN (1, 2) AND bm.wp_after IS NOT NULL
         ORDER BY dd.p_match, dd.inns, dd.over, dd.ball, dd.id
@@ -126,7 +127,8 @@ def chances(db: Session, winners: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
             continue
         line = [float(b.wp) if b.team_bat == winners[match] else 1 - float(b.wp) for b in balls]
         chase = [i for i, b in enumerate(balls[:-1]) if b.inns == 2]  # the way back, so not the first innings or the last ball
-        if not chase or line[-1] < 0.5:  # the winning ball is missing from the feed
+        # No line for a shortened chase (the model takes it to be 20 overs) or where the winning ball is missing from the feed.
+        if not chase or line[-1] < 0.5 or any(b.cut for b in balls):
             continue
         at = min(chase, key=line.__getitem__)
         step = max(1, len(line) / (POINTS - 1))
@@ -144,14 +146,16 @@ def _comebacks(db: Session, where: str, params: Dict[str, Any]) -> List[str]:
         , chase AS (
             SELECT s.id, CASE WHEN dd.team_bat = s.winner THEN bm.wp_after ELSE 1 - bm.wp_after END AS wp,
                    ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY dd.over DESC, dd.ball DESC, dd.id DESC) AS from_end,
-                   s.winner IN (dd.team_bat, dd.team_bowl) AS ours
+                   s.winner IN (dd.team_bat, dd.team_bowl) AS ours, COALESCE(dd.max_balls::text, '') NOT IN ('', '0', '120') AS cut
             FROM scope s JOIN delivery_details dd ON dd.p_match = s.id AND dd.inns = 2 JOIN ball_metrics bm ON bm.delivery_id = dd.id
             WHERE bm.wp_after IS NOT NULL
+        ), games AS (
+            SELECT id, MIN(wp) FILTER (WHERE from_end > 1) AS low, COUNT(*) FILTER (WHERE wp < 0.5) AS behind FROM chase GROUP BY id
+            -- The win model takes a chase to be 20 overs, so not a shortened one; and a win the line never reaches is a gap in the feed.
+            HAVING BOOL_AND(ours) AND NOT BOOL_OR(cut) AND MIN(wp) FILTER (WHERE from_end > 1) < 0.25 AND MAX(wp) FILTER (WHERE from_end = 1) >= 0.5
         )
-        -- A chance of exactly nothing, or a win the line never reaches, is a gap in the feed (a shortened chase, a lost ball).
-        SELECT id, MIN(wp) FILTER (WHERE from_end > 1) AS low FROM chase GROUP BY id
-        HAVING BOOL_AND(ours) AND MIN(wp) FILTER (WHERE from_end > 1) BETWEEN 0.0001 AND 0.25 AND MAX(wp) FILTER (WHERE from_end = 1) >= 0.5
-        ORDER BY low, id LIMIT :deep
+        -- Under 1% the model can't tell one lost cause from another: those go by how long they were behind.
+        SELECT id FROM games ORDER BY GREATEST(low, 0.01), behind DESC, id LIMIT :deep
     """), {**params, "deep": COMEBACKS}).all()
     return [str(r.id) for r in rows]
 
@@ -166,7 +170,7 @@ def browse(db: Session, competition: str = "all", team: Optional[str] = None, op
     if sort == "comebacks":
         from services.query_cache import cached_run
 
-        key = {"kind": "comebacks", "v": 2, **{k: v for k, v in params.items() if k != "international_teams"}}
+        key = {"kind": "comebacks", "v": 3, **{k: v for k, v in params.items() if k != "international_teams"}}
         ids = cached_run(db, key, lambda: {"ids": _comebacks(db, where, params)})["ids"]
         total = len(ids)
         where, params = "m.id = ANY(:ids)", {"ids": ids[offset:offset + limit]}

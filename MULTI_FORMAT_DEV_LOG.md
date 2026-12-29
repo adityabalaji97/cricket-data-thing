@@ -568,7 +568,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 ### 2026-12-29 — Scorecards list in the new look, and the biggest comebacks (Claude Code) — on branch `scorecards-look`, NOT live
 
 - `/scorecards` is `pages/ScorecardList.jsx` (was `scorecard/ScorecardsBrowse.jsx`; old addresses still work). A card a match: scores, a picture (`look/matchRow.js`: the winner's chance ball by ball in T20s since 2015, else runs as bars), result, most Impact. Opens on internationals and the big leagues (`competition=main`); `competition=all` has every match.
-- `?sort=comebacks`: the winner's lowest chance in the chase, before the last ball, under 25%, worst first (`match_browse._comebacks`, cached for the day, warmed by `scripts/warm_pages.py`). A chance under 0.01%, or a win whose line never gets back over half, is a gap in the feed and left out.
+- `?sort=comebacks`: the winner's lowest chance in the chase, before the last ball, under 25%, worst first (`match_browse._comebacks`, cached for the day, warmed by `scripts/warm_pages.py`). Under 1% they go by how long the side was behind (sides win from under 0.5% about twice as often as the model says). Left out: shortened chases (the model takes them to be 20 overs) and wins whose line never gets back over half (a gap in the feed). Ties now say who won the super over.
 
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 

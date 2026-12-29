@@ -43,7 +43,7 @@ export const Match = ({ m, showComp }) => {
         <div className="hs-pic" dangerouslySetInnerHTML={{ __html: c ? chanceLine(c) : s.length ? runBars(s.slice(0, 2), won) : '' }} />
       </div>
       <div className="hs-game-say">
-        <span className={comeback(c) ? 'own' : ''}>{(m.result_text || '').replace(/by 1 (run|wicket)s/, 'by 1 $1')}</span>
+        <span className={comeback(c) ? 'own' : ''}>{m.result_text}</span>
         {comeback(c) && <em>{`from ${percent(c.low)} in the ${ordinal(c.over)} over`}</em>}
         {m.top && <span className="who">{m.top.name} <b>{m.top.impact > 0 ? '+' : '−'}{Math.abs(m.top.impact).toFixed(0)}</b></span>}
       </div>
