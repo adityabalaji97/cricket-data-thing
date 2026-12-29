@@ -253,7 +253,7 @@ def matchup_page(response: Response, ask=Depends(_ask), db: Session = Depends(ge
 def compare_page(
     response: Response,
     a: str = Query(..., min_length=2, max_length=80), b: str = Query(..., min_length=2, max_length=80),
-    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"), role: Literal["bat", "bowl"] = Query(default="bat"),
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"), role: Optional[Literal["bat", "bowl"]] = Query(default=None, description="Left out: bowling for two who bowl more than they bat"),
     scope: str = Query(default="strong", max_length=60, description="'strong' sides, 'all', or a T20 competition"),
     since: Optional[int] = Query(default=None, ge=2015, le=2100, description="First year"),
     db: Session = Depends(get_session),

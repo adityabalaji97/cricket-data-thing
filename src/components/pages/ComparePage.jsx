@@ -23,21 +23,23 @@ const EXAMPLES = [
   ['Two bowlers', [['Jasprit Bumrah', 'Rashid Khan', { role: 'bowl' }], ['Pat Cummins', 'Jasprit Bumrah', { role: 'bowl', format: 'TEST' }]]],
   ['Two all-rounders', [['Ravindra Jadeja', 'Axar Patel', { role: 'bowl' }]]],
 ];
-export const compareHref = (q) => { const p = new URLSearchParams(); ['a', 'b', 'format', 'role', 'in', 'since'].forEach((k) => { if (q[k] && !(k === 'format' && q[k] === 'T20') && !(k === 'role' && q[k] === 'bat')) p.set(k, q[k]); }); const s = p.toString(); return `/compare${s ? `?${s}` : ''}`; };
+export const compareHref = (q) => { const p = new URLSearchParams(); ['a', 'b', 'format', 'role', 'in', 'since'].forEach((k) => { if (q[k] && !(k === 'format' && q[k] === 'T20')) p.set(k, q[k]); }); const s = p.toString(); return `/compare${s ? `?${s}` : ''}`; };
 
 const Word = ({ label, value, options, onChange }) => <select className="hs-word" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>;
 
 const ComparePage = () => {
   const { search } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook(); const [sharing, setSharing] = useState(null); const [who, setWho] = useState(null);
   const q = useMemo(() => { const p = new URLSearchParams(search); const o = {}; ['a', 'b', 'format', 'role', 'in', 'since', 'tab', 'bat', 'bowl'].forEach((k) => { if (p.get(k)) o[k] = p.get(k); }); o.format = ['ODI', 'TEST'].includes(o.format) ? o.format : 'T20'; return o; }, [search]);
-  const { a, b, format } = q; const t20 = format === 'T20'; const start = t20 ? String(new Date().getFullYear() - 2) : '2015'; /* as default_since on the server */ const role = q.role === 'bowl' ? 'bowl' : 'bat'; const since = q.since || start; const where = format === 'TEST' ? 'all' : q.in || 'strong'; const both = Boolean(a && b);
-  const { status, data: d } = usePageData(both ? '/compare-page' : null, both ? new URLSearchParams({ a, b, format, role, scope: where, since }).toString() : '');
+  const { a, b, format } = q; const t20 = format === 'T20'; const start = t20 ? String(new Date().getFullYear() - 2) : '2015'; /* as default_since on the server */ const asked = ['bat', 'bowl'].includes(q.role) ? q.role : null; const since = q.since || start; const where = format === 'TEST' ? 'all' : q.in || 'strong'; const both = Boolean(a && b);
+  const { status, data: d } = usePageData(both ? '/compare-page' : null, both ? new URLSearchParams({ a, b, format, ...(asked ? { role: asked } : {}), scope: where, since }).toString() : '');
+  const role = asked || d?.role || 'bat'; // the server's choice, unless the address says
+  const [A, B] = both && status === 'ready' && d.names ? d.names : [a, b];
   const to = useCallback((patch) => {
     const next = { ...q, ...patch }; if (next.a && next.a === next.b) { if (patch.a) next.b = q.a; else next.a = q.b; } /* the other one picked: they change places */
     setWho(null); navigate(compareHref(next));
   }, [q, navigate]);
-  const cards = useMemo(() => (both && status === 'ready' ? compareCards(d) : []), [both, status, d]); const title = both ? `${a} or ${b}?` : 'Compare two players';
-  useEffect(() => { document.title = `${both ? `${a} v ${b}` : 'Compare'} · Hindsight`; }, [a, b, both]);
+  const cards = useMemo(() => (both && status === 'ready' ? compareCards(d) : []), [both, status, d]); const title = both ? `${A} or ${B}?` : 'Compare two players';
+  useEffect(() => { document.title = `${both ? `${A} v ${B}` : 'Compare'} · Hindsight`; }, [A, B, both]);
   if (q.tab === 'matchup') return <Navigate to={matchupHref({ format, bat: q.bat, bowl: q.bowl })} replace />;
 
   const other = who === 'a' ? 'b' : 'a'; const near = (both && status === 'ready' && d.like?.[other] ? d.like[other] : []).map(([n, v]) => [n, figure(d, v)]);
@@ -47,7 +49,7 @@ const ComparePage = () => {
       <div className="hs-page">
         <div className="hs-top">
           <h1 className="hs-q">
-            {both || a || b ? <><button type="button" className="p1" aria-label={`${a || 'First player'}. Change`} onClick={() => setWho('a')}>{a || 'Someone'}</button> or <button type="button" className="p2" aria-label={`${b || 'Second player'}. Change`} onClick={() => setWho('b')}>{b || 'someone else'}</button>?</> : title}
+            {both || a || b ? <><button type="button" className="p1" aria-label={`${A || 'First player'}. Change`} onClick={() => setWho('a')}>{A || 'Someone'}</button> or <button type="button" className="p2" aria-label={`${B || 'Second player'}. Change`} onClick={() => setWho('b')}>{B || 'someone else'}</button>?</> : title}
           </h1>
           <div>
             <LookSwitch look={look} flip={flip} />
@@ -72,11 +74,11 @@ const ComparePage = () => {
         {both && (status === 'error' || status === 'empty') && <p className="hs-msg">This couldn’t load just now. Try again shortly.</p>}
         {both && status === 'ready' && d.missing && <div className="hs-msg"><p>{d.missing.join(' and ')} {d.missing.length > 1 ? 'have' : 'has'} hardly {role === 'bat' ? 'batted' : 'bowled'} in this.</p><div className="hs-acts"><button type="button" className="hs-btn" onClick={() => to({ role: role === 'bat' ? 'bowl' : 'bat' })}>{role === 'bat' ? 'Bowling' : 'Batting'}</button>{where !== 'all' && <button type="button" className="hs-btn" onClick={() => to({ in: 'all', since: '2015' })}>Everything since 2015</button>}</div></div>}
         {cards.length > 0 && <Stack>{cards.map((c) => <Card key={search + c.id} card={c} onShare={setSharing} />)}</Stack>}
-        {both && <div className="hs-acts">{[a, b].map((n) => <Link key={n} className="hs-btn" to={playerHref(n, { fmt: format })}>{n}</Link>)}{status === 'ready' && d.both && [[a, b, N[0], N[1]], [b, a, N[1], N[0]]].map(([x, y, m, n]) => <Link key={x} className="hs-btn" to={matchupHref({ format, bat: x, bowl: y })}>{m} facing {n}</Link>)}</div>}
+        {both && <div className="hs-acts">{[A, B].map((n) => <Link key={n} className="hs-btn" to={playerHref(n, { fmt: format })}>{n}</Link>)}{status === 'ready' && d.both && [[a, b, N[0], N[1]], [b, a, N[1], N[0]]].map(([x, y, m, n]) => <Link key={x} className="hs-btn" to={matchupHref({ format, bat: x, bowl: y })}>{m} facing {n}</Link>)}</div>}
         <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet{t20 && <><br />Metrics: Himanish Ganjoo’s T20 Primer</>}</div>
       </div>
       {who && <WhoSheet title={who === 'a' ? 'First player' : 'Second player'} now={q[who]} near={near} nearTitle={`${{ T20: 'Impact', ODI: role === 'bat' ? 'Strike rate' : 'Economy', TEST: 'Average' }[format]} closest to ${other === 'a' ? N[0] : N[1]}`} look={look} onPick={(n) => { if (!both && who === 'a' && !b) { navigate(compareHref({ ...q, a: n })); setWho('b'); /* straight on to the second */ } else to({ [who]: n }); }} onClose={() => setWho(null)} />}
-      {sharing && <ShareSheet card={sharing} name={`${a} v ${b}: ${[role === 'bat' ? 'batting' : 'bowling', FORMATS.find((f) => f[0] === format)[1], where === 'strong' ? 'v strong sides' : where === 'all' ? '' : where, `since ${since}`].filter(Boolean).join(', ')}`} look={look} kind="compare_card" link={window.location.href.split('#')[0]} onClose={() => setSharing(null)} />}
+      {sharing && <ShareSheet card={sharing} name={`${A} v ${B}: ${[role === 'bat' ? 'batting' : 'bowling', FORMATS.find((f) => f[0] === format)[1], where === 'strong' ? 'v strong sides' : where === 'all' ? '' : where, `since ${since}`].filter(Boolean).join(', ')}`} look={look} kind="compare_card" link={window.location.href.split('#')[0]} onClose={() => setSharing(null)} />}
     </div>
   );
 };
