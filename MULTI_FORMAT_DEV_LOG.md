@@ -568,7 +568,8 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 ### 2026-12-29 — Fielding in the new look, by competition (Claude Code) — on branch `fielding-look`, NOT live
 
 - `/fielding?in=` one competition (the IPL first): `pages/FieldingPage.jsx`, `look/fieldingCards.js`, `GET /fielding/boards?in=` (`services/fielding.boards`). Most catches, catches a match, run-outs, keepers; the best behind the bat, in the infield and in the deep; one fielder's map (`?player=`, tap a name); where catches go in each format. Old `?format=` and `?league=` links work.
-- A rate needs a quarter of the tenth-busiest fielder's matches. In T20s someone with 40% of his catches behind the bat counts as a keeper; in ODIs he needs a stumping too.
+- A rate needs a quarter of the tenth-busiest fielder's matches. Keepers, part-time too, by `is_keeper` (stumpings and the share of catches behind the bat), on the player's own card as well.
+- Each board starts in the first year from which 87% of matches name their fielders (Tests 2007, ODIs 2006), as early years are patchy: Dravid has 96 of his 210 Test catches here. T20Is and ODIs rank full members' players.
 
 ### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 

@@ -34,17 +34,17 @@ const FORMATS = { TEST: 'Tests', ODI: 'ODIs', T20: 'All T20s' };
 
 /** cards(boards, {word, open, onPick, fielder, formats}) */
 export const fieldingCards = (d, { word, open, onPick, fielder, formats = [] }) => {
-  const source = `Cricsheet names the fielders in ${d.coverage}% of our matches here. Catches as a substitute aren’t counted.`;
+  const source = `Counted from ${d.since}, where our record of fielders becomes steady: they are named in ${d.coverage}% of matches since. Catches before that, or in the rest, aren’t in these totals, nor are any taken as a substitute.${['T20I', 'ODI'].includes(d.in) ? ' Full members’ players only, against anyone.' : ''}`;
   const plural = (n, one) => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 'es'}`;
   const view = (name, list, v, show, sub, note, colour) => ({ name, note, svg: ladder(list.map((r) => ({ player: r.player, v: v(r), text: show(r), sub: sub(r) })), open, colour),
     hits: { from: 0, to: 1, items: list.map((r) => ({ label: `Where ${r.player} takes catches`, onClick: () => onPick(r.player) })) } });
   const a = (r) => `${r.per_match.toFixed(2)} a match`; const m = (r) => plural(r.matches, 'match');
   const out = [{
-    id: 'most', title: 'Who catches most?', sample: `since ${d.since}`, about: { what: source, method: 'Keepers are listed apart: five stumpings, two catches a match, or (in T20s and ODIs) mostly catches behind the bat.' },
+    id: 'most', title: `Who catches most since ${d.since}?`, sample: d.coverage < 100 ? `fielders named in ${d.coverage}% of matches` : 'every match', about: { what: source, method: 'Keepers, part-time ones too, are listed apart: by their stumpings and by how many of their catches were behind the bat.' },
     views: [
       view('Catches', d.catches, (r) => r.catches, (r) => r.catches, a, `most catches in ${word}`),
       ...(d.rate.length > 2 ? [view('A match', d.rate, (r) => r.per_match, (r) => r.per_match.toFixed(2), m, `${d.least}+ matches`)] : []),
-      ...(d.run_outs[0]?.run_outs ? [view('Run-outs', d.run_outs, (r) => r.run_outs, (r) => r.run_outs, (r) => (r.direct ? `${r.direct} on their own` : m(r)), 'thrown or helped with')] : []),
+      ...(d.run_outs[0]?.run_outs ? [view('Run-outs', d.run_outs, (r) => r.run_outs, (r) => r.run_outs, (r) => `${r.direct} direct`, 'direct hits and assists')] : []),
       ...(d.keepers.length > 2 ? [view('Keepers', d.keepers, (r) => r.catches + r.stumpings, (r) => r.catches + r.stumpings, (r) => `${r.catches} ct, ${r.stumpings} st`, 'catches and stumpings')] : []),
     ],
   }];
@@ -52,7 +52,7 @@ export const fieldingCards = (d, { word, open, onPick, fielder, formats = [] }) 
     about: { what: 'A dot is a catch, bigger where there were more. The dashed ring is about where the infield ends.', method: 'Only catches with a recorded spot: T20s from 2015, ODIs and Tests from 2005.' } });
   const best = PARTS.filter(([k]) => d.where[k]?.length > 2);
   if (best.length) out.push({ id: 'parts', start: d.format === 'TEST' ? 1 : best.length - 1, /* in Tests, behind the bat is the list above again */ title: 'Who’s best where?', sample: 'catches with a recorded spot', about: { what: source, method: 'Behind the bat is slips, gully and the finer catches; the infield is within the ring; the rest is deep. Keepers are left out.' },
-    views: best.map(([k, name, c]) => view(k === 'behind' ? 'Behind the bat' : k === 'infield' ? 'Infield' : 'Deep', d.where[k], (r) => r.n, (r) => r.n, (r) => `${(r.n / r.matches).toFixed(2)} a match`, `most catches ${k === 'infield' ? 'in the infield' : k === 'deep' ? 'in the deep' : name}`, c)) });
+    views: best.map(([k, name, c]) => view(k === 'behind' ? 'Behind the bat' : k === 'infield' ? 'Infield' : 'Deep', d.where[k], (r) => r.n, (r) => r.n, (r) => `${(r.n / r.matches).toFixed(2)} a match`, k === 'behind' ? 'slips and gully included' : `most catches in the ${name}`, c)) });
   if (d.share) out.push({ id: 'share', title: 'Where do catches go?', keys: PARTS.map(([, name, c]) => ({ name, mark: `part-${c}` })), note: 'every catch, keepers’ too', sample: `${d.spots.toLocaleString('en-GB')} in ${word}`,
     svg: shares([[word.replace(/^the /, 'The '), d.share, true], ...formats.filter((f) => !(f.format === d.in)).map((f) => [FORMATS[f.format], f])]) });
   return out;
