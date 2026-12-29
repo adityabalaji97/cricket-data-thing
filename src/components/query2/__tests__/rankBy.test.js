@@ -1,4 +1,4 @@
-import { askedOrder, choices, dropFloor, forMeasure, isRanking, namedMeasure, rankFor, usualMeasure } from '../rankBy';
+import { askedOrder, cantRank, choices, fullMembers, speedMark, dropFloor, forMeasure, isRanking, namedMeasure, rankFor, usualMeasure } from '../rankBy';
 import { MEASURES, shapeAnswer } from '../answerShape';
 
 const IPL = { leagues: ['IPL'] };
@@ -9,6 +9,7 @@ test('the measure a question names, without its conditions', () => {
     'Highest impact per inning in T20I from 2016 min 15 innings': 'impact_per_innings', 'Best economy at the death, 300+ balls': 'economy',
     'Best control % for ODI batters with avg 40+, strike rate 90+ and minimum 1000 balls': 'control_percentage', 'MOST RUNS IN IPL SINCE 2024': 'runs',
     'Most runs minimum 400': 'runs', 'Highest individual score in the IPL': 'highest', 'most dot balls': 'dots',
+    'fastest century in the IPL': 'strike_rate', 'slowest scorers in the powerplay': 'strike_rate', 'most 50+ scores in ODIs': 'fifty_plus', 'Wins added per match': 'wpa_per_innings', 'lowest totals in the IPL': 'runs',
     'Dot ball % in the powerplay': 'dot_percentage', 'Highest batting impact since 2015 minimum 1500 runs': 'impact',
   };
   Object.entries(says).forEach(([q, m]) => expect([q, namedMeasure(q)]).toEqual([q, m]));
@@ -28,6 +29,13 @@ test('which end comes first', () => {
   expect(rankFor(['bowler'], IPL, 'economy', null, 'bowl')).toEqual({ by: 'economy', order: 'asc' });
   expect(askedOrder('most sixes conceded', 'sixes', 'bowl')).toBe('desc');
   expect(askedOrder('worst strike rate at the death', 'strike_rate', 'bat')).toBe('asc');
+  expect(askedOrder('worst death bowlers in IPL', 'impact', 'bowl')).toBe('asc');
+  expect(askedOrder('highest strike rate bowlers', 'balls_per_dismissal', 'bowl')).toBe('asc');
+  expect(speedMark('fastest hundred in the IPL').minRuns).toBe(100);
+  expect(speedMark('slowest half-centuries').minRuns).toBe(50);
+  expect(cantRank('most ducks in the IPL')).toMatch(/Ducks/);
+  expect(cantRank('Fastest to 5000 runs in ODIs')).toBeTruthy();
+  expect(cantRank('Most sixes in the IPL')).toBeNull();
 });
 
 test('what is a ranking, and its usual measure', () => {
@@ -38,8 +46,17 @@ test('what is a ranking, and its usual measure', () => {
   expect(isRanking(['batter', 'line', 'length'], { batters: ['Dewald Brevis'] })).toBe(false);
   expect(usualMeasure(['bowler'], IPL, 'bowl', 'T20')).toBe('impact');
   expect(usualMeasure(['batter'], { batters: ['A', 'B'] }, 'bat', 'T20')).toBe('impact_per_100');
+  expect(usualMeasure(['batter'], { batters: ['A', 'B', 'C', 'D'] }, 'bat', 'T20')).toBe('impact');
   expect(usualMeasure(['batter'], {}, 'bat', 'ODI')).toBe('average');
   expect(usualMeasure(['batter'], { leagues: ["Men's Hundred"] }, 'bat', 'T20')).toBeNull();
+});
+
+test('full members on ODI rates, everyone on totals, and never over a filter', () => {
+  expect(fullMembers({ by: 'average' }, ['batter'], {}, 'bat', 'ODI')).toBe('batting_teams');
+  expect(fullMembers({ by: 'economy' }, ['bowler'], {}, 'bowl', 'ODI')).toBe('bowling_teams');
+  expect(fullMembers({ by: 'runs' }, ['batter'], {}, 'bat', 'ODI')).toBeNull();
+  expect(fullMembers({ by: 'average' }, ['batter'], { batting_teams: ['Nepal'] }, 'bat', 'ODI')).toBeNull();
+  expect(fullMembers({ by: 'strike_rate' }, ['batter'], IPL, 'bat', 'T20')).toBeNull();
 });
 
 test('most hundreds is by player, and a minimum nobody asked for is dropped', () => {

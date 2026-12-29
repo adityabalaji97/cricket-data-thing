@@ -641,7 +641,8 @@ def build_legacy_where_clause(
     partnership_players=None,
 ):
     """Build dynamic WHERE clause for legacy deliveries table."""
-    conditions = ["1=1"]
+    # Super overs (innings 3 on) aren't in anyone's record, and three matches are stored twice, the copy as "548352 2".
+    conditions = ["d.innings <= 2", "d.match_id NOT LIKE '% %'"]
     params = base_params.copy()
 
     # Venue filter

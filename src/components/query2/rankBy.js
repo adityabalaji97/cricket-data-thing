@@ -5,10 +5,10 @@ import { isCatchMap, fieldersOf } from './qbWords';
 
 export const PEOPLE = ['batter', 'bowler', 'partnership', 'non_striker'];
 const ENTITIES = [...PEOPLE, 'venue', 'batting_team', 'bowling_team'];
-export const PRIMER = ['impact', 'impact_per_100', 'impact_per_innings', 'raa', 'raa_per_100', 'waa', 'wpa'];
+export const PRIMER = ['wpa_per_innings', 'impact', 'impact_per_100', 'impact_per_innings', 'raa', 'raa_per_100', 'waa', 'wpa'];
 /** Totals: they add up, so they rank people and years but say little across categories. */
-export const COUNTS = ['runs', 'wickets', 'sixes', 'fours', 'boundaries', 'dots', 'balls', 'innings_count', 'hundreds', 'fifties', 'five_fors', 'highest'];
-const INNINGS_COUNTS = ['hundreds', 'fifties', 'five_fors'];
+export const COUNTS = ['runs', 'wickets', 'sixes', 'fours', 'boundaries', 'dots', 'balls', 'innings_count', 'hundreds', 'fifties', 'fifty_plus', 'five_fors', 'highest'];
+const INNINGS_COUNTS = ['hundreds', 'fifties', 'fifty_plus', 'five_fors'];
 
 // Conditions aren't the thing being ranked: "min 1000 balls", "avg 40+", "strike rate above 140", "4+ wickets", "minimum 1500 runs".
 const CONDITIONS = [
@@ -19,6 +19,9 @@ const CONDITIONS = [
 ];
 // First match wins, so the longer names come first.
 const WORDS = [
+  // Speed first: "fastest century" is a rate, not a count of centuries.
+  ['strike_rate', /\b(?:fastest|quickest|slowest)\s+(?:(?:to\s+)?scor|bat|inning|hundred|fift|centur|ton|player|half)\w*|\bscores?\s+(?:the\s+)?(?:fastest|quickest|slowest)\b/i],
+  ['wpa_per_innings', /(?:\bwpa\b|\bwins?\s+added\b)\s*(?:per|\/|an?|every)\s*(?:inning|match|game)/i],
   ['runs_per_innings', /\b(average|avg|mean)\s+(\w+\s+)?(score|total)s?\b|\b(score|total|runs)s?\s+(per|an?|each)\s+innings\b/i],
   ['wpa', /\bwpa\b|win\s+prob\w*\s+added|\bwins?\s+added\b/i],
   ['raa_per_100', /\braa\s*(?:per|\/|an?)\s*(?:100|hundred)/i],
@@ -32,7 +35,7 @@ const WORDS = [
   ['fifties', /\b(?:fifties|half[-\s]?centur(?:y|ies)|50s)\b/i],
   ['economy', /\beconom(?:y|ical)\b|\brunrate\b|\brun\s*rate\b|\bruns?\s+(?:per|an)\s+over\b|\b(?:cheapest|tightest|stingiest|expensive)\b/i],
   ['balls_per_dismissal', /\bballs\s+(?:per|a|an)\s+(?:wicket|dismissal|out)\b|\bbowling\s+strike\s*rate\b/i],
-  ['strike_rate', /\bstrike[-\s]*rates?\b|\bs\/?r\b|\bfastest\s+(?:scor|bat|inning|hundred|fift|centur)\w*|\bquickest\s+(?:scor|bat|inning)\w*|\bscores?\s+(?:the\s+)?(?:fastest|quickest)\b/i],
+  ['strike_rate', /\bstrike[-\s]*rates?\b|\bs\/?r\b/i],
   ['dot_percentage', /\bdot(?:\s*balls?)?\s*(?:%|percent\w*|rate)/i],
   ['dots', /\bdots?\b(?:\s+balls?)?/i],
   ['boundary_percentage', /\bboundary\s*(?:%|percent\w*|rate)/i],
@@ -45,13 +48,15 @@ const WORDS = [
   ['balls', /\bballs\s+(?:faced|bowled|played)\b/i],
   ['innings_count', /\b(?:most|fewest)\s+(?:innings|matches|games|appearances)\b/i],
   ['highest', /\b(?:highest|best|top)\s+(?:individual\s+)?scores?\b/i],
-  ['runs', /\bruns?\b|\brun[-\s]?scorers?\b|\bscorers?\b|\bscores?\b/i],
+  ['runs', /\bruns?\b|\btotals?\b|\brun[-\s]?scorers?\b|\bscorers?\b|\bscores?\b/i],
 ];
 
 const bare = (text) => CONDITIONS.reduce((t, r) => t.replace(r, ' '), text || '');
 
 /** The measure a question names, or null: "Most sixes in the IPL" is sixes. */
 export const namedMeasure = (text) => {
+  if (/\b(?:50|fifty)\s*(?:\+|-?\s*plus)\s*(?:scores?|knocks?|innings)\b/i.test(text || '')) return 'fifty_plus';
+  if (/\b(?:100|hundred)\s*(?:\+|-?\s*plus)\s*(?:scores?|knocks?|innings)\b/i.test(text || '')) return 'hundreds';
   const t = bare(text);
   const hit = WORDS.find(([, r]) => r.test(t));
   return hit ? hit[0] : null;
@@ -74,6 +79,8 @@ export const askedOrder = (text, key, persp) => {
   if (/\bworst\b|\bpoorest\b/.test(t)) return other;
   if (key === 'economy' && /\bexpensive\b/.test(t)) return /\bleast\s+expensive\b/.test(t) ? 'asc' : 'desc';
   if (key === 'economy' && /\beconomical|cheapest|tightest|stingiest\b/.test(t)) return /\bleast\s+economical\b/.test(t) ? 'desc' : 'asc';
+  // "Highest strike rate" for bowlers means the best one, which is the fewest balls a wicket.
+  if (key === 'balls_per_dismissal' && /strike/.test(t)) return /\blowest|slowest\b/.test(t) ? 'desc' : 'asc';
   if (/\b(?:lowest|fewest|least|smallest|slowest)\b/.test(t)) return 'asc';
   if (/\b(?:highest|most|biggest|largest|fastest|quickest)\b/.test(t)) return 'desc';
   return null;
@@ -106,7 +113,7 @@ export const usualMeasure = (groups, filters, persp, fmt) => {
   const g = groups || [];
   const person = g.some((k) => PEOPLE.includes(k) && open(k, filters));
   if (g.includes('match_id')) return persp === 'bowl' ? 'wickets' : 'runs';
-  if (person && hasImpact(filters, fmt)) return named(filters) ? 'impact_per_100' : 'impact';
+  if (person && hasImpact(filters, fmt)) return named(filters) && named(filters) <= 3 ? 'impact_per_100' : 'impact';
   if (person && ['ODI', 'TEST'].includes(fmt)) return 'average';
   return null;
 };
@@ -131,6 +138,33 @@ export const forMeasure = (filters, groupBy, measure) => {
 export const floorAsked = (text) => /\b\d[\d,]*\s*\+?\s*(?:balls?|deliveries)\b|\bmin(?:imum)?\.?\s+(?:of\s+)?\d|\bat\s*least\s+\d|\bqualif/i.test(text || '');
 export const dropFloor = (filters, question, groups) => (filters?.min_balls && question && !floorAsked(question) && isRanking(groups, filters, 'runs')
   ? { ...filters, min_balls: null } : filters);
+
+/** "Fastest century" is a list of innings: {groupBy, minRuns}, or null. */
+export const speedMark = (text) => {
+  const m = /\b(?:fastest|quickest|slowest)\b[^.]*?\b(centur\w*|hundreds?|tons?|half[-\s]?centur\w*|fift\w+)/i.exec(text || '');
+  return m ? { groupBy: ['match_id', 'innings', 'batter'], minRuns: /^(half|fift)/i.test(m[1]) ? 50 : 100 } : null;
+};
+
+/** What a question asks for that nothing here counts, to be said rather than quietly answered with something else. */
+export const cantRank = (text) => {
+  const t = text || '';
+  if (/\bducks?\b/i.test(t) && !/duckworth/i.test(t)) return 'Ducks aren’t counted here yet';
+  if (/\bmaidens?\b/i.test(t)) return 'Maidens aren’t counted here yet';
+  if (/\b(?:fastest|quickest)\s+(?:batters?\s+|bowlers?\s+)?to\s+(?:reach\s+)?\d/i.test(t)) return 'Who was quickest to a career mark isn’t counted here yet';
+  return null;
+};
+
+export const FULL_MEMBERS = ['India', 'Australia', 'England', 'West Indies', 'New Zealand', 'South Africa', 'Pakistan', 'Sri Lanka', 'Bangladesh', 'Afghanistan', 'Ireland', 'Zimbabwe'];
+/** ODIs and T20Is rank full members' players on rates (their own games in full, whoever they were against); totals take everyone.
+ * Returns the filter to add, or null. */
+export const fullMembers = (rank, groups, filters, persp, fmt) => {
+  const rate = rank && !(COUNTS.includes(rank.by) || ['impact', 'raa', 'waa', 'wpa'].includes(rank.by));
+  const internationals = fmt === 'ODI' || (fmt === 'T20' && (filters?.leagues || []).join() === 'T20I');
+  const free = !named(filters) && !['teams', 'batting_teams', 'bowling_teams', 'match_ids'].some((k) => (filters?.[k] || []).length)
+    && !(filters?.dimension_filters || []).some((d) => /country/.test(d));
+  if (!rate || !internationals || !free || !(groups || []).some((g) => PEOPLE.includes(g))) return null;
+  return persp === 'bowl' ? 'bowling_teams' : 'batting_teams';
+};
 
 /** What the "ranked by" menu offers. */
 export const choices = (groups, filters, persp, fmt) => {

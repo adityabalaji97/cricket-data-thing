@@ -110,7 +110,7 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
         <Sentence parts={answer.sentence} />
         {answer.type !== 'empty' && (
-          <IconButton aria-label="Share: link or graphic" onClick={(e) => setMenu(e.currentTarget)} sx={{ color: colors.textMed, mt: -0.75, mr: -1 }}>
+          <IconButton aria-label="Share: link or graphic" onClick={(e) => setMenu(e.currentTarget)} sx={{ color: colors.textMed, mt: -1, mr: -1.25, width: 44, height: 44 }}>
             <IosShareRoundedIcon fontSize="small" />
           </IconButton>
         )}
@@ -131,13 +131,13 @@ const AnswerCard = ({ answer, results, filters, groupBy, apiQueryString, isMobil
       {answer.type === 'ranked' && <Ranked rows={answer.rows} lowerBetter={lowerBetter} signed={Boolean(MEASURES[answer.measure]?.signed)} />}
       {answer.type !== 'ranked' && answer.rows?.length > 0 && <Rows rows={answer.rows} />}
       {answer.type !== 'empty' && (
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, color: colors.textLo, fontSize: 11.5 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, color: colors.textLo, fontSize: 11.5 }}>
           <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {answer.note || `${MEASURES[answer.measure].label}${lowerBetter ? ' · lower is better' : ''}`}
           </Box>
           {groupBy.length > 0 && answer.type !== 'catches' && (
             <Box component="button" type="button" onClick={() => setAllCols((v) => !v)}
-              sx={{ all: 'unset', cursor: 'pointer', color: colors.accent, whiteSpace: 'nowrap' }}>
+              sx={{ all: 'unset', cursor: 'pointer', color: colors.accent, whiteSpace: 'nowrap', minHeight: 44, my: -1.5, display: 'inline-flex', alignItems: 'center' }}>
               {allCols ? 'Hide columns' : 'All columns ›'}
             </Box>
           )}

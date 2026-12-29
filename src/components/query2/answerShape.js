@@ -39,6 +39,8 @@ export const MEASURES = {
   balls: { label: 'Balls', short: 'balls', one: 'ball', format: 'int', better: 'higher' },
   innings_count: { label: 'Innings', short: 'innings', one: 'innings', format: 'int', better: 'higher' },
   hundreds: { label: 'Hundreds', short: 'hundreds', one: 'hundred', format: 'int', better: 'higher' },
+  fifty_plus: { label: 'Scores of 50 or more', short: 'scores of 50+', one: 'score of 50+', format: 'int', better: 'higher' },
+  wpa_per_innings: { label: 'WPA an innings', short: 'WPA an innings', format: 'signed2', better: 'higher', signed: true },
   fifties: { label: 'Fifties', short: 'fifties', one: 'fifty', format: 'int', better: 'higher' },
   five_fors: { label: 'Five-wicket hauls', short: 'five-wicket hauls', one: 'five-wicket haul', format: 'int', better: 'higher' },
   highest: { label: 'Highest score', short: 'highest score', format: 'int', better: 'higher' },
@@ -63,6 +65,7 @@ export const fmtValue = (v, format) => {
 const economy = (r) => (r.economy != null ? Number(r.economy) : r.balls ? (6 * r.runs) / r.balls : null);
 const perInnings = (r) => (r.innings_count ? Number(r.runs || 0) / Number(r.innings_count) : null);
 export const metricOf = (r, key) => (key === 'economy' ? economy(r) : key === 'catches' ? Number(r.wickets || 0) : key === 'runs_per_innings' ? perInnings(r)
+  : key === 'wpa_per_innings' ? (r.wpa != null && r.innings_count ? Number(r.wpa) / Number(r.innings_count) : null)
   : r[key] != null ? Number(r[key]) : null);
 
 /** A row's measure to 2 places, or null: a batter never out has no average (Kohli in Tests by line and length, which
@@ -206,6 +209,7 @@ const rankedDetail = (r, g, persp, mKey) => {
   }
   if (mKey === 'hundreds') return `${n(r.innings_count)} innings · ${r.fifties} fifties`;
   if (mKey === 'fifties') return `${n(r.innings_count)} innings · ${r.hundreds} hundreds`;
+  if (mKey === 'fifty_plus') return `${n(r.innings_count)} innings · ${r.hundreds} hundreds`;
   if (mKey === 'highest') return `${n(r.innings_count)} innings · ${n(r.runs)} runs`;
   if (mKey === 'five_fors') return `${n(r.innings_count)} innings · ${n(r.wickets)} wkts`;
   if (mKey === 'runs') return `${n(r.balls)} balls · SR ${Math.round(r.strike_rate || 0)}`;
@@ -214,8 +218,10 @@ const rankedDetail = (r, g, persp, mKey) => {
 };
 const lastName = (label) => { const [who, ...rest] = label.split(' · '); return [who.replace(/\s*\(.*\)$/, '').split(' ').slice(-1)[0], ...rest].join(', '); };
 
+// The first full year of ball-by-ball data: a record before it is only partly here (Muralidaran's five-fors).
+const SINCE = { ODI: 2000, TEST: 2000 };
 /** The ranked list. `rank` is what the server ranked by: {by, order, min_balls}; `total` how many it ranked. */
-const rankedAnswer = (all, g, persp, mKey, filters, rank, total) => {
+const rankedAnswer = (all, g, persp, mKey, filters, rank, total, fmt) => {
   const M = MEASURES[mKey];
   const S = (t, b = false) => [t, b];
   const lower = lowerIsBetter(mKey, persp);
@@ -248,7 +254,7 @@ const rankedAnswer = (all, g, persp, mKey, filters, rank, total) => {
     type: 'ranked', measure: mKey, order: asc ? 'asc' : 'desc', lower, sentence,
     rows: rows.slice(0, RANK_LIST).map((r, i) => ({ rank: i + 1, label: name(r), detail: rankedDetail(r, g, persp, mKey), value: val(r), num: metricOf(r, mKey), row: r })),
     minBalls: rank?.min_balls || null,
-    note: `${n.toLocaleString('en-US')} ${what}s${floor > 1 ? `, ${floor}+ balls` : ''}${M.signed || COUNTS.includes(mKey) ? '' : ` · ${lower ? 'lower' : 'higher'} is better`}`,
+    note: `${n.toLocaleString('en-US')} ${what}s${floor > 1 ? `, ${floor}+ balls` : ''}${M.signed || COUNTS.includes(mKey) ? '' : ` · ${lower ? 'lower' : 'higher'} is better`}${!filters?.start_date && (SINCE[fmt] || M.signed) && !g.includes('match_id') ? ` · since ${SINCE[fmt] || 2015}` : ''}`,
   };
 };
 
@@ -362,7 +368,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   }
 
   // A ranking: the ranked list is the picture.
-  if (rankedShape) return rankedAnswer(all, g, persp, mKey, filters, rank && rank.by === mKey ? rank : null, total);
+  if (rankedShape) return rankedAnswer(all, g, persp, mKey, filters, rank && rank.by === mKey ? rank : null, total, fmt);
 
   // Scoring zones: the scoring wheel, by share of runs. Zone 0 (no zone recorded, mostly dots) is left off the wheel
   // but counts towards the overall strike rate the wedges are coloured against.

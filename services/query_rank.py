@@ -17,7 +17,7 @@ RANKS: Dict[str, tuple] = {
     "balls": ("balls", False), "innings_count": ("innings_count", False), "runs": ("runs", False), "wickets": ("wickets", False),
     "dots": ("r_dots", False), "boundaries": ("r_boundaries", False), "fours": ("r_fours", False), "sixes": ("r_sixes", False),
     "highest": ("r_highest", False), "hundreds": ("r_hundreds", False), "fifties": ("r_fifties", False),
-    "five_fors": ("r_five_fors", False),
+    "fifty_plus": ("r_fifty_plus", False), "five_fors": ("r_five_fors", False),
     "impact": ("{s} * r_impact", False), "raa": ("{s} * r_raa", False), "waa": ("{s} * r_waa", False), "wpa": ("{s} * r_wpa", False),
     "strike_rate": ("runs * 100.0 / NULLIF(balls, 0)", True), "economy": ("runs * 6.0 / NULLIF(balls, 0)", True),
     "average": ("runs * 1.0 / NULLIF(wickets, 0)", True), "balls_per_dismissal": ("balls * 1.0 / NULLIF(wickets, 0)", True),
@@ -26,6 +26,7 @@ RANKS: Dict[str, tuple] = {
     "runs_per_innings": ("runs * 1.0 / NULLIF(innings_count, 0)", True),
     "impact_per_100": ("{s} * r_impact * 100.0 / NULLIF(r_metric_balls, 0)", True),
     "raa_per_100": ("{s} * r_raa * 100.0 / NULLIF(r_metric_balls, 0)", True),
+    "wpa_per_innings": ("{s} * r_wpa / NULLIF(innings_count, 0)", True),
     "impact_per_innings": ("{s} * r_impact / NULLIF(innings_count, 0)", True),
 }
 PRIMER = {k for k in RANKS if k.startswith(("impact", "raa", "waa", "wpa"))}
@@ -33,15 +34,16 @@ PRIMER = {k for k in RANKS if k.startswith(("impact", "raa", "waa", "wpa"))}
 INNINGS = {
     "highest": ("MAX(runs)", max), "hundreds": ("COUNT(*) FILTER (WHERE runs >= 100)", sum),
     "fifties": ("COUNT(*) FILTER (WHERE runs BETWEEN 50 AND 99)", sum), "five_fors": ("COUNT(*) FILTER (WHERE wickets >= 5)", sum),
+    "fifty_plus": ("COUNT(*) FILTER (WHERE runs >= 50)", sum),
 }
 PER_OUT = {"average", "balls_per_dismissal"}
 MIN_OUTS = 5       # an average from fewer dismissals is mostly luck
 STEPS = (6, 12, 20, 30, 50, 60, 100, 120, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000)
-CAPS = {"T20": 300, "ODI": 1000, "TEST": 2000}
+CAPS = {"T20": 400, "ODI": 1000, "TEST": 2000}
 
 
 def _share(group_by: List[str]) -> float:
-    return 0.5 if "match_id" in group_by else 0.15   # a match's innings are all short: half of a long one
+    return 0.5 if "match_id" in group_by else 0.25   # a match's innings are all short: half of a long one
 
 
 def needs_floor(rank_by: Optional[str], min_balls: Optional[int], named: bool) -> bool:
@@ -61,12 +63,12 @@ def floor_sql(group_by: List[str], fmt: str) -> str:
     steps = ", ".join(f"({s})" for s in STEPS)
     tenth = ("(SELECT MIN(b) FROM (SELECT balls AS b FROM all_groups ORDER BY balls DESC LIMIT 10) busiest)")
     return (f"COALESCE((SELECT MAX(v) FROM (VALUES {steps}) steps(v) "
-            f"WHERE v <= LEAST({CAPS.get(fmt, 300)}, {_share(group_by)} * {tenth})), 1)")
+            f"WHERE v <= LEAST({CAPS.get(fmt, 400)}, {_share(group_by)} * {tenth})), 1)")
 
 
 def floor_of(rows: List[Dict[str, Any]], group_by: List[str], fmt: str) -> int:
     busiest = sorted((r.get("balls") or 0 for r in rows), reverse=True)[:10]
-    most = min(CAPS.get(fmt, 300), _share(group_by) * busiest[-1]) if busiest else 0
+    most = min(CAPS.get(fmt, 400), _share(group_by) * busiest[-1]) if busiest else 0
     return max((s for s in STEPS if s <= most), default=1)
 
 
@@ -75,6 +77,8 @@ def value(row: Dict[str, Any], rank_by: str) -> Optional[float]:
         return 6 * (row.get("runs") or 0) / row["balls"] if row.get("balls") else None
     if rank_by == "runs_per_innings":
         return (row.get("runs") or 0) / row["innings_count"] if row.get("innings_count") else None
+    if rank_by == "wpa_per_innings":
+        return row["wpa"] / row["innings_count"] if row.get("wpa") is not None and row.get("innings_count") else None
     v = row.get(rank_by)
     return None if v is None else float(v)
 

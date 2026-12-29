@@ -15,9 +15,9 @@ def test_the_minimum_grows_with_the_scope():
     career = [{"balls": 4000}] * 20
     season = [{"balls": 330}] * 20 + [{"balls": 3}] * 50
     innings = [{"balls": 66}] * 20
-    assert qr.floor_of(career, ["batter"], "T20") == 300
-    assert qr.floor_of(career, ["batter"], "TEST") == 500
-    assert qr.floor_of(season, ["batter"], "T20") == 30
+    assert qr.floor_of(career, ["batter"], "T20") == 400
+    assert qr.floor_of(career, ["batter"], "TEST") == 1000
+    assert qr.floor_of(season, ["batter"], "T20") == 60
     assert qr.floor_of(innings, ["match_id", "innings", "batter"], "T20") == 30
     assert qr.floor_of([], ["batter"], "T20") == 1
 

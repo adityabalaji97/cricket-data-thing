@@ -14,7 +14,7 @@ import { PageFooter } from '../pageKit/pageKit';
 import AnswerCard from './AnswerCard';
 import FilterSheet from './FilterSheet';
 import { ASKABLE, MEASURES, measureAsked, perspectiveOf, shapeAnswer } from './answerShape';
-import { askedOrder, choices, dropFloor, forMeasure, forSide, hasImpact, isRanking, lowerIsBetter, PRIMER, rankFor, usualMeasure } from './rankBy';
+import { askedOrder, cantRank, choices, FULL_MEMBERS, fullMembers, speedMark, dropFloor, forMeasure, forSide, hasImpact, isRanking, lowerIsBetter, PRIMER, rankFor, usualMeasure } from './rankBy';
 import { CATCH_MAP, CONDITION_FORMATS, followLabel, forFielding, isCatchMap, forFormat, groupChipsFor, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
 
 // The query builder, rebuilt for the phone (QUERY_BUILDER_PLAN.md, signed off 5 Nov 2026). The question is the way in:
@@ -62,12 +62,12 @@ const Chip = ({ children, onClick, onRemove, tone = 'set' }) => (
     border: `1px ${tone === 'add' ? 'dashed' : 'solid'} ${tone === 'suggest' ? 'rgba(182,242,74,0.45)' : tone === 'add' ? colors.accent : colors.borderStrong}`,
     bgcolor: tone === 'set' ? colors.surface2 : 'transparent', color: tone === 'set' ? colors.textHi : colors.accent }}>
     <Box component="button" type="button" onClick={onClick}
-      sx={{ all: 'unset', cursor: 'pointer', pl: 1.25, pr: onRemove ? 0.25 : 1.25, py: 0.5, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>
+      sx={{ all: 'unset', cursor: 'pointer', position: 'relative', pl: 1.25, pr: onRemove ? 0.25 : 1.25, py: 0.85, '&::after': { content: '""', position: 'absolute', inset: '-5px 0' }, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>
       {children}
     </Box>
     {onRemove && (
       <Box component="button" type="button" aria-label={`Remove ${children}`} onClick={onRemove}
-        sx={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', pr: 0.75, color: colors.textLo, '&:hover': { color: colors.textHi } }}>
+        sx={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'inline-flex', py: 1.1, pl: 0.75, pr: 1.1, color: colors.textLo, '&::after': { content: '""', position: 'absolute', inset: '-6px 0' }, '&:hover': { color: colors.textHi } }}>
         <CloseRoundedIcon sx={{ fontSize: 15 }} />
       </Box>
     )}
@@ -171,9 +171,13 @@ const QueryPage = ({ isMobile }) => {
   const persp = perspectiveOf(filters, runGroups);
   const noImpact = PRIMER.includes(measure) && !hasImpact(filters, fmt);
   const by = noImpact ? null : forSide(ASKABLE.includes(measure) ? measure : null, persp, runGroups);
-  const order = ['asc', 'desc'].includes(params.get('o')) ? params.get('o') : measureAsked(question) && forSide(measureAsked(question), persp, runGroups) === by ? askedOrder(question, by, persp) : null;
-  const rank = useMemo(() => rankFor(runGroups, filters, by, order, persp,
-    usualMeasure(runGroups, filters, persp, fmt) || (persp === 'bowl' ? 'economy' : ['TEST', 'ALL'].includes(fmt) ? 'average' : 'strike_rate')), [runGroups, filters, by, order, persp, fmt]);
+  const usual = usualMeasure(runGroups, filters, persp, fmt) || (persp === 'bowl' ? 'economy' : ['TEST', 'ALL'].includes(fmt) ? 'average' : 'strike_rate');
+  const inWords = forSide(measureAsked(question), persp, runGroups);
+  // "Worst death bowlers" names no measure but does say which end; a measure picked from the menu goes its own way.
+  const order = ['asc', 'desc'].includes(params.get('o')) ? params.get('o') : !by || inWords === by || !inWords ? askedOrder(question, by || usual, persp) : null;
+  const rank = useMemo(() => rankFor(runGroups, filters, by, order, persp, usual), [runGroups, filters, by, order, persp, usual]);
+  const everySide = params.get('sides') === 'all';
+  const members = fullMembers(rank, runGroups, filters, persp, fmt);
 
   // The filter sheet's options (players, teams, venues, lines, lengths...).
   useEffect(() => {
@@ -217,6 +221,7 @@ const QueryPage = ({ isMobile }) => {
     // A named bowler's own figures, however they're split: without this, a split by year or by home and away counts the
     // run-outs and byes on his balls (Bumrah's Tests at home: 63 wickets, not his 62).
     if ((filters.bowlers || []).length && !filters.metrics_perspective && perspectiveOf(filters, runGroups) === 'bowl') p.set('metrics_perspective', 'bowling');
+    if (members && !everySide) FULL_MEMBERS.forEach((t) => p.append(members, t));
     if (rank) { p.set('rank_by', rank.by); p.set('rank_order', rank.order); }
     if (nlRef.current) p.set('nl_ref', nlRef.current);
     const qs = p.toString();
@@ -240,12 +245,12 @@ const QueryPage = ({ isMobile }) => {
     ask(0);
     return () => { cancelled = true; clearTimeout(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.search, fmt, runAttempt, rank?.by, rank?.order]);
+  }, [location.search, fmt, runAttempt, rank?.by, rank?.order, members]);
 
   const go = useCallback((f0, g0, q, m = null, f2 = null, o = null) => {
     const { filters: f1, groupBy: g1 } = forFielding(f0, g0);
     const { filters: f, groupBy: g } = forMeasure(f1, g1, m);
-    const search = toSearch(f, g, q, m, slugFor(f2 || fmt), o);
+    const search = toSearch(f, g, q, m, slugFor(f2 || fmt), o) + (new URLSearchParams(window.location.search).get('sides') === 'all' && !f2 ? '&sides=all' : '');
     navigate({ search }, { replace: false });
     if (q) { saveRecent(q, search); setRecent(readRecent()); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,7 +278,12 @@ const QueryPage = ({ isMobile }) => {
       // The measure the question asks about, when it names one ("most wickets"); otherwise the page's default.
       // Words the parser has no column for ("average score") pick the measure first; a follow-up keeps the one in use.
       const runFmt = PAGE_FORMATS[data.format] ? data.format : (fmtOverride || fmt);
-      const g = data.group_by || [];
+      const mark = speedMark(t);
+      if (mark) merged.min_runs = mark.minRuns;
+      const g = mark ? mark.groupBy : data.group_by || [];
+      const cant = cantRank(t);
+      const more = mark ? 'How many balls the mark itself took isn’t counted, so this is strike rate over the whole innings.' : cant ? `${cant}, so this is ranked another way.` : null;
+      if (more) setNotes((was) => [...was.filter((w) => !/duck|maiden|fastest|quickest/i.test(w)), more]);
       const side = perspectiveOf(merged, g);
       // The parser's own pick is a guess when the question names nothing ("best death bowlers"): Impact leads where there is any.
       const guess = isRanking(g, merged) && hasImpact(merged, runFmt) && usualMeasure(g, merged, side, runFmt) ? null : data.recommended_chart?.y_axis;
@@ -325,6 +335,7 @@ const QueryPage = ({ isMobile }) => {
   const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, runGroups, by, hand, fmt, run.data?.metadata?.rank, run.data?.metadata?.total_groups) : null), [run, filters, runGroups, by, hand, fmt]);
   const [rankMenu, setRankMenu] = useState(null);
   const ranking = answer?.type === 'ranked' && rank && ASKABLE.includes(answer.measure) ? answer : null;
+  const setSides = (v) => { const p = new URLSearchParams(location.search); if (v) p.set('sides', v); else p.delete('sides'); navigate({ search: `?${p}` }); };
   const rerank = (m, o) => { setRankMenu(null); go(filters, groupBy, question, m, null, o); };
   const groupKey = groupBy.join(',');
   const matchup = useMemo(() => (live ? matchupOfQuery(filters, fmt) : null), [live, filters, fmt]);
@@ -344,14 +355,14 @@ const QueryPage = ({ isMobile }) => {
       <Box role="tablist" aria-label="Format" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px', alignSelf: 'flex-start' }}>
           {shownFormats.map((f) => (
             <Box key={f} component="button" type="button" role="tab" aria-selected={f === fmt} onClick={() => setFmt(f)}
-              sx={{ all: 'unset', cursor: 'pointer', fontFamily: fonts.display, fontWeight: 600, fontSize: 13.5, px: 1.75, py: '5px', borderRadius: '999px',
+              sx={{ all: 'unset', cursor: 'pointer', position: 'relative', '&::after': { content: '""', position: 'absolute', inset: '-8px 0' }, fontFamily: fonts.display, fontWeight: 600, fontSize: 13.5, px: 1.75, py: '5px', borderRadius: '999px',
                 bgcolor: f === fmt ? colors.accent : 'transparent', color: f === fmt ? colors.bg : colors.textLo }}>{PAGE_FORMATS[f]}</Box>
           ))}
         </Box>
       {parseError && <ErrorCard message={parseError} onRetry={() => ask(text || nlParam || '')} />}
 
       {live && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 0.75, rowGap: 1.25 }}>
           {chips.map((c) => (
             <Chip key={`${c.key}-${c.value ?? ''}`} onClick={() => setSheet({ open: true, focus: c.key === 'dates' ? 'dates' : c.key })}
               onRemove={() => { const n = removeChip(filters, groupBy, c); go(n.filters, n.groupBy, questionAfterEdit(question, filters, n.filters), measure, null, params.get('o')); }}>
@@ -362,12 +373,19 @@ const QueryPage = ({ isMobile }) => {
             <Chip onClick={() => setSheet({ open: true, focus: 'min_balls' })}>{`${ranking.minBalls}+ balls`}</Chip>
           )}
           {ranking && (
-            <Chip tone="suggest" onClick={(e) => setRankMenu(e.currentTarget)}>{`Ranked by ${lowerFirst(MEASURES[ranking.measure].label)} ${ranking.order === 'asc' ? '↑' : '↓'}`}</Chip>
+            <Chip tone="suggest" onClick={(e) => setRankMenu(e.currentTarget)}>{`Ranked by ${lowerFirst(MEASURES[ranking.measure].label)}${ranking.order === 'asc' ? ', lowest first' : ''}`}</Chip>
           )}
+          {ranking && members && (everySide
+            ? <Chip tone="add" onClick={() => setSides(null)}>Full members only</Chip>
+            : <Chip onClick={() => setSides('all')} onRemove={() => setSides('all')}>full members</Chip>)}
           <Chip tone="add" onClick={() => setSheet({ open: true, focus: null })}>+ Add filter</Chip>
           {ranking && (
             <Menu anchorEl={rankMenu} open={Boolean(rankMenu)} onClose={() => setRankMenu(null)}>
-              <MenuItem onClick={() => rerank(ranking.measure, ranking.order === 'asc' ? 'desc' : 'asc')}>{ranking.order === 'asc' ? 'Highest first' : 'Lowest first'}</MenuItem>
+              {[['desc', 'Highest first'], ['asc', 'Lowest first']].map(([o, label]) => (
+                <MenuItem key={o} role="menuitemradio" aria-checked={ranking.order === o} onClick={() => rerank(ranking.measure, o)}>
+                  <Box component="span" aria-hidden sx={{ width: 22, color: colors.accent }}>{ranking.order === o ? '✓' : ''}</Box>{label}
+                </MenuItem>
+              ))}
               <Divider />
               {choices(runGroups, filters, persp, fmt).map((k) => (
                 <MenuItem key={k} selected={k === ranking.measure} onClick={() => rerank(k, lowerIsBetter(k, persp) ? 'asc' : 'desc')}>{MEASURES[k].label}</MenuItem>
@@ -413,7 +431,7 @@ const QueryPage = ({ isMobile }) => {
       {live && answer && notes.length > 0 && (
         <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>
           {notes.map((n) => <Box key={n}>{n}</Box>)}
-          <Box sx={{ fontSize: 12, color: colors.textLo, mt: 0.25 }}>The answer below leaves these out.</Box>
+          {notes.some((n) => /^Couldn/.test(n)) && <Box sx={{ fontSize: 12, color: colors.textLo, mt: 0.25 }}>The answer below leaves these out.</Box>}
         </Box>
       )}
       {live && answer && noImpact && answer.type !== 'empty' && (
@@ -458,13 +476,13 @@ const QueryPage = ({ isMobile }) => {
               return (
                 <Box key={label} component="button" type="button" onClick={() => go(filters, on ? [] : g, question, measure, null, params.get('o'))}
                   sx={{ all: 'unset', cursor: 'pointer', border: `1px solid ${on ? colors.accent : colors.borderStrong}`, color: on ? colors.accent : colors.textMed,
-                    borderRadius: '10px', px: 1.25, py: 0.6, fontSize: 13, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>{label}</Box>
+                    borderRadius: '10px', px: 1.25, minHeight: 42, display: 'inline-flex', alignItems: 'center', fontSize: 13, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>{label}</Box>
               );
             })}
             <Box component="button" type="button"
               onClick={() => (isCatchMap(groupBy) ? go({ ...filters, dismissal: [] }, [], question, measure) : go({ ...filters, dismissal: ['caught'] }, CATCH_MAP, question, measure))}
               sx={{ all: 'unset', cursor: 'pointer', border: `1px solid ${isCatchMap(groupBy) ? colors.accent : colors.borderStrong}`, color: isCatchMap(groupBy) ? colors.accent : colors.textMed,
-                borderRadius: '10px', px: 1.25, py: 0.6, fontSize: 13, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>Where caught</Box>
+                borderRadius: '10px', px: 1.25, minHeight: 42, display: 'inline-flex', alignItems: 'center', fontSize: 13, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>Where caught</Box>
           </Box>
         </>
       )}
