@@ -93,3 +93,7 @@ body[data-hs] .site-bar,body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c1
 .hs-score{display:none}.wide .hs-sc{aspect-ratio:16/9;display:grid;grid-template-columns:35% 1fr;grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:3.4cqw;padding:3cqw}.wide .hs-sc>*{grid-column:1}.wide .hs-sc .hs-pic{grid-column:2;grid-row:1/6;margin:0}
 .wide .hs-sc i{font-size:2.3cqw}.wide .hs-sc h2{font-size:calc(3.7cqw*var(--hs))}.wide .hs-score{display:grid;grid-row:3;align-self:center;font-size:2.3cqw;line-height:1.3;color:var(--med)}.hs-score b{font:var(--wt) calc(4.6cqw*var(--hs))/1.1 var(--fd);color:var(--ink);white-space:nowrap}.wide .hs-sc p,.wide .hs-sc .hs-keys{font-size:2.2cqw;grid-row:4}.wide .hs-sc .hs-keys em{margin-left:0;white-space:normal;flex-basis:100%;order:9}.wide .hs-sc footer{grid-row:5;display:grid;font-size:1.6cqw}.wide .hs-sc footer b{font-size:2cqw}.wide .hs-sc footer span{text-align:left}
 @media(prefers-reduced-motion:reduce){.hs *{animation:none!important;transition:none!important}}
+/* Two players side by side: a colour each, the same on every card. */
+.hs{--p1:#2a62c4;--p2:#d67c00;--p1-t:#2a62c4;--p2-t:#8a4b00}.hs[data-look=night]{--p1:#4d8df0;--p2:#ef9a24;--p1-t:#7badf8;--p2-t:#f5ab45}
+.hs-keys span.p1::before{background:var(--p1)!important}.hs-keys span.p2::before{background:var(--p2)!important}
+.hs .hs-q button.p1{background-image:linear-gradient(var(--p1),var(--p1))}.hs .hs-q button.p2{background-image:linear-gradient(var(--p2),var(--p2))}
