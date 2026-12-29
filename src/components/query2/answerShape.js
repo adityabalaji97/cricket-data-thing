@@ -1,6 +1,7 @@
 import { BANDS, bandShares } from '../fielding/CatchMap';
 import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, conditionOrder, fieldersOf, isCatchMap, queryChips, valueWords } from './qbWords';
 import { COUNTS, forSide, lowerIsBetter, namedMeasure, isRanking, usualMeasure } from './rankBy';
+import { getTeamAbbr } from '../../utils/teamAbbreviations';
 import { getMirroredZone } from '../../utils/wagonZones';
 
 // Reads a query's result the way a person would (QUERY_BUILDER_PLAN.md Q2): which measure the question is about,
@@ -200,8 +201,8 @@ const rankedDetail = (r, g, persp, mKey) => {
   const n = (v) => Number(v || 0).toLocaleString('en-US');
   if (g.includes('match_id')) {
     const people = g.some((k) => PEOPLE_FIRST.includes(k));
-    const figures = persp === 'bowl' ? `${r.wickets}-${r.runs} (${n(r.balls)} balls)` : `${r.runs} (${r.balls})`;
-    return [figures, r.match && people ? r.match.teams.join(' v ') : null, r.match ? dayOf(r.match.date) : null].filter(Boolean).join(' · ');
+    const figures = persp === 'bowl' ? `${r.wickets}-${r.runs} (${n(r.balls)} balls)` : mKey === 'runs' ? `${n(r.balls)} balls` : `${r.runs} (${r.balls})`;
+    return [figures, r.match && people ? r.match.teams.map((t) => getTeamAbbr(t) || t).join(' v ') : null, r.match ? dayOf(r.match.date) : null].filter(Boolean).join(' · ');
   }
   if (mKey === 'hundreds') return `${n(r.innings_count)} innings · ${r.fifties} fifties`;
   if (mKey === 'fifties') return `${n(r.innings_count)} innings · ${r.hundreds} hundreds`;
@@ -264,7 +265,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   const rows0 = (data || []).filter((r) => r && (r.balls || 0) > 0);
   const known = (k) => k && ASKABLE.includes(k) && (!rows0.length || rows0.some((r) => metricOf(r, k) != null)) ? k : null;
   const countable = rankedShape || !g.length || rows0.length === 1 || (g.length === 1 && TIME.includes(g[0]));
-  const asked = known(forSide(measure, persp));
+  const asked = known(forSide(measure, persp, g));
   const named = asked && (!COUNTS.includes(asked) || countable) ? asked : null;
   const mKey = named || (rankedShape && rows0.length > 1 && known(rank?.by || usualMeasure(g, filters, persp, fmt))) || measureFor(persp, g, fmt);
   const M = MEASURES[mKey];

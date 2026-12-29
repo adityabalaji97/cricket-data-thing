@@ -66,7 +66,7 @@ test('a season or a match is one row of a ranking', () => {
   const match = { date: '2013-04-23', teams: ['Royal Challengers Bengaluru', 'Pune Warriors'] };
   const innings = shapeAnswer([row('Chris Gayle', { match_id: '1', innings: 1, runs: 175, balls: 66, match }), row('Brendon McCullum', { match_id: '2', innings: 1, runs: 158, balls: 73 })],
     IPL, ['match_id', 'innings', 'batter'], 'runs', null, 'T20', { by: 'runs', order: 'desc' }, 18805);
-  expect(innings.rows[0]).toMatchObject({ label: 'Chris Gayle', value: '175', detail: '175 (66) · Royal Challengers Bengaluru v Pune Warriors · 23 Apr 2013' });
+  expect(innings.rows[0]).toMatchObject({ label: 'Chris Gayle', value: '175', detail: expect.stringMatching(/^66 balls · RCB v .+ · 23 Apr 2013$/) });
   expect(innings.note).toBe('18,805 innings');
 });
 

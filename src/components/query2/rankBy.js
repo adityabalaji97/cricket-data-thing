@@ -79,8 +79,9 @@ export const askedOrder = (text, key, persp) => {
   return null;
 };
 
-/** A bowler's strike rate is balls a wicket. */
-export const forSide = (key, persp) => (persp === 'bowl' && key === 'strike_rate' ? 'balls_per_dismissal' : key);
+/** A bowler's strike rate is balls a wicket, and in one innings the highest score is the runs. */
+export const forSide = (key, persp, groups = []) => (persp === 'bowl' && key === 'strike_rate' ? 'balls_per_dismissal'
+  : key === 'highest' && (groups || []).includes('match_id') ? 'runs' : key);
 
 const named = (f) => [...(f?.batters || []), ...(f?.bowlers || []), ...(f?.players || [])].length;
 const pinned = { batter: 'batters', bowler: 'bowlers', batting_team: 'batting_teams', bowling_team: 'bowling_teams' };

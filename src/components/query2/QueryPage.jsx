@@ -170,8 +170,8 @@ const QueryPage = ({ isMobile }) => {
   // What a ranking is ranked by, and which end comes first (?m=, ?o=; else the question's words; else the usual measure).
   const persp = perspectiveOf(filters, runGroups);
   const noImpact = PRIMER.includes(measure) && !hasImpact(filters, fmt);
-  const by = noImpact ? null : forSide(ASKABLE.includes(measure) ? measure : null, persp);
-  const order = ['asc', 'desc'].includes(params.get('o')) ? params.get('o') : measureAsked(question) && forSide(measureAsked(question), persp) === by ? askedOrder(question, by, persp) : null;
+  const by = noImpact ? null : forSide(ASKABLE.includes(measure) ? measure : null, persp, runGroups);
+  const order = ['asc', 'desc'].includes(params.get('o')) ? params.get('o') : measureAsked(question) && forSide(measureAsked(question), persp, runGroups) === by ? askedOrder(question, by, persp) : null;
   const rank = useMemo(() => rankFor(runGroups, filters, by, order, persp,
     usualMeasure(runGroups, filters, persp, fmt) || (persp === 'bowl' ? 'economy' : ['TEST', 'ALL'].includes(fmt) ? 'average' : 'strike_rate')), [runGroups, filters, by, order, persp, fmt]);
 
@@ -278,7 +278,7 @@ const QueryPage = ({ isMobile }) => {
       // The parser's own pick is a guess when the question names nothing ("best death bowlers"): Impact leads where there is any.
       const guess = isRanking(g, merged) && hasImpact(merged, runFmt) && usualMeasure(g, merged, side, runFmt) ? null : data.recommended_chart?.y_axis;
       const yAxis = measureAsked(t) || (mode === 'follow' ? measure : null) || guess;
-      const o = measureAsked(t) ? askedOrder(t, forSide(yAxis, side), side) : mode === 'follow' ? order : null;
+      const o = measureAsked(t) ? askedOrder(t, forSide(yAxis, side, g), side) : mode === 'follow' ? order : null;
       go(dropFloor(merged, label, g), g, label, ASKABLE.includes(yAxis) ? yAxis : null, runFmt, o);
     } catch (e) {
       const d = e.response?.data?.detail;
