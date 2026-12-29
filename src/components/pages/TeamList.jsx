@@ -49,7 +49,8 @@ const TeamList = () => {
         {ready && <Stack>{cards.map((c) => <Card key={comp + c.id} card={c} onShare={setSharing} />)}</Stack>}
         <div className="hs-credit">Data: Cricsheet, Himanish Ganjoo &amp; TechRadar</div>
       </div>
-      {finding && <WhoSheet title="Any side" kind="team" look={look} onPick={(n) => { setFinding(false); navigate(teamHref(n)); window.scrollTo(0, 0); }} onClose={() => setFinding(false)} />}
+      {finding && <WhoSheet title="Any side" kind="team" look={look} near={ready ? data.sides.map((s) => [s.name, `${s.now}`]) : []} nearTitle={`In ${word}`}
+        onPick={(n) => { const here = ready && data.sides.find((s) => s.name === n); setFinding(false); navigate(here ? teamHref(here.team, data.format) : teamHref(n)); window.scrollTo(0, 0); }} onClose={() => setFinding(false)} />}
       {sharing && <ShareSheet card={sharing} name={`Teams in ${word}`} look={look} kind="team_table" link={window.location.href.split('#')[0]} onClose={() => setSharing(null)} />}
     </div>
   );
