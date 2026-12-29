@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-28 — The team page in the new look (Claude Code) — NOT merged, for the owner to see first
+### 2026-12-29 — The team page in the new look (Claude Code) — live
 
 **Done:** `/team?team=…` is redrawn as `pages/TeamPage.jsx` with `look/teamCards.js` and `look/SlotSheet.jsx`. `teamCards.jsx`, `TestTeamCards.jsx`, `XICard.jsx` and `TeamSquad.jsx` are gone; the list of sides (`TeamList.jsx`) keeps the old look.
 - Kept: T20, ODI and Test, recent, all years and own dates, ranks, last 8 to scorecards, rating, who bats and bowls when, the last XI with who else fits (`?xi=last&slot=N`), top players, where they win, against each side, Test wins by country, all five IPL squad cards, Lineup Lab, old `#card` links (`#squad`, `#fits`, `#squad-board`).
