@@ -65,3 +65,8 @@ def test_impact_a_match_counts_a_match_once():
     ball = [{"m": 1, "im": -6.0}, {"m": 3, "im": 3.0}]  # what the batters gained: the bowler's with the sign turned
     b, w, both, n = cp.a_match(bat, ball)
     assert n == 3 and b[0] == 2.0 and w[0] == 1.0 and both[0] == 3.0 and both[1] > 0
+
+
+@pytest.mark.parametrize("counts,role", [([(200, 3000), (90, 2500)], "bowl"), ([(5000, 300), (4000, 900)], "bat"), ([(5000, 300), (90, 2500)], "bat")])
+def test_two_bowlers_open_on_bowling(counts, role):
+    assert cp.role_of(counts) == role

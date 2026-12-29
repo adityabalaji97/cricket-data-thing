@@ -231,13 +231,14 @@ async function matchupSummary(params) {
 // Two players side by side (/compare?a=&b=…): the question, and each one's leading figure when that is already worked out.
 async function compareSummary(params) {
   const get = (k) => params.get(k) || '';
-  const fmt = ['ODI', 'TEST'].includes(get('format')) ? get('format') : 'T20'; const bowl = get('role') === 'bowl'; const [a, b] = [get('a'), get('b')];
-  const where = `${bowl ? 'bowling' : 'batting'} in ${fmt === 'T20' && !['', 'strong', 'all'].includes(get('in')) ? (get('in') === 'T20I' ? 'T20Is' : `the ${get('in')}`) : { T20: 'T20s', ODI: 'ODIs', TEST: 'Tests' }[fmt]}`;
+  const fmt = ['ODI', 'TEST'].includes(get('format')) ? get('format') : 'T20'; const asked = ['bat', 'bowl'].includes(get('role')) ? get('role') : null;
+  const q = new URLSearchParams({ a: get('a'), b: get('b'), format: fmt, scope: get('in') || 'strong' }); if (asked) q.set('role', asked);
+  if (/^\d{4}$/.test(get('since'))) q.set('since', get('since'));
+  const d = await getJSON(`/compare-page?${q}`, 8000); // names and, unless the link says, batting or bowling are the server's
+  const [a, b] = d?.names || [get('a'), get('b')]; const role = asked || d?.role;
+  const where = `${role ? `${role === 'bowl' ? 'bowling' : 'batting'} in ` : ''}${fmt === 'T20' && !['', 'strong', 'all'].includes(get('in')) ? (get('in') === 'T20I' ? 'T20Is' : `the ${get('in')}`) : { T20: 'T20s', ODI: 'ODIs', TEST: 'Tests' }[fmt]}`;
   const headline = `${a} or ${b}?`;
   const out = { kind: 'text', title: `${headline} ${where[0].toUpperCase()}${where.slice(1)} | ${SITE_NAME}`, description: 'Who is worth more, where each is the better one, and how they did against the same opponents.', card: { kicker: `Compare, ${where}`, headline } };
-  const q = new URLSearchParams({ a, b, format: fmt, role: bowl ? 'bowl' : 'bat', scope: get('in') || 'strong' });
-  if (/^\d{4}$/.test(get('since'))) q.set('since', get('since'));
-  const d = await getJSON(`/compare-page?${q}`, 8000);
   if (d?.a && d?.b) {
     const say = (p) => { const v = p.all[d.main]; return v == null ? null : d.main === 'im' ? `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}` : v.toFixed({ sr: 0, ec: 2, av: 1 }[d.main]); };
     const [x, y] = [say(d.a), say(d.b)];
