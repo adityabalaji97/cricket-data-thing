@@ -7,13 +7,13 @@ const BAT = [180, 164];
 export const partOf = (x, y) => { const r = Math.hypot(x - BAT[0], y - BAT[1]); return y <= BAT[1] && r <= 75 ? 'behind' : r < 110 ? 'infield' : 'deep'; }; // services/fielding.py's rule
 const ROW = 40;
 
-/** Best first: a bar each, the one whose catches are drawn below in the accent. rows: [{player, v, text, sub}]. */
+/** Best first: a bar each, with a band behind the one whose catches are drawn below. rows: [{player, v, text, sub}]. */
 export const ladder = (rows, open, colour = 'ring') => {
   const most = Math.max(...rows.map((r) => r.v), 1e-9);
   return svg(`0 0 380 ${rows.length * ROW}`, rows.map((r, i) => {
     const y = i * ROW; const on = r.player === open;
-    return `${text(18, y + 18, i + 1, 'text-anchor="end"', 13)}${text(28, y + 18, r.player, INK, 15.5)}${text(330, y + 18, r.sub, 'text-anchor="end"', 13)}${text(376, y + 19, r.text, `text-anchor="end" ${INK}`, 17)}`
-      + `<rect x="28" y="${y + 26}" width="${f1(Math.max(3, (r.v / most) * 348))}" height="6" rx="3" fill="var(--${on ? 'accent' : colour})"/>`;
+    return `${on ? `<rect x="0" y="${y + 1}" width="380" height="${ROW - 2}" rx="6" fill="var(--ink)" opacity=".09"/>` : ''}${text(18, y + 18, i + 1, 'text-anchor="end"', 13)}${text(28, y + 18, r.player, INK, 15.5)}${text(316, y + 18, r.sub, 'text-anchor="end"', 13)}${text(358, y + 19, r.text, `text-anchor="end" ${INK}`, 17)}<path class="hs-go" d="M368 ${y + 9}l5 5l-5 5" fill="none" stroke="var(--med)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+      + `<rect x="28" y="${y + 26}" width="${f1(Math.max(3, (r.v / most) * 330))}" height="6" rx="3" fill="var(--${colour})"/>`;
   }).join(''), rows.map((r, i) => `${i + 1} ${r.player} ${r.text}`).join(', '));
 };
 
@@ -48,11 +48,11 @@ export const fieldingCards = (d, { word, open, onPick, fielder, formats = [] }) 
       ...(d.keepers.length > 2 ? [view('Keepers', d.keepers, (r) => r.catches + r.stumpings, (r) => r.catches + r.stumpings, (r) => `${r.catches} ct, ${r.stumpings} st`, 'catches and stumpings')] : []),
     ],
   }];
-  if (fielder?.map) out.push({ id: 'where', title: `Where does ${fielder.player} catch?`, svg: catchMap(fielder.map.points, fielder.map.bands), note: 'from above, batter facing down', sample: `${fielder.map.plotted} of ${fielder.catches} catches`, small: fielder.map.plotted < 20,
+  if (fielder?.map) out.push({ id: 'where', title: `Where does ${fielder.player} catch?`, svg: catchMap(fielder.map.points, fielder.map.bands), note: 'from above, batter facing down', sample: `${fielder.map.plotted} of ${fielder.catches} with a recorded spot`, small: fielder.map.plotted < 20,
     about: { what: 'A dot is a catch, bigger where there were more. The dashed ring is about where the infield ends.', method: 'Only catches with a recorded spot: T20s from 2015, ODIs and Tests from 2005.' } });
   const best = PARTS.filter(([k]) => d.where[k]?.length > 2);
-  if (best.length) out.push({ id: 'parts', start: d.format === 'TEST' ? 0 : best.length - 1, title: 'Who’s best where?', sample: 'catches with a recorded spot', about: { what: source, method: 'Behind the bat is slips, gully and the finer catches; the infield is within the ring; the rest is deep. Keepers are left out.' },
-    views: best.map(([k, name, c]) => view(k === 'behind' ? 'Behind the bat' : k === 'infield' ? 'Infield' : 'Deep', d.where[k], (r) => r.n, (r) => r.n, m, `most catches ${k === 'infield' ? 'in the infield' : k === 'deep' ? 'in the deep' : name}`, c)) });
+  if (best.length) out.push({ id: 'parts', start: d.format === 'TEST' ? 1 : best.length - 1, /* in Tests, behind the bat is the list above again */ title: 'Who’s best where?', sample: 'catches with a recorded spot', about: { what: source, method: 'Behind the bat is slips, gully and the finer catches; the infield is within the ring; the rest is deep. Keepers are left out.' },
+    views: best.map(([k, name, c]) => view(k === 'behind' ? 'Behind the bat' : k === 'infield' ? 'Infield' : 'Deep', d.where[k], (r) => r.n, (r) => r.n, (r) => `${(r.n / r.matches).toFixed(2)} a match`, `most catches ${k === 'infield' ? 'in the infield' : k === 'deep' ? 'in the deep' : name}`, c)) });
   if (d.share) out.push({ id: 'share', title: 'Where do catches go?', keys: PARTS.map(([, name, c]) => ({ name, mark: `part-${c}` })), note: 'every catch, keepers’ too', sample: `${d.spots.toLocaleString('en-GB')} in ${word}`,
     svg: shares([[word.replace(/^the /, 'The '), d.share, true], ...formats.filter((f) => !(f.format === d.in)).map((f) => [FORMATS[f.format], f])]) });
   return out;
