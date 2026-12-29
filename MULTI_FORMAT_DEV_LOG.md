@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-29 — Matchups: any batting side against any bowling side (Claude Code) — NOT merged, for the owner to see first
+### 2026-12-29 — Matchups: any batting side against any bowling side (Claude Code) — live
 
 **Done:** `/matchups` replaces batter v bowler (`/compare?tab=matchup` links go to it). A side is a player, a team, a hand or a kind of bowling, in one format and optionally one competition, country, length and first year. `pages/MatchupsPage.jsx`, `look/SideSheet.jsx`, `look/matchupCards.js` (what is on the page), `look/matchupDraw.js` (its drawings), `look/names.js`, `utils/matchupLinks.js` (the address). Its own menu entry; ways in from the query page, player pages (bowling types, hands), the preview's key battles and the landing page.
 - **Server:** `services/matchup_page.py`, `GET /matchup-page` and `/matchup-options`. One scan a frame with GROUPING SETS; every frame but the matchup itself is cached on its own (`matchup_frame`). Built in the background; `page_builds.get_or_build(patience=9)` waits for a quick one before the 503. `scripts/warm_matchups.py` builds the widest shared frames each night. `GET /matchup` stays for pages already open; nothing on the site calls it now.
