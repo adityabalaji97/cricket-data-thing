@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Literal, Optional
 from database import get_session
 from services.recent_matches import get_recent_matches_by_league_service, get_recent_matches_discover_service
 
@@ -84,6 +84,7 @@ def browse_matches(
     month_day: Optional[str] = Query(None, description="MM-DD: this calendar day in every year (on this day)"),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
+    sort: Literal["latest", "comebacks"] = Query("latest", description="comebacks: won from the worst position first (T20s since 2015)"),
     limit: int = Query(24, ge=1, le=48),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_session),
@@ -93,6 +94,6 @@ def browse_matches(
 
     try:
         return browse(db, competition=competition, team=team, opponent=opponent, year=year, month_day=month_day,
-                      date_from=date_from, date_to=date_to, limit=limit, offset=offset)
+                      date_from=date_from, date_to=date_to, limit=limit, offset=offset, sort=sort)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
