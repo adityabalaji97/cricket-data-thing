@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — on branch `team-list`, NOT live
+### 2026-12-29 — Teams: the sides of a competition, best first (Claude Code) — LIVE (T20 ratings recalculated the same day)
 
 **Done:** `/team` with no side picked (`src/components/pages/TeamList.jsx`, `look/teamTableCards.js`): `?in=` one of 13 competitions, the IPL by default; old `?scope=` and `?league=` links still work.
 - **Server:** `services/team_table.py`, `GET /team-table?in=`: rating after the latest match, the move in a year, last five, batting against bowling, who beats whom. `/teams/elo-rankings` stays (the landing page uses it).
