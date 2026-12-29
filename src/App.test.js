@@ -74,7 +74,7 @@ test('renders redesigned landing sections and explore drawer', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: /explore/i }));
 
-  expect(screen.getByText('Hindsight tools')).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: 'Lineup Lab' }).length).toBeGreaterThan(0);
   expect(screen.getByText(/Himanish Ganjoo & TechRadar/)).toBeInTheDocument();
 });
 
