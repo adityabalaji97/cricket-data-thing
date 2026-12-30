@@ -161,6 +161,11 @@ def build(db, match_id: str) -> Optional[Dict[str, Any]]:
         return None
     fmt, comp = m["format"], m["competition"]
     hundred, full = is_hundred(comp), full_length(fmt, comp)
+    nameless: Dict[Any, str] = {}  # players the feed has no name for: each still a row of their own
+    for x in balls:
+        for name, pid in (("bat", "p_bat"), ("bowl", "p_bowl"), ("out_name", "p_out" if x["p_out"] else "p_bat")):
+            if not x[name] and (name != "out_name" or x["out"]):
+                x[name] = nameless.setdefault(x[pid], f"Unnamed {len(nameless) + 1}")
     gone_once = set()
     for x in reversed(balls):  # the feed has a few players out twice: the later one stands
         if real_out(x):
