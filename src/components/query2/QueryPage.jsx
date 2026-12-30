@@ -338,6 +338,14 @@ const QueryPage = () => {
   const names = (side === 'bowl' ? filters.bowlers : filters.batters) || []; const since = filters.start_date && !filters.end_date ? { start: filters.start_date } : {};
   const beyond = live && run.status === 'ready' && answer?.type !== 'empty' ? [
     names.length === 1 && [`${names[0]}’s page`, playerHref(names[0], { fmt: fmt === 'ALL' ? 'T20' : fmt, ...since })], names.length === 2 && fmt !== 'ALL' && [`${names[0]} or ${names[1]}?`, compareHref({ a: names[0], b: names[1], format: fmt, role: side })], matchup && ['This matchup in pictures', matchupHref(matchup)]].filter(Boolean) : [];
+  // Under the picture: more of a long ranking, the measure and its order, and the same answer as a table.
+  const controls = answer && answer.type !== 'empty' && <>
+    {card?.more > 0 && !table && <button type="button" className="hs-row" onClick={() => setRowsShown(rowsShown + 40)}><span>Show more</span><small>{card.more} in all</small></button>}
+    <div className="hs-controls">
+      {card && <div className="hs-toggle" role="group" aria-label="Shown as">{[['Picture', false], ['Table', true]].map(([w, v]) => <button key={w} type="button" aria-pressed={table === v} onClick={() => setTable(v)}>{w}</button>)}</div>}
+      {measures.length > 1 && !(card?.whole && !table) && <select className="hs-word" aria-label="Measured by" value={answer.measure} onChange={(e) => rerank(e.target.value, ranking ? (lowerIsBetter(e.target.value, persp) ? 'asc' : 'desc') : null)}>{measures.map((m) => <option key={m} value={m}>{lowerFirst(MEASURES[m].label)}</option>)}</select>}
+      {ranking && !card?.whole && <select className="hs-word" aria-label="Order" value={ranking.order} onChange={(e) => rerank(ranking.measure, e.target.value)}><option value="desc">highest first</option><option value="asc">lowest first</option></select>}
+    </div></>;
   const said = [...notes, caveat(question), noImpact && answer && answer.type !== 'empty' && `${MEASURES[measure].label} needs men’s T20s since 2015, so this is ${lowerFirst(MEASURES[answer.measure].label)} instead.`].filter(Boolean);
 
   return (
@@ -368,22 +376,16 @@ const QueryPage = () => {
       {live && answer && said.map((n) => <p key={n} className="hs-note" role="note">{n}{/^Couldn/.test(n) ? '. The answer leaves this out.' : ''}</p>)}
       {live && answer?.type === 'empty' && <section className="hs-card" aria-label="Answer"><p>{answer.sentence.map((q) => q[0]).join('')}</p>{(filters.start_date || filters.end_date) && <div className="hs-acts"><button type="button" className="hs-btn" onClick={() => go({ ...filters, start_date: null, end_date: null }, groupBy, question, measure)}>Try any time</button></div>}</section>}
       {live && answer && answer.type !== 'empty' && <div className="hs-answer" role="region" aria-label="Answer">
-        {card && !table ? <Card key={run.qs} card={card} onShare={setSharing} /> : <section className="hs-card" id="answer"><div className="hs-head"><h2>{card?.title || (fmt === 'ALL' && names.length === 1 && data.length > 1 && groupBy.length === 0 ? formatsLine(names[0], data, answer.measure) : title)}</h2></div><QueryTable rows={data} groupBy={current.length ? current : runGroups} measure={answer.measure} persp={side} name={title} /></section>}
-        <div className="hs-tools">
-          {card?.more > 0 && !table && <button type="button" className="hs-btn" onClick={() => setRowsShown(rowsShown + 40)}>Show more</button>}
-          {measures.length > 1 && <select className="hs-btn" aria-label="Measured by" value={answer.measure} onChange={(e) => rerank(e.target.value, ranking ? (lowerIsBetter(e.target.value, persp) ? 'asc' : 'desc') : null)}>{measures.map((m) => <option key={m} value={m}>{`by ${lowerFirst(MEASURES[m].label)}`}</option>)}</select>}
-          {ranking && <select className="hs-btn" aria-label="Order" value={ranking.order} onChange={(e) => rerank(ranking.measure, e.target.value)}><option value="desc">highest first</option><option value="asc">lowest first</option></select>}
-          {card && <button type="button" className="hs-btn" aria-pressed={table} onClick={() => setTable(!table)}>{table ? 'Picture' : 'Table'}</button>}
-        </div>
+        {card && !table ? <Card key={run.qs} card={{ ...card, extra: controls }} onShare={setSharing} /> : <section className="hs-card" id="answer"><div className="hs-head"><h2>{card?.title || (fmt === 'ALL' && names.length === 1 && data.length > 1 && groupBy.length === 0 ? formatsLine(names[0], data, answer.measure) : title)}</h2></div><QueryTable rows={data} groupBy={current.length ? current : runGroups} measure={answer.measure} persp={side} name={title} />{controls}</section>}
         <form className="hs-askbox more" onSubmit={(e) => { e.preventDefault(); ask(follow, 'follow'); }}>
           <input value={follow} onChange={(e) => setFollow(e.target.value)} aria-label="Refine this answer" placeholder={fmt === 'TEST' ? 'and with the new ball?' : 'and in the powerplay?'} />
           <button type="submit" disabled={!follow.trim() || Boolean(parsing)}>{parsing === 'follow' ? '…' : 'Ask'}</button>
         </form>
-        <div className="hs-tools">
-          {next.map((g) => <button key={g} type="button" className="hs-btn" onClick={() => split(g.split(','))}>{`by ${SPLIT[g] || GROUP_WORDS[g]}`}</button>)}
-          <select className="hs-btn" aria-label="Split by" value="" onChange={(e) => split(e.target.value === 'none' ? [] : e.target.value === 'caught' ? CATCH_MAP : e.target.value.split(','))}><option value="" disabled>split by…</option>{groupBy.length > 0 && <option value="none">no split</option>}<option value="line,length">line and length</option><option value="caught">where caught</option>{GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt)).map((v) => <option key={v} value={v}>{SPLIT[v] || GROUP_WORDS[v] || v}</option>)}</select>
-          {current.length > 0 && <select className="hs-btn" aria-label="And split by" value="" onChange={(e) => split([...current, e.target.value])}><option value="" disabled>and by…</option>{open.map((v) => <option key={v} value={v}>{SPLIT[v] || GROUP_WORDS[v] || v}</option>)}</select>}
-        </div>
+        {!card?.few && <div className="hs-splits"><span>Split by</span>
+          {next.map((g) => <button key={g} type="button" onClick={() => split(g.split(','))}>{SPLIT[g] || GROUP_WORDS[g]}</button>)}
+          <select aria-label="Split by" value="" onChange={(e) => split(e.target.value === 'none' ? [] : e.target.value === 'caught' ? CATCH_MAP : e.target.value.split(','))}><option value="" disabled>more</option>{groupBy.length > 0 && <option value="none">no split</option>}<option value="line,length">line and length</option><option value="caught">where caught</option>{GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt)).map((v) => <option key={v} value={v}>{SPLIT[v] || GROUP_WORDS[v] || v}</option>)}</select>
+          {current.length > 0 && <select aria-label="And split by" value="" onChange={(e) => split([...current, e.target.value])}><option value="" disabled>and by</option>{open.map((v) => <option key={v} value={v}>{SPLIT[v] || GROUP_WORDS[v] || v}</option>)}</select>}
+        </div>}
         {beyond.length > 0 && <div className="hs-rows hs-more">{beyond.map(([w, to]) => <Link key={to} className="hs-row" to={to} onClick={() => window.scrollTo(0, 0)}><span>{w}</span><small>›</small></Link>)}</div>}
       </div>}
       <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet<br />Metrics: Himanish Ganjoo’s T20 Primer</div>

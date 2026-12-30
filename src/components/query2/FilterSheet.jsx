@@ -138,12 +138,13 @@ const FilterSheet = ({ fmt, onClose, filters, groupBy, options, focus, onApply, 
   const chips = queryChips(draft, gb);
   /** What a filter is set to, in words. */
   const now = (i) => chips.filter((c) => c.key === i.key || (i.key === 'catch_map' && isCatchMap(gb) && c.key === 'group_by')).filter((c) => !(i.key === 'group_by' && isCatchMap(gb))).map((c) => c.label).join(', ');
+  const [first] = useState(() => GROUPS.flatMap(([, items]) => items).filter((i) => now(i))); // what was set when the sheet opened, so nothing moves while it is used
   return createPortal(
     <div className="hs hs-over" data-look={look} role="dialog" aria-modal="true" aria-label="Filters">
       <div className="hs-sheet hs-slot hs-filters" ref={sheet}>
         <div className="hs-head"><h2>Filters</h2><button type="button" className="hs-x" aria-label="Close" ref={close} onClick={onClose}>×</button></div>
         <input className="hs-find" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a filter: yorker, chasing" aria-label="Find a filter" />
-        {groups.map(([g, items]) => (
+        {[...(search.trim() || !first.length ? [] : [[`Set (${first.length})`, first]]), ...groups.map(([g, items]) => [g, search.trim() ? items : items.filter((i) => !first.includes(i))]).filter(([, items]) => items.length)].map(([g, items]) => (
           <section key={g}><h3>{g}</h3>
             {items.map((i) => { const on = openKey === i.key; const said = now(i); return (
               <div key={i.key}>
