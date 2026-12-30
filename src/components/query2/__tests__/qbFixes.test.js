@@ -40,7 +40,7 @@ test('"average score" questions pick runs an innings; other wording does not', (
   const { measureAsked } = require('../answerShape');
   ['Average scores in powerplay of all teams in IPL 2026', 'Average batting score and strike rate in powerplay',
     'avg total at Wankhede', 'CSK runs per innings in the death'].forEach((q) => expect(measureAsked(q)).toBe('runs_per_innings'));
-  ['Kohli batting average since 2023', 'Bumrah economy at the death', 'most wickets in IPL 2026'].forEach((q) => expect(measureAsked(q)).toBeNull());
+  expect(['Kohli batting average since 2023', 'Bumrah economy at the death', 'most wickets in IPL 2026'].map(measureAsked)).toEqual(['average', 'economy', 'wickets']);
 });
 
 test('teams ranked by runs an innings: runs over innings, extras included', () => {

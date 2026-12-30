@@ -96,6 +96,15 @@ def main() -> int:
         log.info("teams: %s", teams)
         return 0
 
+    from services.match_browse import browse  # the comebacks are a pass over every ball: 5 to 12 s cold
+
+    for comp in ("main", "IPL", "T20I"):
+        try:
+            browse(db, competition=comp, sort="comebacks", limit=1)
+        except Exception as exc:
+            db.rollback()
+            log.warning("comebacks %s: %r", comp, exc)
+
     t0 = time.time()
     built = failed = 0
     # Interleaved, so a bounded run warms some of each.

@@ -227,3 +227,13 @@ def test_over_the_api(browser, google, db, people):  # noqa: F811
     assert friend.post(f"/fantasy/leagues/{league}/name", json={"team_name": "Bee"}, headers=OURS).status_code == 200
     assert host.post("/account/delete", json={"confirm": "delete"}, headers=OURS).status_code == 200
     assert friend.get(f"/fantasy/leagues/{league}").json()["runs"]  # the league outlives the person who started it
+
+
+def test_the_race_adds_up_day_by_day():
+    from datetime import date
+
+    from services.fantasy_leagues import _line
+
+    days = [{"day": date(2027, 1, 3), "impact": -2.25}, {"day": date(2027, 1, 1), "impact": 10.1}]
+    assert _line(days) == [["2027-01-01", 10.1], ["2027-01-03", 7.8]]
+    assert _line([]) == []

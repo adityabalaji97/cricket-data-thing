@@ -84,7 +84,7 @@ const IgLinks = lazyWithRetry(() => import('./components/ig/IgLinks'));
 const IgReel = lazyWithRetry(() => import('./components/ig/reel/IgReel'));
 const NotesList = lazyWithRetry(() => import('./components/notes/NotesList'));
 const NotePage = lazyWithRetry(() => import('./components/notes/NotePage'));
-const ScorecardsBrowse = lazyWithRetry(() => import('./components/scorecard/ScorecardsBrowse'));
+const ScorecardList = lazyWithRetry(() => import('./components/pages/ScorecardList'));
 const GraphicPage = lazyWithRetry(() => import('./components/GraphicPage'));
 const GraphicsLanding = lazyWithRetry(() => import('./components/GraphicsLanding'));
 const AdminNotes = lazyWithRetry(() => import('./components/notes/AdminNotes'));
@@ -807,7 +807,7 @@ const AppContent = () => {
         <Route path="/fantasy/join/:code" element={<JoinPage />} />
         <Route path="/fantasy-planner" element={<MensT20Scope><FantasyPlanner isMobile={isMobile} /></MensT20Scope>} />
         <Route path="/scorecard/:matchId" element={<MatchPage />} />
-        <Route path="/scorecards" element={<ScorecardsBrowse />} />
+        <Route path="/scorecards" element={<ScorecardList />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/admin/notes" element={<AdminNotes />} />
         <Route path="/admin/storylines" element={<AdminStorylines />} />

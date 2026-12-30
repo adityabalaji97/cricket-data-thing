@@ -363,7 +363,7 @@ def get_team_bowling_order(
 @router.get("/elo-rankings")
 def get_teams_elo_rankings(
     league: Optional[str] = Query(None, description="Specific league to filter by (e.g., 'Indian Premier League')"),
-    include_international: bool = Query(True, description="Whether to include international teams"),
+    include_international: Optional[bool] = Query(None, description="Whether to include international teams; left out: only without a league"),
     top_teams: Optional[int] = Query(None, description="Limit to top N international teams"),
     start_date: Optional[date] = Query(None, description="Start date filter (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="End date filter (YYYY-MM-DD)"),
@@ -384,6 +384,8 @@ def get_teams_elo_rankings(
     Returns:
         List of team ELO rankings with current ratings
     """
+    if include_international is None:
+        include_international = not league
     try:
         rankings = get_teams_elo_rankings_service(
             league=league,
@@ -418,6 +420,8 @@ def get_teams_elo_history(
     teams: List[str] = Query(..., description="List of team names (full names or abbreviations)"),
     start_date: Optional[date] = Query(None, description="Start date for ELO history (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="End date for ELO history (YYYY-MM-DD)"),
+    format: str = Query("T20", description="Cricket format: a side has a rating of its own in each"),
+    gender: str = Query("male", description="Men's or women's cricket"),
     db: Session = Depends(get_session)
 ):
     """
@@ -436,7 +440,9 @@ def get_teams_elo_history(
             teams=teams,
             start_date=start_date,
             end_date=end_date,
-            db=db
+            db=db,
+            fmt=format,
+            gender=gender,
         )
         
         return {

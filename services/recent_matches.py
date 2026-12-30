@@ -98,27 +98,31 @@ def _same_team(left: Optional[str], right: Optional[str]) -> bool:
 def _result_text_from_summary(row: Any, innings_scores: List[Dict[str, Any]]) -> str:
     winner = getattr(row, "winner", None)
     winner_label = _winner_display(winner)
-    if not winner_label:
-        return "Result unavailable"
-
     outcome = getattr(row, "outcome", None) or {}
+    if not winner_label:
+        how = outcome if isinstance(outcome, dict) else {}
+        if how.get("result") == "tie":
+            over = _winner_display(how.get("eliminator") or how.get("bowl_out"))
+            return f"Tied; {over} won the {'bowl-out' if how.get('bowl_out') else 'super over'}" if over else "Tied"
+        return "No result" if how.get("result") == "no result" else "Result unavailable"
+
     by = outcome.get("by") if isinstance(outcome, dict) else None
     if isinstance(by, dict):
         if by.get("runs"):
-            return f"{winner_label} won by {by['runs']} runs"
+            return f"{winner_label} won by {by['runs']} run{'' if int(by['runs']) == 1 else 's'}"
         if by.get("wickets"):
-            return f"{winner_label} won by {by['wickets']} wickets"
+            return f"{winner_label} won by {by['wickets']} wicket{'' if int(by['wickets']) == 1 else 's'}"
 
     if len(innings_scores) >= 2:
         first, second = innings_scores[0], innings_scores[1]
         if _same_team(first.get("team"), winner):
             margin = int(first.get("runs") or 0) - int(second.get("runs") or 0)
             if margin > 0:
-                return f"{winner_label} won by {margin} runs"
+                return f"{winner_label} won by {margin} run{'' if margin == 1 else 's'}"
         if _same_team(second.get("team"), winner):
             wickets_left = 10 - int(second.get("wickets") or 0)
             if wickets_left > 0:
-                return f"{winner_label} won by {wickets_left} wickets"
+                return f"{winner_label} won by {wickets_left} wicket{'' if wickets_left == 1 else 's'}"
 
     return f"{winner_label} won"
 

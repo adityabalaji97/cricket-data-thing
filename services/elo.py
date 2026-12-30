@@ -3,6 +3,7 @@ from fastapi import HTTPException
 from typing import List, Optional, Dict
 from datetime import date
 from models import teams_mapping
+from services.competition_aliases import variants_for
 from services.team_names import other_names
 
 # matches.team1_elo / team2_elo are the ratings the two sides came INTO the match with: right for a prediction, one result
@@ -314,7 +315,7 @@ def get_teams_elo_rankings_service(
     """
     try:
         params = {
-            "league": league,
+            "leagues": variants_for(league) if league else [],  # "IPL" and "Indian Premier League" are one
             "include_international": include_international,
             "start_date": start_date,
             "end_date": end_date,
@@ -325,7 +326,7 @@ def get_teams_elo_rankings_service(
         competition_conditions = []
         
         if league:
-            competition_conditions.append("(m.match_type = 'league' AND m.competition = :league)")
+            competition_conditions.append("(m.match_type = 'league' AND m.competition = ANY(:leagues))")
         
         if include_international:
             if top_teams:
@@ -451,7 +452,9 @@ def get_teams_elo_history_service(
     teams: List[str],
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
-    db = None
+    db = None,
+    fmt: str = "T20",
+    gender: str = "male",
 ) -> Dict[str, List[dict]]:
     """Get ELO history for multiple teams over a specified time period"""
     try:
@@ -470,7 +473,9 @@ def get_teams_elo_history_service(
         params = {
             "team_variations": all_team_variations,
             "start_date": start_date,
-            "end_date": end_date
+            "end_date": end_date,
+            "fmt": fmt,
+            "gender": gender,
         }
         
         elo_history_query = text("""
@@ -486,6 +491,7 @@ def get_teams_elo_history_service(
                 FROM matches m
                 WHERE m.team1 = ANY(:team_variations)
                 AND m.team1_elo IS NOT NULL
+                AND m.format = :fmt AND m.gender = :gender
                 AND (:start_date IS NULL OR m.date >= :start_date)
                 AND (:end_date IS NULL OR m.date <= :end_date)
                 
@@ -502,6 +508,7 @@ def get_teams_elo_history_service(
                 FROM matches m
                 WHERE m.team2 = ANY(:team_variations)
                 AND m.team2_elo IS NOT NULL
+                AND m.format = :fmt AND m.gender = :gender
                 AND (:start_date IS NULL OR m.date >= :start_date)
                 AND (:end_date IS NULL OR m.date <= :end_date)
             )
