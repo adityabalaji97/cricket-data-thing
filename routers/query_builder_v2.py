@@ -338,9 +338,13 @@ def query_deliveries(
             **({"rank_by": rank_by, "rank_order": rank_order, **({"finished": True} if finished else {})} if rank_by else {}),
         )
         if usual:
-            from services.usual import usual as what_is_usual
+            from services.page_builds import PageBuilding
+            from services.usual import get as what_is_usual
 
-            return what_is_usual(db, params)
+            try:
+                return what_is_usual(db, params)
+            except PageBuilding:
+                raise HTTPException(status_code=503, detail="Working out the usual; ask again in a few seconds", headers={"Retry-After": "4"})
         result = run_deliveries_query(db, **params)
         # Licensed tracking columns in aggregate only (services/tracking_guard.py).
         result = dict(result)

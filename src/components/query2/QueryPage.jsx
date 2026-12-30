@@ -65,7 +65,7 @@ const Chip = ({ children, onClick, onRemove }) => (
   <span className="hs-chip"><button type="button" onClick={onClick}>{children}</button>{onRemove && <button type="button" aria-label={`Remove ${children}`} onClick={onRemove}>×</button>}</span>
 );
 const Wait = ({ text }) => <section className="hs-card hs-answer" aria-busy="true" aria-label="Answer loading"><p className="hs-why">{text}</p><div className="hs-wait" /></section>;
-const Failed = ({ message, onRetry }) => <section className="hs-card" role="alert"><p>{message}</p><div className="hs-acts"><button type="button" className="hs-btn" onClick={onRetry}>Try again</button></div></section>;
+const Failed = ({ message, onRetry }) => <section className="hs-card" role="alert"><p>{message}</p>{onRetry && <div className="hs-acts"><button type="button" className="hs-btn" onClick={onRetry}>Try again</button></div>}</section>;
 /** What to split an answer by next, the likeliest first. */
 const NEXT = { bat: ['phase', 'bowl_kind', 'line,length', 'wagon_zone', 'year', 'bowl_style'], bowl: ['phase', 'bat_hand', 'line,length', 'year', 'wagon_zone', 'venue'], TEST: ['bowl_kind', 'line,length', 'home_away', 'year', 'innings', 'wagon_zone'] };
 /** "Kohli: average 46.9 in Tests, 58.7 in ODIs, 42.6 in T20s". */
@@ -95,7 +95,7 @@ const QueryPage = () => {
   const [text, setText] = useState(question || params.get('nl') || '');
   const [follow, setFollow] = useState('');
   const [parsing, setParsing] = useState(null);   // 'ask' | 'follow'
-  const [parseError, setParseError] = useState(null);
+  const [parseError, setParseError] = useState(null); const [final, setFinal] = useState(false); // final: asking again would say the same
   // What the question asked that the query couldn't apply ("Couldn't apply: on Indian pitches"), shown above the answer
   // until the next question (12 Nov 2026: these were returned by the parser and never shown).
   const [notes, setNotes] = useState([]);
@@ -228,14 +228,14 @@ const QueryPage = () => {
     const t = (q || '').trim();
     if (!t || parsing) return;
     setParsing(mode);
-    setParseError(null);
+    setParseError(null); setFinal(false);
     setNotes([]);
     track('nl_search', { follow_up: mode === 'follow' });
     try {
       const body = { query: t, format: fmtOverride || fmt };
       if (mode === 'follow') body.context = [question, queryInWords(filters, groupBy)].filter(Boolean).join(' — ');
       const { data } = await axios.post(`${config.API_URL}/nl2query/parse`, body);
-      if (!data.success) { setParseError(data.error || "That question didn't parse. Try rephrasing it."); return; }
+      if (!data.success) { setParseError(data.error || "That question didn't parse. Try rephrasing it."); setFinal(Boolean(data.error)); return; }
       if (PAGE_FORMATS[data.format]) setFmt(data.format);
       nlRef.current = data.log_ref || null;
       setNotes(Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : []);
@@ -248,7 +248,7 @@ const QueryPage = () => {
       const mark = speedMark(t);
       if (mark) merged.min_runs = mark.minRuns;
       const g = mark ? mark.groupBy : data.group_by || [];
-      if (!hasQuery(merged, g)) { setParseError('That didn’t match anything we count. Try a player, a side or a ground.'); return; }
+      if (!hasQuery(merged, g)) { setParseError('That didn’t match anything we count. Try a player, a side or a ground.'); setFinal(true); return; }
       if (caveat(t)) setNotes((was) => was.filter((w) => !/duck|maiden|fastest|quickest|fewest/i.test(w)));
       const side = perspectiveOf(merged, g);
       // The parser's own pick is a guess when the question names nothing ("best death bowlers"): Impact leads where there is any.
@@ -306,7 +306,7 @@ const QueryPage = () => {
     if (run.status !== 'ready' || !run.data?.data?.length || fmt === 'ALL') return undefined;
     let gone = false; let timer = null; const qs = new URLSearchParams(run.qs); ['rank_by', 'rank_order', 'finished', 'nl_ref'].forEach((k) => qs.delete(k)); qs.set('usual', 'true');
     const get = (n) => axios.get(`${config.API_URL}/query/deliveries?${qs}`).then((r) => { if (!gone) setOthers(r.data); })
-      .catch((e) => { if (gone) return; if (e.response?.status === 503 && n < 12) timer = setTimeout(() => get(n + 1), 5000); else setOthers({ of: null }); });
+      .catch((e) => { if (gone) return; if (e.response?.status === 503 && n < 10) timer = setTimeout(() => get(n + 1), 4000); else setOthers({ of: null }); });
     get(0); return () => { gone = true; clearTimeout(timer); };
   }, [run, fmt]);
   const ranking = answer?.type === 'ranked' && rank && ASKABLE.includes(answer.measure) ? answer : null;
@@ -364,7 +364,7 @@ const QueryPage = () => {
         {ranking && members && (everySide ? <button type="button" className="hs-btn" onClick={() => setSides(null)}>Full members only</button> : <Chip onClick={() => setSides('all')} onRemove={() => setSides('all')}>full members</Chip>)}
         <button type="button" className="hs-btn" onClick={() => setSheet({ focus: null })}>Filters</button>
       </div>
-      {parseError && <Failed message={parseError} onRetry={() => ask(text || nlParam || '')} />}
+      {parseError && <Failed message={parseError} onRetry={final ? null : () => ask(text || nlParam || '')} />}
 
       {empty && <div className="hs-rows">
         {suggest.items?.length > 0 && <><h3>{suggest.label}</h3>{suggest.items.map((q) => <button key={q} type="button" className="hs-row" onClick={() => { if (suggest.format) setFmt(suggest.format); setText(q); ask(q, 'ask', suggest.format); }}><span>{q}</span><small>›</small></button>)}</>}

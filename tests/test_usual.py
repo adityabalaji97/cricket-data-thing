@@ -41,3 +41,13 @@ def test_a_full_member_is_set_against_full_members():
     out = u.usual(None, {**Q, "batting_teams": ["India"]}, run=run)
     assert out["rows"][0]["strike_rate"] == 140.0 and out["others"] == 1
     assert u.usual(None, {**Q, "batting_teams": ["Indonesia"]}, run=lambda db, **q: {"data": [row("Indonesia", 2025, 400, 300, 20, "T20I"), row("India", 2025, 400, 300, 20, "T20I")]})["of"] is None
+
+
+def test_the_same_question_is_worked_out_once(monkeypatch):
+    seen = []
+    monkeypatch.setattr("services.page_builds.get_or_build", lambda db, key, build, patience=0: seen.append(key) or {"of": "player"})
+    base = {**Q, "batters": ["Virat Kohli"], "group_by": ["format"], "leagues": [], "end_date": None}
+    u.get(None, {**base, "limit": 1000, "rank_by": "impact"})
+    u.get(None, {**base, "limit": 50, "offset": 0, "group_by": []})
+    assert seen[0] == seen[1]
+    assert u.get(None, {**Q, "group_by": ["batter"]}) == {"of": None} and len(seen) == 2   # nobody named: nothing to build

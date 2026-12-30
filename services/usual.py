@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
+VERSION = "u1"
 POOL = 150
 FULL = {"India", "Australia", "England", "West Indies", "New Zealand", "South Africa", "Pakistan", "Sri Lanka", "Bangladesh", "Afghanistan", "Ireland", "Zimbabwe"}
 MIN_BALLS, MIN_PLAYERS = 300, 10
@@ -113,25 +114,43 @@ def warm(db) -> int:
         for since in (None, *(date(y, 1, 1) for y in range(year - 3, year))):
             for side in OWN:
                 try:
-                    pool_of(db, run, {"fmt": fmt, "gender": "male", "start_date": since, "end_date": None, "leagues": leagues, "include_international": False, "top_teams": None}, side)
+                    pool_of(db, run, {"fmt": fmt, "gender": "male", **({"start_date": since} if since else {}), **({"leagues": leagues} if leagues else {}), "include_international": False}, side)
                     n += 1
                 except Exception:  # one slow scan never stops the rest
                     db.rollback()
     return n
 
 
+def asked(q: Dict[str, Any]) -> Dict[str, Any]:
+    """The question without what doesn't change its usual: the page's one total (grouped by format), the ranking and the paging."""
+    if q.get("fmt") != "ALL" and "format" in (q.get("group_by") or []):
+        q = {**q, "group_by": [g for g in q["group_by"] if g != "format"]}
+    return {k: v for k, v in q.items() if k not in ("rank_by", "rank_order", "finished", "show_summary_rows", "limit", "offset") and v not in (None, [], "")}
+
+
+def get(db, q: Dict[str, Any]) -> Dict[str, Any]:
+    """usual(), cached, and worked out one at a time in the background (services/page_builds.py): several scans at once would hold every
+    database connection this process has. PageBuilding until it is ready."""
+    from services.page_builds import get_or_build
+
+    q = asked(q)
+    if not subject(q):
+        return {"of": None}
+    key = {"kind": "query_usual", "v": VERSION, **{k: str(v) if hasattr(v, "isoformat") else v for k, v in q.items()}}
+    return get_or_build(db, key, lambda s: usual(s, q), patience=4)
+
+
 def usual(db, q: Dict[str, Any], run=None) -> Dict[str, Any]:
     """{of: player|team|ground, others: how many, rows: [{group values, balls, strike_rate, ...}]}, or {of: None}."""
     if run is None:
         from services.query_builder_v2 import run_deliveries_query as run
-    if q.get("fmt") != "ALL" and "format" in (q.get("group_by") or []):  # the page's way of asking for one total
-        q = {**q, "group_by": [g for g in q["group_by"] if g != "format"]}
+    q = asked(q)
     found = subject(q)
     if not found:
         return {"of": None}
     kind, side, name = found
     names, group, teams, team_group = OWN[side]
-    q = {k: v for k, v in q.items() if k not in ("rank_by", "rank_order", "finished", "show_summary_rows", "query_mode", "ball_aggregation")}
+    q = {k: v for k, v in q.items() if k not in ("query_mode", "ball_aggregation")}
     groups = [g for g in q.get("group_by") or [] if g not in (group,)]
     timed = groups if set(groups) & set(TIME) else [*groups, "year"]
     q.update(limit=10000, offset=0)
