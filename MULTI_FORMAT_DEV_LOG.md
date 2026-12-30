@@ -2216,7 +2216,7 @@ the player among the 150 with most balls. Prototyped, then reviewed by both advi
   for dots. Matchups and the query builder still answer those. `/player/{name}/summary` and `/cards` stay: the link preview,
   Instagram posts and card graphics use them.
 
-### 2026-12-30: T20 and ODI scorecards in the new look (Claude Code) (local, branch `scorecard-look`; not deployed)
+### 2026-12-30: T20 and ODI scorecards in the new look (Claude Code) (LIVE)
 
 How did it go, and who did most? Then the scorecard, open on the page. The Test page's sibling, reviewed by both advisors.
 
