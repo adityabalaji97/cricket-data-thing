@@ -2,7 +2,7 @@ import { bars, num, sign, svg } from './kit';
 import { DRAWN } from './groundCards';
 import { runBars } from './matchRow';
 import { call } from './names';
-import { contests, head, inningsBands, lanes, lately, record, share, spread, steps } from './previewDraw';
+import { contests, head, inningsBands, lanes, lately, record, share, split, spread, steps } from './previewDraw';
 
 /**
  * The match preview's pictures, from GET /preview-page, the answer first: {id, part, title, claim, svg, keys, note, sample} for Card,
@@ -11,7 +11,7 @@ import { contests, head, inningsBands, lanes, lately, record, share, spread, ste
 export const PARTS = [['expect', 'Expect'], ['ground', 'Ground'], ['sides', 'Sides'], ['players', 'Players']];
 
 /** Links to the cards of the old preview land on the picture that answers the same thing. */
-export const MOVED = { glance: 'expect', par: 'expect', 'test-day': 'expect', 'test-position': 'expect', results: 'enough', totals: 'enough', 'recent-results': 'enough',
+export const MOVED = { glance: 'expect', par: 'expect', 'test-day': 'day', 'test-position': 'stand', results: 'enough', totals: 'enough', 'recent-results': 'enough',
   'test-results': 'expect', 'test-innings': 'innings', 'test-chases': 'innings', 'test-recent': 'innings', phases: 'plays', 'pace-spin': 'plays', 'innings-shape': 'plays', 'winning-phases': 'plays', 'boundary-zones': 'plays', 'test-pace-spin': 'expect',
   'where-won': 'sides', 'phase-strength': 'sides', rating: 'expect', form: 'sides', 'test-v-kind': 'sides', 'test-country': 'expect', 'head-to-head': 'meetings', 'last-meeting': 'meetings',
   'key-battles': 'contests', 'test-battles': 'contests', 'death-hitters': 'xi', 'death-bowlers': 'xi', 'suits-ground': 'xi', 'form-strips': 'xi', milestones: 'xi', 'ground-records': 'xi', 'how-they-bowl': 'xi', xis: 'xi',
@@ -58,7 +58,35 @@ const meetings = (d, names) => {
 const met = (d, names, keys, sample) => (d.met?.length ? { id: 'contests', part: 'players', title: 'Player v player', keys: [...keys.map((k) => ({ ...k, name: `${k.name} batting` })), { name: '× out', mark: 'none' }], note: 'runs', sample,
   svg: contests(d.met.map((r) => ({ n: `${call(r.bat)} v ${call(r.bowl)}`, runs: r.runs, balls: r.balls, outs: r.outs, c: r.side === d.team1 ? 'p1' : 'p2' }))) } : null);
 
-const redBall = (d, names, keys) => {
+/** Which day of a Test is next to be played, from its fixture: {day, on: being played, soon: starts within a day}, or null when it's over or far off. */
+export const dayOf = (f, now = Date.now()) => {
+  if (!f) return null;
+  if (f.isLive && f.day) { const day = f.day + (f.stumps ? 1 : 0); return day > 5 ? null : { day, on: !f.stumps, soon: true }; }
+  const start = f.startUtc ? Date.parse(f.startUtc) : NaN; return { day: 1, on: false, soon: start - now < 864e5 };
+};
+/** What each day of a Test here is usually like, opening on the one being played or next. */
+const dayCard = (d, today) => {
+  const list = d.ground.days || []; if (!list.length) return null; const now = today?.day || 1; const years = span(d.window);
+  const views = list.map((q) => {
+    const spot = { here: 'here', country: `in ${the(d.ground.country)}`, all: 'in all countries' }[q.where]; const spin = q.spin >= 50; const of = (v) => (spin ? v : 100 - v); const runs = { ...q.runs, lo: r5(q.runs.lo), hi: r5(q.runs.hi) }; const on = q.n - q.won - q.drawn; const w = q.wickets;
+    const usual = (k, v = q.usual?.[k]) => q.usual && { v, word: `all Tests ${v}${k === 'spin' ? '%' : ''}` };
+    const rows = head(15, 'Runs in the day', `middle ${q.runs.mid}`) + spread(54, runs, { usual: usual('runs') }) + head(120, 'Wickets in the day', `middle ${w.mid}`) + spread(159, w, { usual: usual('wickets') })
+      + head(225, `Wickets to ${spin ? 'spin' : 'pace'}`, `${of(q.spin)}%`) + share(248, of(q.spin), { usual: usual('spin', q.usual && of(q.usual.spin)) });
+    const over = q.won + q.drawn > 0; const title = `Day ${q.day}: ${runs.lo} to ${runs.hi} runs, ${w.lo === w.hi ? w.lo : `${w.lo} to ${w.hi}`} wickets`;
+    return { name: today?.on && q.day === now ? 'Today' : `Day ${q.day}`, title, claim: title, keys: [{ name: `middle half ${spot}`, mark: 'past' }], sample: `${plural(q.n, 'Test')} ${spot} that reached day ${q.day}, ${years}`,
+      svg: svg(`0 0 380 ${over ? 356 : 288}`, rows + (over ? split(310, q.day === 5 ? 'How it ended' : 'By the close', [{ n: q.won, word: 'won', c: 'r2', o: 1 }, { n: q.drawn, word: 'drawn', c: 'ring', o: 0.75 }, { n: on, word: 'went on', c: 'r2', o: 0.32 }]) : ''), `${title}. ${spin ? 'Spin' : 'Pace'} takes ${of(q.spin)}% of the wickets`) };
+  });
+  const start = Math.max(0, list.findIndex((q) => q.day === now));
+  return { id: 'day', part: 'expect', title: views[start].title, sample: views[start].sample, views, start, about: { what: 'The bar is the middle half of those days, the thin line the middle eight in ten. Days cut short by rain or by the end of a match are counted.' } };
+};
+/** After stumps: how Tests ended for sides placed as the one batting is (GET /fixtures/{id}/test-day). */
+const standCard = (stand) => {
+  if (!stand) return null; const v = (k) => stand.payload.rows.find((r) => r.name === k)?.value || 0;
+  return { id: 'stand', part: 'expect', title: stand.title.split(':')[0], sample: stand.sample, note: 'from about there, side batting',
+    svg: svg('0 0 380 62', split(15, 'How it ended', [{ n: v('Won'), word: 'won', c: 'r2', o: 1 }, { n: v('Drew'), word: 'drew', c: 'ring', o: 0.75 }, { n: v('Lost'), word: 'lost', c: 'r2', o: 0.32 }]), stand.title) };
+};
+
+const redBall = (d, names, keys, { today, stand } = {}) => {
   const g = d.ground; const where = the(g.country); const years = span(d.window); const visitor = !g.host ? null : g.host === d.team1 ? d.team2 : d.team1; const colour = (s) => (s === d.team1 ? 'p1' : 'p2'); const word = (s) => (s === d.team1 ? names[0] : names[1]);
   const wickets = g.spin.share == null ? '' : g.spin.share >= 50 ? `Spin takes ${g.spin.share}% of wickets` : `Pace takes ${100 - g.spin.share}% of wickets`;
   const r = visitor && g.records[visitor];
@@ -83,7 +111,8 @@ const redBall = (d, names, keys) => {
     svg: bars(rows(k), { format: (v) => (k === 'bowl' ? 1 / v : v).toFixed(1), label: g.players[k].map((p) => `${p.name} ${p.value}`).join(', ') }) }; // the better average has the longer bar
   const views = (g.spin.share >= 50 ? ['bowl', 'bat'] : ['bat', 'bowl']).map(draw).filter(Boolean);
   const players = views.length > 0 && { id: 'players', part: 'players', title: `Who does well in ${where}?`, keys, sample: `Tests in ${where}, last ten years`, views };
-  return [top, sides, inn, players, met(d, names, keys, 'Tests in all countries since 2018'), meetings(d, names)];
+  const day = dayCard(d, today); const lead = today?.soon ? [standCard(stand), day, top] : [top, day]; // a match that is on, or about to be, opens on its day
+  return [...lead, sides, inn, players, met(d, names, keys, 'Tests in all countries since 2018'), meetings(d, names)];
 };
 
 const whiteBall = (d, names, keys) => {
@@ -116,9 +145,10 @@ const whiteBall = (d, names, keys) => {
   return [top, enough, plays, sides, meetings(d, names), met(d, names, keys, `all ${odi ? 'ODIs' : 'T20s'} since 2018, 30+ balls`), xi];
 };
 
-export const previewCards = (d) => {
+/** live, for a Test: {today: dayOf(fixture), stand: the position card after stumps}. */
+export const previewCards = (d, live) => {
   const names = sidesOf(d); const keys = [{ name: names[0], mark: 'p1' }, { name: names[1], mark: 'p2' }];
-  const cards = (d.format === 'TEST' ? redBall : whiteBall)(d, names, keys).filter(Boolean);
+  const cards = (d.format === 'TEST' ? redBall : whiteBall)(d, names, keys, live).filter(Boolean);
   const order = d.format === 'TEST' ? cards : cards.sort((a, b) => PARTS.findIndex((p) => p[0] === a.part) - PARTS.findIndex((p) => p[0] === b.part));
   return order.map((c) => ({ claim: c.title, note: '', ...c }));
 };

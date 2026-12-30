@@ -34,7 +34,7 @@ from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
-PAGE_VERSION = "v1"
+PAGE_VERSION = "v2"  # Tests day by day
 YEARS_BACK = {"T20": 5, "ODI": 5, "TEST": 10}
 FIRST_YEAR = {"T20": 2015, "ODI": 2000, "TEST": 1999}   # "all years": where the ball-by-ball data starts
 BALLS = {"T20": 120, "ODI": 300}
@@ -305,6 +305,30 @@ def _record(games: Sequence[Dict[str, Any]], names: Sequence[str]) -> Dict[str, 
     return {"won": won, "drew": drew, "lost": len(mine) - won - drew, "n": len(mine)}
 
 
+def days(book: Sequence[Dict[str, Any]], games: Dict[str, Any], ground: set, there: set) -> List[Dict[str, Any]]:
+    """What each day of a Test is usually like: runs, wickets, spin's share of them, and how many Tests ended on it. Each day has
+    its own sample: this ground when STAND_ALONE Tests here reached it, else the country, else everywhere.
+    book: services/test_days.day_book; games: {match: winner} for the finished Tests in the window."""
+    rows = [r for r in book if r["match"] in games]
+    last: Dict[str, int] = {}
+    for r in rows:
+        last[r["match"]] = max(last.get(r["match"], 0), r["day"])
+    out = []
+    for day in range(1, 6):
+        reached = [r for r in rows if r["day"] == day]
+        picks = (("here", [r for r in reached if r["match"] in ground]), ("country", [r for r in reached if r["match"] in there]), ("all", reached))
+        where, got = next(((w, p) for w, p in picks if len(p) >= STAND_ALONE["TEST"]), (None, []))
+        if not where:
+            continue
+        spin = lambda part: round(100 * sum(r["spin"] for r in part) / max(1, sum(r["spin"] + r["pace"] for r in part)))  # noqa: E731
+        ended = [r for r in got if last[r["match"]] == day]
+        out.append({"day": day, "where": where, "n": len(got), "runs": band([r["runs"] for r in got]), "wickets": band([r["wickets"] for r in got]),
+                    "spin": spin(got), "won": sum(bool(games[r["match"]]) for r in ended), "drawn": sum(not games[r["match"]] for r in ended),
+                    "usual": {"runs": round(median([r["runs"] for r in reached])), "wickets": round(median([r["wickets"] for r in reached])),
+                              "spin": spin(reached)} if where != "all" else None})
+    return out
+
+
 def red_ball(ctx) -> Dict[str, Any]:
     from services.preview_cards.red_ball import country as country_of
 
@@ -339,6 +363,14 @@ def red_ball(ctx) -> Dict[str, Any]:
         "spin": {"share": spin(of(pool)), "all": spin(of(games))} if where != "all" else {"share": spin(of(games)), "all": None},
         "drawn": sum(not g["winner"] for g in pool), "innings": innings,
         "records": {label: _record(there, n) for label, n in names.items()}, "there": len(there)}
+    try:
+        from services.test_days import day_book
+
+        out["days"] = days(day_book(ctx.db), {g["id"]: g["winner"] for g in games}, of(ground), of(there))
+    except Exception as exc:  # the rest of the page stands without it
+        logger.warning("preview page: day book failed: %r", exc)
+        ctx.db.rollback()
+        out["days"] = []
     if host:
         home = _rows(ctx.db, """SELECT team1, team2, winner FROM matches WHERE city = :c AND (team1 = ANY(:n) OR team2 = ANY(:n))
             AND (CAST(:e AS date) IS NULL OR date <= :e) AND id !~ ' ' AND (winner IS NOT NULL OR outcome->>'result' IS NOT NULL)

@@ -1,4 +1,4 @@
-import { MOVED, place, previewCards, sideWord } from '../previewCards';
+import { MOVED, dayOf, place, previewCards, sideWord } from '../previewCards';
 import { readAsk, writeAsk } from '../../pages/PreviewPage';
 import DATA from './previewFixtures.json'; // GET /preview-page, 30 Dec 2026, trimmed
 
@@ -10,7 +10,7 @@ test('the answer comes first, and every picture has a title and a sample', () =>
   Object.values(DATA).forEach((d) => {
     const cards = previewCards(d);
     expect(cards[0].id).toBe('expect');
-    expect(cards.length).toBeLessThanOrEqual(d.format === 'TEST' ? 6 : 8);
+    expect(cards.length).toBeLessThanOrEqual(d.format === 'TEST' ? 7 : 7);
     cards.forEach((c) => { expect(c.title).toBeTruthy(); expect(c.sample).toBeTruthy(); expect(JSON.stringify(c)).not.toMatch(/NaN|undefined|Infinity|null%/); });
   });
 });
@@ -58,5 +58,25 @@ test('old links open the same match, and their cards have a home', () => {
   expect(old).toMatchObject({ venue: 'Wankhede Stadium', team1: 'India', light: 'night', scope: 'comp', matchId: '7', win: { fmt: 'ODI', period: 'recent' } });
   expect(readAsk(writeAsk(old))).toEqual(old);
   const ids = new Set(Object.values(DATA).flatMap((d) => previewCards(d).map((c) => c.id)));
+  ids.add('stand'); // only after stumps
   Object.values(MOVED).forEach((id) => expect(ids.has(id)).toBe(true));
+});
+
+test('a Test opens on the day being played, and before it on the first', () => {
+  const on = previewCards(DATA.mcg, { today: dayOf({ isLive: true, day: 5, stumps: false }) }); expect(on[0].id).toBe('day');
+  expect(on[0].views.map((v) => v.name)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Today']); expect(on[0].start).toBe(4);
+  expect(on[0].views[4].title).toBe('Day 5: 85 to 205 runs, 4 to 7 wickets'); expect(on[0].views[4].sample).toBe('25 Tests in Australia that reached day 5, 2016–26');
+  expect(on[0].views[4].svg).toContain('18 won'); expect(on[0].views[0].sample).toContain('10 Tests here');
+  const later = previewCards(DATA.test); expect(later.slice(0, 2).map((c) => c.id)).toEqual(['expect', 'day']); expect(later[1].start).toBe(0);
+  const stand = { title: 'Australia are 195 ahead with 1 wicket left: 12 of 20 sides won from about there', sample: '20 Tests', payload: { rows: [{ name: 'Won', value: 12 }, { name: 'Lost', value: 5 }, { name: 'Drew', value: 3 }] } };
+  const stumps = previewCards(DATA.mcg, { today: dayOf({ isLive: true, day: 4, stumps: true }), stand }); expect(stumps.slice(0, 2).map((c) => c.id)).toEqual(['stand', 'day']); expect(stumps[0].title).toBe('Australia are 195 ahead with 1 wicket left');
+});
+
+test('which day is next', () => {
+  const now = Date.parse('2027-01-20T12:00:00Z');
+  expect(dayOf({ isLive: true, day: 2, stumps: true }, now)).toEqual({ day: 3, on: false, soon: true });
+  expect(dayOf({ isLive: true, day: 5, stumps: true }, now)).toBeNull();
+  expect(dayOf({ isLive: false, startUtc: '2027-01-21T04:00:00+00:00' }, now)).toEqual({ day: 1, on: false, soon: true });
+  expect(dayOf({ isLive: false, startUtc: '2027-01-24T04:00:00+00:00' }, now).soon).toBe(false);
+  expect(dayOf(null)).toBeNull();
 });

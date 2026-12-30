@@ -76,3 +76,16 @@ def test_a_smaller_side_is_set_against_its_own_games():
 
 def test_short_codes():
     assert [pp.full_name(t) for t in ("MI", "DC", "PBKS", "aus", "Perth Scorchers")] == ["Mumbai Indians", "Delhi Capitals", "Punjab Kings", "Australia", "Perth Scorchers"]
+
+
+def test_each_day_of_a_test_has_its_own_sample():
+    row = lambda m, d, runs=250, w=8: {"match": m, "day": d, "runs": runs, "wickets": w, "spin": 2, "pace": 6}  # noqa: E731
+    here = [f"h{i}" for i in range(8)]
+    there = here + [f"c{i}" for i in range(4)]
+    book = [row(m, d) for m in there for d in range(1, 4)] + [row(m, 4, 100, 4) for m in here[:4] + there[8:]] + [row("live", 1, 999)]
+    games = {m: "India" for m in there}
+    games["h0"] = None                                                      # drawn on its last day, the fourth
+    out = {d["day"]: d for d in pp.days(book, games, set(here), set(there))}
+    assert [out[d]["where"] for d in (1, 2, 3, 4)] == ["here", "here", "here", "country"] and 5 not in out
+    assert out[1]["n"] == 8 and out[1]["runs"]["mid"] == 250 and out[1]["spin"] == 25     # the match still on isn't counted
+    assert (out[1]["won"], out[3]["won"], out[4]["won"], out[4]["drawn"]) == (0, 4, 7, 1)

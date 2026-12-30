@@ -2179,8 +2179,12 @@ cricket advisors before and after the build. Usage behind it: 66 of 121 visitor 
   all matches here, day or night where the ground has both, years, format. `/venue` with no match asks which one.
 - **Old links keep working:** short codes, `fmt`, `dayNight`, and `#card` (the map is `MOVED` in previewCards.js).
 - **Kept:** the story of cards (`services/preview_cards`, `/match-preview/.../cards`): Instagram posts, saved graphics and /g use it.
-- **Gone from the site:** the classic page (VenueNotes, post-toss XI set-up, story viewer; 24 files nothing else used), the
-  "Day 5 here" and stumps-position cards on the preview (the home page still has its lines), approved storylines on the preview.
+- **A Test, day by day** (the owner's main ask): one picture with a button a day, opening on the day being played or next: runs,
+  wickets, pace or spin's share, and how many Tests ended on it. It leads the page once the Test is within a day of starting;
+  before that it comes second. After stumps, "how Tests ended from about here" goes above it. The page itself is cached; which
+  day it is comes from the fixture.
+- **Gone from the site:** the classic page (VenueNotes, post-toss XI set-up, story viewer; 24 files nothing else used) and
+  approved storylines on the preview.
 - **App shell:** every page used to load the full lists of grounds and sides for the old form. It no longer does.
 - `scripts/warm_previews.py` builds each fixture's page after the nightly load.
 - Data note: our overs count from 0. A powerplay is `over < 6`.

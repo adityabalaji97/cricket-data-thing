@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { fetchUpcomingMatches, localStart, routePreview } from '../../data/iplSchedule';
+import { fetchTestDay, fetchUpcomingMatches, localStart, routePreview } from '../../data/iplSchedule';
 import Card, { LookSwitch } from '../look/Card';
 import { chanceLine } from '../look/matchRow';
-import { MOVED, PARTS, place, previewCards, sidesOf } from '../look/previewCards';
+import { MOVED, PARTS, dayOf, place, previewCards, sidesOf } from '../look/previewCards';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
 import When from '../look/When';
@@ -92,24 +92,31 @@ const Men = ({ men, fmt }) => (
 
 const Preview = ({ ask }) => {
   const { hash } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook();
-  const [picking, setPicking] = useState(false); const [sharing, setSharing] = useState(null); const [at, setAt] = useState('expect'); const [fixture, setFixture] = useState(null);
+  const [picking, setPicking] = useState(false); const [sharing, setSharing] = useState(null); const [at, setAt] = useState('expect'); const [fixture, setFixture] = useState(undefined); const [stand, setStand] = useState(null); // undefined: still asking
   const query = `${new URLSearchParams({ venue: ask.venue, team1: ask.team1, team2: ask.team2, ...(ask.scope === 'all' ? { scope: 'all' } : {}), ...(ask.light ? { light: ask.light } : {}) })}&${windowQuery(ask.win)}`;
-  const { status, data } = usePageData('/preview-page', query);
+  const page = usePageData('/preview-page', query); const test = ask.win.fmt === 'TEST';
+  const waiting = test && fixture === undefined && page.status === 'ready'; const status = waiting ? 'loading' : page.status; const data = waiting ? null : page.data; // a Test opens on its day, so its cards wait for the fixture
   const last = useRef(null); if (data) last.current = data; const known = data || last.current; // the heading keeps its words while a filter loads
-  const cards = useMemo(() => (data ? previewCards(data) : []), [data]); const parts = PARTS.filter(([p]) => cards.some((c) => c.part === p)).sort((a, b) => cards.findIndex((c) => c.part === a[0]) - cards.findIndex((c) => c.part === b[0]));
+  const cards = useMemo(() => (data ? previewCards(data, test ? { today: dayOf(fixture), stand } : undefined) : []), [data, test, fixture, stand]); const parts = PARTS.filter(([p]) => cards.some((c) => c.part === p)).sort((a, b) => cards.findIndex((c) => c.part === a[0]) - cards.findIndex((c) => c.part === b[0]));
   const names = known && known.team1 && known.venue === ask.venue ? [known.team1, known.team2] : [ask.team1, ask.team2]; const ground = place(ask.venue); const league = known?.league;
   const change = (patch) => navigate({ search: writeAsk({ ...ask, ...patch }), hash: '' }, { replace: true });
   const changeWindow = (patch) => { const next = { ...ask.win, ...patch }; if (patch.period && patch.period !== 'custom') { next.start = null; next.end = null; } change({ win: next, ...(patch.fmt ? { light: '', matchId: '' } : {}) }); };
 
   useEffect(() => { document.title = `${names[0]} v ${names[1]} at ${ground} · Hindsight`; }, [names[0], names[1], ground]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { // the date a shared picture carries
-    if (!ask.matchId) { setFixture(null); return undefined; }
-    let gone = false; fetchUpcomingMatches(20).then((l) => { if (!gone) setFixture(l.find((m) => String(m.matchId) === ask.matchId) || null); }).catch(() => {}); return () => { gone = true; };
-  }, [ask.matchId]);
+  // This match among the next fixtures: its date for shared pictures, and a Test's day. After stumps, how matches from there have ended.
+  useEffect(() => {
+    let gone = false; const { matchId, venue, team1, team2 } = ask; const fmt = ask.win.fmt;
+    const same = (m) => (matchId ? String(m.matchId) === matchId : m.format === fmt && place(m.venue) === place(venue) && [m.team1, m.team2].every((t) => t === team1 || t === team2));
+    fetchUpcomingMatches(20).then(async (l) => {
+      const m = l.find(same) || null; const now = m?.format === 'TEST' && m.isLive && m.stumps ? await fetchTestDay(m.matchId) : null;
+      if (!gone) { setStand(now?.expect?.cards.find((c) => c.id === 'test-position') || null); setFixture(m); }
+    }).catch(() => { if (!gone) setFixture(null); });
+    return () => { gone = true; };
+  }, [ask.matchId, ask.venue, ask.team1, ask.team2, ask.win.fmt]); // eslint-disable-line react-hooks/exhaustive-deps
   // A link to one picture, or to a card of the old preview, goes to the picture that answers it.
   useEffect(() => {
     const id = hash.slice(1); if (!cards.length || !id) return;
-    document.getElementById(cards.some((c) => c.id === id) ? id : MOVED[id] || '')?.scrollIntoView({ block: 'start' });
+    (document.getElementById(cards.some((c) => c.id === id) ? id : MOVED[id] || '') || document.getElementById(id === 'test-position' ? 'day' : ''))?.scrollIntoView({ block: 'start' });
   }, [cards, hash]);
   useEffect(() => {
     if (!cards.length) return undefined;
@@ -120,7 +127,7 @@ const Preview = ({ ask }) => {
   const jump = (p) => document.getElementById(cards.find((c) => c.part === p).id)?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 
   const name = (n, c) => <button type="button" className={c} onClick={() => setPicking(true)}>{n}</button>;
-  const kind = ask.win.fmt === 'TEST' ? 'Test' : ask.win.fmt === 'ODI' ? 'ODI' : league || 'T20I'; const when = fixture?.date && `, ${day(fixture.date).replace(/ \d{4}$/, '')}`;
+  const kind = ask.win.fmt === 'TEST' ? 'Test' : ask.win.fmt === 'ODI' ? 'ODI' : league || 'T20I'; const when = test && fixture?.isLive && fixture.day ? `, day ${dayOf(fixture)?.day || 5}` : fixture?.date && `, ${day(fixture.date).replace(/ \d{4}$/, '')}`;
   const filled = (c) => (c.games ? { ...c, extra: <Games games={c.games} /> } : c.men ? { ...c, extra: <Men men={c.men} fmt={ask.win.fmt} /> } : c);
   return (
     <div className="hs" data-look={look}>
@@ -145,7 +152,7 @@ const Preview = ({ ask }) => {
         </>}
         {(status === 'error' || status === 'empty') && <p className="hs-msg">This preview couldn’t load just now. Try again shortly.</p>}
         {status === 'ready' && cards.length === 0 && <p className="hs-msg">Nothing to go on for this match yet. <button type="button" className="hs-btn" onClick={() => setPicking(true)}>Another match</button></p>}
-        {status === 'ready' && <Stack>{cards.map((c) => <Card key={`${query}${c.id}`} card={filled(c)} onShare={setSharing} />)}</Stack>}
+        {status === 'ready' && <Stack>{cards.map((c) => <Card key={`${query}${c.id}${c.start ?? ''}`} card={filled(c)} onShare={setSharing} />)}</Stack>}
         {status === 'ready' && <div className="hs-rows hs-more">
           {data.ground.here > 0 && <Link className="hs-row" to={`/venue?venue=${encodeURIComponent(ask.venue)}${ask.win.fmt === 'T20' ? '' : `&format=${ask.win.fmt}`}`}><span>More on {ground}</span><small>›</small></Link>}
           {ask.win.fmt === 'T20' && <Link className="hs-row" to="/fantasy"><span>Fantasy cricket</span><small>›</small></Link>}
@@ -153,7 +160,7 @@ const Preview = ({ ask }) => {
         <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet{ask.win.fmt === 'T20' && <><br />Metrics: Himanish Ganjoo’s T20 Primer</>}</div>
       </div>
       {picking && <ChooseSheet look={look} now={ask.matchId} onClose={closePick} />}
-      {sharing && <ShareSheet card={sharing} name={`${kind}${when || ''}: ${known ? sidesOf(known).join(' v ') : names.join(' v ')}, ${ground}`} look={look} kind="preview_card" link={`${window.location.href.split('#')[0]}`} onClose={stopSharing} />}
+      {sharing && <ShareSheet card={sharing} name={`${kind}${(sharing.id !== 'day' && when) || ''}: ${known ? sidesOf(known).join(' v ') : names.join(' v ')}, ${ground}`} look={look} kind="preview_card" link={`${window.location.href.split('#')[0]}`} onClose={stopSharing} />}
     </div>
   );
 };

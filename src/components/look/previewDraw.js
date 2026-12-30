@@ -36,14 +36,17 @@ export const share = (y, value, { range, usual } = {}) => {
 export const steps = (y, step, [a, b]) => [-2, -1, 0, 1, 2].map((s, i) => `<rect x="${22 + i * 68}" y="${y - 9}" width="64" height="18" rx="5" fill="var(--${s === step ? (s < 0 ? 'p1' : s > 0 ? 'p2' : 'ink') : 'mid'})"/>`).join('')
   + text(22, y + 27, a, 'font-weight="600" style="fill:var(--p1-t)"') + text(190, y + 27, 'level', mid, 13) + text(358, y + 27, b, `${end} font-weight="600" style="fill:var(--p2-t)"`);
 
-/** Won, drew, lost: one bar in a side's colour. */
-export const record = (y, name, r, c) => {
-  let x = 0; const cells = [['won', c, 1], ['drew', 'ring', 0.75], ['lost', c, 0.32]].filter(([k]) => r[k]);
-  return head(y, name) + (r.n ? '' : text(380, y, 'none', end)) + cells.map(([k, colour, o]) => {
-    const w = r[k] / r.n * 380; const at = x; x += w; const word = `${r[k]} ${k}`; const half = word.length * 3.6;
-    return `<rect x="${f1(at)}" y="${y + 9}" width="${f1(Math.max(2, w - 2))}" height="18" rx="4" fill="var(--${colour})" opacity="${o}"/>${text(f1(clamp(at + w / 2, half, 380 - half)), y + 43, word, `${mid} ${k === 'won' ? INK : ''}`)}`;
+/** Shares of a count in one bar, each with its number under it. cells: [{n, word, c, o}]. */
+export const split = (y, name, cells) => {
+  const shown = cells.filter((q) => q.n); const all = shown.reduce((t, q) => t + q.n, 0); let x = 0; let taken = -9;
+  return head(y, name) + shown.map((q, i) => {
+    const w = q.n / all * 380; const at = x; x += w; const word = `${q.n} ${q.word}`; const half = word.length * 3.6;
+    const cx = Math.max(taken + 8 + half, clamp(at + w / 2, half, 380 - half)); taken = cx + half; // words never run into each other
+    return `<rect x="${f1(at)}" y="${y + 9}" width="${f1(Math.max(2, w - 2))}" height="18" rx="4" fill="var(--${q.c})" opacity="${q.o}"/>${text(f1(Math.min(cx, 380 - half)), y + 43, word, `${mid} ${i === 0 ? INK : ''}`)}`;
   }).join('');
 };
+/** Won, drew, lost: one bar in a side's colour. */
+export const record = (y, name, r, c) => (r.n ? split(y, name, [{ n: r.won, word: 'won', c, o: 1 }, { n: r.drew, word: 'drew', c: 'ring', o: 0.75 }, { n: r.lost, word: 'lost', c, o: 0.32 }]) : head(y, name, 'none'));
 /** The same, thin, for a side's latest games. */
 export const lately = (y, name, r, c) => {
   let x = 128;
