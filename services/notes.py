@@ -124,6 +124,15 @@ def snapshot_request_from_url(url: str, kind: Optional[str] = None) -> Dict[str,
         if any(k == "nl" for k, _ in pairs):
             raise NoteError("That link is a plain-English search. Open it, let it run, then copy the URL again.")
         out: List[Tuple[str, str]] = []
+        from services.query_rank import RANKS
+
+        # The page's own words for its ranking (m: the measure, o: which way round) and for which sides it lists.
+        page = {k: v for k, v in pairs if k in ("m", "o", "sides", "q")}
+        pairs = [(k, v) for k, v in pairs if k not in page]
+        if page.get("m") in RANKS:
+            out.append(("rank_by", page["m"]))
+            if page.get("o") in ("asc", "desc"):
+                out.append(("rank_order", page["o"]))
         for key, value in pairs:
             if key == "fmt":
                 out += list(_format_from_slug(value).items())
