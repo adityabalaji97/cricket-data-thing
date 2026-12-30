@@ -57,6 +57,32 @@ def lineup_lab_data(request: Request, comp: str = "ipl", db: Session = Depends(g
     return Response(content=raw, media_type="application/json", headers=headers)
 
 
+@router.get("/preview-page")
+def preview_page(
+    response: Response,
+    venue: str = Query(..., description="The ground, as the venue list names it"),
+    team1: str = Query(..., description="A side's name or short code"),
+    team2: str = Query(...),
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"),
+    period: Literal["recent", "career"] = Query(default="recent"),
+    start_date: Optional[date] = Query(default=None),
+    end_date: Optional[date] = Query(default=None),
+    scope: Literal["comp", "all"] = Query(default="comp", description="The match's competition, or every match at the ground"),
+    light: Optional[Literal["day", "night"]] = Query(default=None),
+    db: Session = Depends(get_session),
+):
+    """The match preview: what the two sides can expect here, from what has happened before."""
+    from services.page_builds import PageBuilding
+    from services.preview_page import get_page
+
+    try:
+        page = get_page(db, venue, team1, team2, format, period, start_date, end_date, scope, light)
+    except PageBuilding:
+        raise HTTPException(status_code=503, detail="Building this page; try again in a few seconds", headers=BUSY)
+    response.headers["Cache-Control"] = CACHE
+    return page
+
+
 @router.get("/venue-page")
 def venue_page(
     response: Response,

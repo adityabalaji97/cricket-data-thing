@@ -18,10 +18,10 @@ const WhoSheet = ({ title, now, near = [], nearTitle, kind = 'player', look, onP
     <div className="hs hs-over" data-look={look} role="dialog" aria-modal="true" aria-label={title}>
       <div className="hs-sheet hs-slot" ref={sheet}>
         <div className="hs-head"><h2>{title}</h2><button type="button" className="hs-x" aria-label="Close" ref={close} onClick={onClose}>×</button></div>
-        <input className="hs-find" type="search" ref={find} placeholder={kind === 'team' ? 'Any side' : 'Any player'} aria-label="Search" value={text} onChange={(e) => setText(e.target.value)} />
+        <input className="hs-find" type="search" ref={find} placeholder={{ team: 'Any side', venue: 'Any ground' }[kind] || 'Any player'} aria-label="Search" value={text} onChange={(e) => setText(e.target.value)} />
         {t.length < 2 && near.length > 0 && <h3>{nearTitle}</h3>}
         {list.map(([n, v]) => <button key={n} type="button" className="hs-row" aria-pressed={n === now} onClick={() => onPick(n)}><span>{n}</span>{v && <small>{v}</small>}</button>)}
-        {t.length > 1 && found && !found.length && <p>{kind === 'team' ? 'No side' : 'Nobody'} by that name.</p>}
+        {t.length > 1 && found && !found.length && <p>{{ team: 'No side', venue: 'No ground' }[kind] || 'Nobody'} by that name.</p>}
       </div>
     </div>, document.body);
 };

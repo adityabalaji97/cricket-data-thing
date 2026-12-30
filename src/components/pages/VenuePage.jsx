@@ -30,7 +30,7 @@ const TeamsPicker = ({ venue, fmt }) => {
   const pick = (label, value, set, other) => (
     <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
       <option value="">{label}</option>
-      {teams.filter((t) => t.abbreviated_name !== other || !other).map((t) => <option key={t.full_name} value={t.abbreviated_name}>{t.full_name}</option>)}
+      {teams.filter((t) => t.full_name !== other || !other).map((t) => <option key={t.full_name} value={t.full_name}>{t.full_name}</option>)}
     </select>
   );
   return (
@@ -64,8 +64,8 @@ const NextHere = ({ venue, test }) => {
   if (next === undefined) return null;
   if (!next) return null;
   const d = new Date(`${next.date}T00:00:00`);
-  const to = `/venue?venue=${encodeURIComponent(venue)}&team1=${encodeURIComponent(next.team1_abbr || next.team1)}`
-    + `&team2=${encodeURIComponent(next.team2_abbr || next.team2)}&autoload=true${{ TEST: '&fmt=mens-test', ODI: '&fmt=mens-odi' }[next.format] || ''}${next.match_id ? `&matchId=${next.match_id}` : ''}`;
+  const to = `/venue?venue=${encodeURIComponent(venue)}&team1=${encodeURIComponent(next.team1 || next.team1_abbr)}`
+    + `&team2=${encodeURIComponent(next.team2 || next.team2_abbr)}&autoload=true${{ TEST: '&fmt=mens-test', ODI: '&fmt=mens-odi' }[next.format] || ''}${next.match_id ? `&matchId=${next.match_id}` : ''}`;
   return (
     <Link className="hs-btn" to={to}>
       {next.team1_abbr || next.team1} v {next.team2_abbr || next.team2}, {d.getDate()} {d.toLocaleString('en', { month: 'short' })}

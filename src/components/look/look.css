@@ -116,3 +116,12 @@ body[data-hs] .site-bar,body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c1
 /* Fielding: the three parts of the field. */
 .hs-keys span.part-ink::before{background:var(--ink)!important}.hs-keys span.part-p1::before{background:var(--p1)!important}.hs-keys span.part-p2::before{background:var(--p2)!important}
 .hs .hs-views button{white-space:nowrap}@media(max-width:400px){.hs .hs-views button{min-width:64px;padding:0 6px}}@media(max-width:374px){.hs .hs-comps button,.hs .hs-comps select{padding-left:7px}.hs .hs-comps button{padding-right:7px}}
+/* The match preview: what has happened before is teal, pace and spin ink and purple; the two sides keep blue and orange to themselves. */
+.hs-keys span.past::before{background:var(--r2)!important}.hs-keys span.old::before{opacity:.42}.hs-keys span.spin::before{background:var(--r4)!important}.hs-keys span.ink::before{background:var(--ink)!important}.hs-keys span.none::before{display:none}
+.hs-card#expect .hs-head{padding:6px 0}.hs-card#expect .hs-head h2{font-size:19px;text-wrap:balance}
+.hs .hs-jump{position:sticky;top:52px;z-index:5;background:var(--bg);margin:4px -16px 0;padding:0 12px;border-bottom:1px solid var(--line)}@media(min-width:760px){.hs .hs-jump{display:none}}@media(max-width:759px){.hs-jump~.hs-grid .hs-card{scroll-margin-top:112px}}
+.hs a.hs-met{display:block;border-top:1px solid var(--line);text-decoration:none;color:var(--med);padding:8px 0}.hs a.hs-met:first-child{border-top:0}.hs-met small{font-size:13px;color:var(--lo)}
+.hs-met p{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px;line-height:1.6}.hs-met p b{font-weight:500;white-space:nowrap}.hs-met p.won,.hs-met p.won b{color:var(--ink);font-weight:600}
+.hs-men{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.hs .hs-men a{display:flex;align-items:center;min-height:36px;color:var(--ink);font-weight:600;font-size:15px;line-height:1.2;text-decoration:none;border-top:1px solid var(--line)}.hs-men small{font-weight:400;color:var(--lo)}
+.hs-more{margin-top:14px}.hs .hs-more .hs-row:last-child{border-bottom:1px solid var(--line)}.hs .hs-btn.off{opacity:.45;cursor:default}.hs .hs-row[aria-current=true]{box-shadow:inset 3px 0 0 var(--accent)}
+.hs-met .hs-game-in{margin:0;gap:10px}.hs-met p span{white-space:nowrap}@media(max-width:480px){.hs-met .hs-game-in{grid-template-columns:minmax(0,1fr) 84px}.hs-met p{font-size:15.5px}}

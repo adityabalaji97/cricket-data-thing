@@ -2165,3 +2165,22 @@ Entry template:
 **Decisions / surprises:** anything that contradicts or extends the plan
 **Next:** the exact next step for whoever picks this up
 ```
+
+### 2026-12-30: The match preview from first principles (Claude Code) (local, branch `match-preview`; not deployed)
+
+One scrolling page replaces both the tap-through story and the older detailed page, for T20s, ODIs and Tests. The question it
+answers: from what these sides and this ground have done before, what can I expect? Prototyped, then reviewed by the UI/UX and
+cricket advisors before and after the build. Usage behind it: 66 of 121 visitor sessions saw one card of the story.
+
+- **`GET /preview-page`** (`services/preview_page.py`, cached and built in the background like the venue page). Its docstring has the
+  rules: when a ground is widened to its country or competition, how old seasons' scores are moved, and when a side is called
+  stronger. Checked since 2015: the higher-rated IPL side won 380 of 764, ODI sides 150+ ahead won 73-80%, less 54-59%.
+- **The page:** `pages/PreviewPage.jsx`, `look/previewCards.js`, `look/previewDraw.js`. At most 7 pictures. Filters: competition or
+  all matches here, day or night where the ground has both, years, format. `/venue` with no match asks which one.
+- **Old links keep working:** short codes, `fmt`, `dayNight`, and `#card` (the map is `MOVED` in previewCards.js).
+- **Kept:** the story of cards (`services/preview_cards`, `/match-preview/.../cards`): Instagram posts, saved graphics and /g use it.
+- **Gone from the site:** the classic page (VenueNotes, post-toss XI set-up, story viewer; 24 files nothing else used), the
+  "Day 5 here" and stumps-position cards on the preview (the home page still has its lines), approved storylines on the preview.
+- **App shell:** every page used to load the full lists of grounds and sides for the old form. It no longer does.
+- `scripts/warm_previews.py` builds each fixture's page after the nightly load.
+- Data note: our overs count from 0. A powerplay is `over < 6`.
