@@ -52,7 +52,7 @@ def main() -> int:
     import main as app
     from database import format_tables, get_session
     from services.fixture_scraper import fetch_upcoming_fixtures
-    from services.player_cards import get_cards
+    from services.player_page import get_page as player_page
     from services.player_verdict import _peer_pool, _split_pool, default_window, get_summary, scope_params
     from scripts.warm_previews import site_team
     from services.player_compare import _compare_pool
@@ -108,7 +108,7 @@ def main() -> int:
             continue
         try:
             get_summary(db, name, fmt)
-            get_cards(db, name, fmt)  # the role cards below the verdict (PROFILE_SIMPLIFY_PLAN.md P2)
+            player_page(db, name, fmt, wait=True)  # the page itself; the summary is for its link preview and the Instagram posts
             built += 1
         except Exception as exc:  # one player's failure never blocks the rest
             db.rollback()

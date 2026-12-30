@@ -1,4 +1,4 @@
-import { LENGTHS, LINES, bars, clamp, columns, figures, lines, num, ordinal, pitch, sign, wheel } from './kit';
+import { LENGTHS, LINES, shadeAverage, shadeRate, bars, columns, figures, lines, num, ordinal, pitch, sign, wheel } from './kit';
 import { LUCK, byYear, edge, map, outsRows, rankPic, rankRows, shotCard, thinned, typeBars, usual } from './matchupDraw';
 import { call } from './names';
 
@@ -97,8 +97,8 @@ export const matchupCards = (d, go = () => {}) => {
   // Where the runs go: areas first for a side, lines first for one batter with few enough shots. Coloured against everyone's.
   const flipped = d.hand ? '' : '; left-handers flipped'; const zones = d.zones || []; const catches = d.cat || []; const views = [];
   const most = Object.fromEntries((d.ground?.z || []).map(([z, b, r]) => [z, 100 * r / b])); const wedges = Array.from({ length: 8 }, () => ({ size: 0, tone: 0 }));
-  zones.forEach(([z, b, r]) => { wedges[8 - z] = { size: r, tone: most[z] == null ? 0 : clamp((100 * r / b - most[z]) / (test ? 25 : 45), -1, 1) * b / (b + 15) }; });
-  if (zones.length > 3) views.push({ name: 'Areas', svg: wheel(wedges, `Runs by area, and ${catches.length} catches`, { hand: d.hand, total: zones.reduce((t, z) => t + z[2], 0), catches, scale: ['slower than most', 'faster'] }), note: `size: runs; blue: faster than most there${flipped}` });
+  zones.forEach(([z, b, r]) => { wedges[8 - z] = { size: r, tone: most[z] == null ? 0 : shadeRate(100 * r / b, most[z], b, test ? 25 : 45) }; });
+  if (zones.length > 3) views.push({ name: 'Areas', svg: wheel(wedges, `Runs by area, and ${catches.length} catches`, { hand: d.hand, total: zones.reduce((t, z) => t + z[2], 0), catches, scale: ['slower than most', 'faster'] }), note: `size: runs; pale: small or unsure${flipped}` });
   const shots = shotsOf(d.shots); if (shots) views.push({ name: 'Lines', svg: thinned(lines(shots, catches, `${shots.length} scoring shots`, d.hand), shots), note: `${d.big ? 'fours and sixes' : 'one line per scoring shot'}${flipped}` });
   if (views.length) {
     if (one && d.ns <= 250) views.reverse();
@@ -114,7 +114,7 @@ export const matchupCards = (d, go = () => {}) => {
       about: { what: `Squares with ${min} balls or more. Blue: better than ${d.hand ? HANDS[d.hand] : 'batters'} manage off the same square${here}, in the same format and years; red: worse; grey: too little to say. A cross is a time out.` },
       svg: pitch((l, e) => {
         const q = cells[`${l},${e}`]; if (!q || q.b < min) return null; const v = test ? (q.w ? q.r / q.w : null) : 100 * q.r / q.b; const sub = num(q.b); const p = par[`${l},${e}`];
-        return v == null ? { v: `${q.r}*`, sub, tone: 0 } : { v: Math.round(v), sub, outs: q.w, tone: p == null ? 0 : clamp((v - p) / (test ? 25 : 55), -1, 1) * Math.min(1, test ? q.w / (q.w + 3) : q.b / (q.b + 15)) };
+        return v == null ? { v: `${q.r}*`, sub, tone: 0 } : { v: Math.round(v), sub, outs: q.w, tone: p == null ? 0 : test ? (p > 0 && v > 0 ? shadeAverage(v, p, q.w) : 0) : shadeRate(v, p, q.b, 55) };
       }, { hand: d.hand, scale: ['below most', 'above'], label: Object.entries(cells).filter(([, q]) => q.b >= min).map(([k, q]) => `${LENGTHS[k.split(',')[1]]} ${LINES[k.split(',')[0]]}: ${q.r} off ${q.b}, ${q.w} out`).join('; ').toLowerCase().replace(/_/g, ' ').replace(/offstump/g, 'off stump') }) });
   }
   if (d.mix?.rows.some((r) => r.share != null)) add({ id: 'shots', title: `The shots ${bat} play${s}`, claim: `The shots ${bat} play${s} to ${thing}`, svg: shotCard(d.mix, cb), keys, note: `share of balls${d.mix.rows.some((r) => r.wickets && r.wickets <= 5) ? '; crosses: out' : ''}`, sample: d.mix.balls < 0.9 * o.b ? `${num(d.mix.balls)} balls with a shot, ${years}` : sample });

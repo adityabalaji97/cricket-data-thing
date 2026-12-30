@@ -14,6 +14,12 @@ export const svg = (box, inner, label = '') => `<svg viewBox="${box}" role="img"
 const f1 = (v) => v.toFixed(1);
 /** A colour for -1 (bad) to 1 (good). Small gaps get a visible tint, and the strongest still carries dark or light ink. */
 export const tint = (tone) => (tone ? `color-mix(in oklab,var(--${tone < 0 ? 'bad' : 'good'}) ${Math.round(clamp(Math.abs(tone), 0, 1) ** 0.65 * 72)}%,var(--mid))` : 'var(--mid)');
+/** How strongly to colour a gap against the usual: by its size (0 to 1, 1 the biggest worth telling apart), held back while luck could
+    explain it. z: the gap in standard errors. Every spot gets a colour; a pale one is small or unsure. */
+export const shade = (gap, size, z) => (gap ? Math.sign(gap) * clamp(size, 0.12, 1) * (0.3 + 0.7 * Math.min(1, Math.abs(z) / 1.96) ** 1.5) : 0);
+/** The same for two strike rates off `balls` (a ball's runs vary by about 1.75), and for a batter's two averages over `outs`, whose luck is a share of itself. */
+export const shadeRate = (v, usual, balls, scale, sd = 1.75) => shade(v - usual, Math.abs(v - usual) / scale, (v - usual) / (100 * sd / Math.sqrt(balls)));
+export const shadeAverage = (v, usual, outs) => { const g = Math.log(v / usual); return shade(g, Math.abs(g) * 1.2, g * Math.sqrt(outs)) * Math.min(1, outs / 5) ** 2; }; // an average from a few outs is hardly one
 let uid = 0;
 /** Whose colour is whose: the bowler's name, the scale, the batter's name. */
 const ramp = ([from, to], y, x) => {
@@ -94,7 +100,7 @@ export const swing = (points, { note, value, from, to, label } = {}) => {
     + text(12, 18, note) + text(372, 18, value, `text-anchor="end" ${INK}`, 16) + text(8, 242, from) + text(372, 242, to, 'text-anchor="end"'), label);
 };
 
-const cross = (x, y, r) => { const d = `M${f1(x - r)} ${f1(y - r)}l${2 * r} ${2 * r}m0 ${-2 * r}l${-2 * r} ${2 * r}`; return `<path d="${d}" stroke="var(--field)" stroke-width="4.8" fill="none"/><path d="${d}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" fill="none"/>`; };
+const cross = (x, y, r, fine) => { const d = `M${f1(x - r)} ${f1(y - r)}l${2 * r} ${2 * r}m0 ${-2 * r}l${-2 * r} ${2 * r}`; return `<path d="${d}" stroke="var(--field)" stroke-width="${fine ? 2.6 : 4.8}" fill="none"/><path d="${d}" stroke="var(--ink)" stroke-width="${fine ? 1.3 : 2}" stroke-linecap="round" fill="none"/>`; };
 
 /** Big figures, then smaller ones under a rule: [[value, words]] each. */
 export const figures = (big, small, label) => {
@@ -109,7 +115,7 @@ export const figures = (big, small, label) => {
    {size, tone}. A left-hander's is the mirror image. total: what the shares are of, when some areas are left out. catches: [[x, y]], as in lines(). */
 const G = { x: 190, y: 143, r: 124 }; const BAT = { x: G.x - 0.68, y: G.y - 11.5 }; const GRID = G.r / 183;
 const spot = ([x, y]) => [G.x + (x - 181) * GRID, G.y + (y - 181) * GRID];
-const caught = (catches) => (catches.length ? `${catches.map((c) => cross(...spot(c), 4)).join('')}${cross(6, 11, 4)}${text(17, 16, `${catches.length} caught`)}` : '');
+const caught = (catches) => (catches.length ? `${catches.map((c) => cross(...spot(c), catches.length > 70 ? 2.4 : 4, catches.length > 70)).join('')}${cross(6, 11, 4)}${text(17, 16, `${catches.length} caught`)}` : '');
 const sides = (hand) => ['Off', 'Leg'].map((w, i) => text((i === 0) === (hand === 'LHB') ? 380 : 0, 246, w, (i === 0) === (hand === 'LHB') ? 'text-anchor="end"' : '')).join('');
 const key = (items) => { // one row under the ground: [[mark, words]]
   let x = 0; const all = items.map(([mark, words]) => { const at = x; x += 17 + words.length * 6.7 + 13; return [mark, words, at]; }); const from = Math.max(0, (380 - x + 13) / 2);

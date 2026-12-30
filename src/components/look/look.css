@@ -126,3 +126,8 @@ body[data-hs] .site-bar,body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c1
 .hs-more{margin-top:14px}.hs .hs-more .hs-row:last-child{border-bottom:1px solid var(--line)}.hs .hs-btn.off{opacity:.45;cursor:default}.hs .hs-row[aria-current=true]{box-shadow:inset 3px 0 0 var(--accent)}
 .hs-met .hs-game-in{margin:0;gap:10px}.hs-met p span{white-space:nowrap}@media(max-width:480px){.hs-met .hs-game-in{grid-template-columns:minmax(0,1fr) 84px}.hs-met p{font-size:15.5px}}
 .hs-card#day .hs-head{padding:6px 0}.hs-card#day .hs-head h2{font-size:19px;text-wrap:balance}.hs-card#day .hs-views{justify-content:space-between;gap:0}.hs .hs-card#day .hs-views button{min-width:44px;padding:0 4px}
+/* The player page: the opening picture's lines, who plays alike, and a side-scrolling row of sections. */
+.hs-card#worth .hs-head{padding:6px 0}.hs-card#worth .hs-head h2{font-size:19px;text-wrap:balance}.hs-say{margin:8px 0 0;font-size:15px}.hs-say b{color:var(--good-t)}.hs-say.bad b{color:var(--bad-t)}.hs-why{margin:2px 0 0;font-size:14px}
+.hs-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center;margin:10px -12px 0;padding:0 12px 4px;font-size:14px}.hs-chips span{flex:none;color:var(--lo)}.hs .hs-chips .hs-btn{min-height:36px;padding:0 12px;font-size:14px;white-space:nowrap;flex:none}
+.hs-like{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)}.hs .hs-like .hs-row{border:0;flex:1}.hs .hs-like .hs-btn{min-height:36px;padding:0 14px;font-size:14px}
+.hs .hs-jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.hs .hs-jump button{white-space:nowrap}

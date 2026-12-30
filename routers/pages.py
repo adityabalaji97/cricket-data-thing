@@ -57,6 +57,30 @@ def lineup_lab_data(request: Request, comp: str = "ipl", db: Session = Depends(g
     return Response(content=raw, media_type="application/json", headers=headers)
 
 
+@router.get("/player-page")
+def player_page(
+    response: Response,
+    name: str = Query(..., min_length=2, description="Any spelling of the player's name"),
+    format: Literal["T20", "ODI", "TEST"] = Query(default="T20"),
+    role: Optional[Literal["bat", "bowl"]] = Query(default=None, description="Default: the skill with more balls"),
+    scope: Literal["strong", "all"] = Query(default="strong", description="strong: major leagues and internationals between the top 12"),
+    period: Literal["recent", "career"] = Query(default="recent"),
+    start_date: Optional[date] = Query(default=None),
+    end_date: Optional[date] = Query(default=None),
+    db: Session = Depends(get_session),
+):
+    """The player page: where they stand among their peers, and what makes them good or beatable."""
+    from services.page_builds import PageBuilding
+    from services.player_page import get_page
+
+    try:
+        page = get_page(db, name, format, role, scope, period, start_date.isoformat() if start_date else None, end_date.isoformat() if end_date else None)
+    except PageBuilding:
+        raise HTTPException(status_code=503, detail="Building this page; try again in a few seconds", headers=BUSY)
+    response.headers["Cache-Control"] = CACHE
+    return page
+
+
 @router.get("/preview-page")
 def preview_page(
     response: Response,

@@ -17,7 +17,7 @@ logging.disable(logging.INFO)
 
 def main() -> int:
     from database import get_session
-    from services import compare_page
+    from services import compare_page, player_page
     from services.matchup_page import warm
 
     t = time.time()
@@ -25,6 +25,8 @@ def main() -> int:
     print(f"{warm(db)} frames in {time.time() - t:.0f}s")
     t = time.time()
     print(f"{compare_page.warm(db)} comparison pools in {time.time() - t:.0f}s")
+    t = time.time()
+    print(f"{player_page.warm(db)} player page baselines in {time.time() - t:.0f}s")
     return 0
 
 

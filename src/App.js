@@ -25,7 +25,7 @@ import ChunkErrorBoundary from './components/ui/ChunkErrorBoundary';
 // Landing plan L6: every page but the home page loads when visited, so the first visit downloads the home page and
 // the app shell, not the whole site (the main bundle was 976 kB gzipped). The home page stays in the main bundle: it
 // is the most-visited first page and has a static first screen in public/index.html.
-const UnifiedPlayerProfile = lazyWithRetry(() => import('./components/UnifiedPlayerProfile'));
+const PlayerPage = lazyWithRetry(() => import('./components/pages/PlayerPage'));
 const TeamPage = lazyWithRetry(() => import('./components/pages/TeamPage'));
 const IntlXIPage = lazyWithRetry(() => import('./components/pages/IntlXIPage'));
 const LineupLabPage = lazyWithRetry(() => import('./components/pages/LineupLabPage'));
@@ -342,7 +342,7 @@ const AppContent = () => {
       <React.Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/player" element={<UnifiedPlayerProfile isMobile={isMobile} />} />
+        <Route path="/player" element={<PlayerPage />} />
         <Route path="/bowler" element={<BowlerRedirect />} />
         {/* The menu overhaul (5 Nov 2026): retired pages redirect to what replaced them. */}
         <Route path="/comparison" element={<Navigate to="/compare" replace />} />
