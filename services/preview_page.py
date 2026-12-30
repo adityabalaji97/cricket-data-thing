@@ -34,7 +34,8 @@ from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
-PAGE_VERSION = "v2"  # Tests day by day
+PAGE_VERSION = "v3"  # each Test where a day has few
+FEW_TESTS = 15            # a day with fewer is drawn Test by Test
 YEARS_BACK = {"T20": 5, "ODI": 5, "TEST": 10}
 FIRST_YEAR = {"T20": 2015, "ODI": 2000, "TEST": 1999}   # "all years": where the ball-by-ball data starts
 BALLS = {"T20": 120, "ODI": 300}
@@ -323,7 +324,7 @@ def days(book: Sequence[Dict[str, Any]], games: Dict[str, Any], ground: set, the
         spin = lambda part: round(100 * sum(r["spin"] for r in part) / max(1, sum(r["spin"] + r["pace"] for r in part)))  # noqa: E731
         ended = [r for r in got if last[r["match"]] == day]
         out.append({"day": day, "where": where, "n": len(got), "runs": band([r["runs"] for r in got]), "wickets": band([r["wickets"] for r in got]),
-                    "spin": spin(got), "won": sum(bool(games[r["match"]]) for r in ended), "drawn": sum(not games[r["match"]] for r in ended),
+                    **({"each": [[int(r["runs"]), int(r["wickets"])] for r in got]} if len(got) < FEW_TESTS else {}), "spin": spin(got), "won": sum(bool(games[r["match"]]) for r in ended), "drawn": sum(not games[r["match"]] for r in ended),
                     "usual": {"runs": round(median([r["runs"] for r in reached])), "wickets": round(median([r["wickets"] for r in reached])),
                               "spin": spin(reached)} if where != "all" else None})
     return out

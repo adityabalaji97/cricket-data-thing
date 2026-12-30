@@ -70,20 +70,20 @@ const dayCard = (d, today) => {
   const views = list.map((q) => {
     const spot = { here: 'here', country: `in ${the(d.ground.country)}`, all: 'in all countries' }[q.where]; const spin = q.spin >= 50; const of = (v) => (spin ? v : 100 - v); const runs = { ...q.runs, lo: r5(q.runs.lo), hi: r5(q.runs.hi) }; const on = q.n - q.won - q.drawn; const w = q.wickets;
     const usual = (k, v = q.usual?.[k]) => q.usual && { v, word: `all Tests ${v}${k === 'spin' ? '%' : ''}` };
-    const rows = head(15, 'Runs in the day', `middle ${q.runs.mid}`) + spread(54, runs, { usual: usual('runs') }) + head(120, 'Wickets in the day', `middle ${w.mid}`) + spread(159, w, { usual: usual('wickets') })
+    const rows = head(15, 'Runs in the day', `middle ${q.runs.mid}`) + spread(54, runs, { usual: usual('runs'), each: q.each?.map((e) => e[0]) }) + head(120, 'Wickets in the day', `middle ${w.mid}`) + spread(159, w, { usual: usual('wickets'), each: q.each?.map((e) => e[1]) })
       + head(225, `Wickets to ${spin ? 'spin' : 'pace'}`, `${of(q.spin)}%`) + share(248, of(q.spin), { usual: usual('spin', q.usual && of(q.usual.spin)) });
     const over = q.won + q.drawn > 0; const title = `Day ${q.day}: ${runs.lo} to ${runs.hi} runs, ${w.lo === w.hi ? w.lo : `${w.lo} to ${w.hi}`} wickets`;
-    return { name: today?.on && q.day === now ? 'Today' : `Day ${q.day}`, title, claim: title, keys: [{ name: `middle half ${spot}`, mark: 'past' }], sample: `${plural(q.n, 'Test')} ${spot} that reached day ${q.day}, ${years}`,
+    return { name: today?.on && q.day === now ? 'Today' : `Day ${q.day}`, title, claim: title, keys: q.each ? [{ name: 'a Test', mark: 'past' }, { name: `middle half ${spot}`, mark: 'past old' }] : [{ name: `middle half ${spot}`, mark: 'past' }], sample: `${plural(q.n, 'Test')} ${spot} that reached day ${q.day}, ${years}`,
       svg: svg(`0 0 380 ${over ? 356 : 288}`, rows + (over ? split(310, q.day === 5 ? 'How it ended' : 'By the close', [{ n: q.won, word: 'had a winner', c: 'r2', o: 1 }, { n: q.drawn, word: 'drawn', c: 'ring', o: 0.75 }, { n: on, word: 'went on', c: 'r2', o: 0.32 }]) : ''), `${title}. ${spin ? 'Spin' : 'Pace'} takes ${of(q.spin)}% of the wickets`) };
   });
   const start = Math.max(0, list.findIndex((q) => q.day === now));
   return { id: 'day', part: 'expect', title: views[start].title, sample: views[start].sample, views, start, about: { what: 'The bar is the middle half of those days, the thin line the middle eight in ten. Days cut short by rain or by the end of a match are counted.' } };
 };
-/** After stumps: how Tests ended for sides placed as the one batting is (GET /fixtures/{id}/test-day). */
+/** How Tests ended for sides placed as the one batting is after stumps, or was last night while play is on (GET /fixtures/{id}/test-day). */
 const standCard = (stand) => {
   if (!stand) return null; const v = (k) => stand.payload.rows.find((r) => r.name === k)?.value || 0;
-  return { id: 'stand', part: 'expect', title: stand.title.split(':')[0], sample: stand.sample, note: 'from about there, side batting',
-    svg: svg('0 0 380 62', split(15, 'How it ended', [{ n: v('Won'), word: 'won', c: 'r2', o: 1 }, { n: v('Drew'), word: 'drew', c: 'ring', o: 0.75 }, { n: v('Lost'), word: 'lost', c: 'r2', o: 0.32 }]), stand.title) };
+  return { id: 'stand', part: 'expect', title: stand.title.split(':')[0], sample: stand.sample, note: stand.within ? `within ${stand.within} runs and a wicket` : '',
+    svg: svg('0 0 380 62', split(15, 'For the side batting', [{ n: v('Won'), word: 'won', c: 'r2', o: 1 }, { n: v('Drew'), word: 'drew', c: 'ring', o: 0.75 }, { n: v('Lost'), word: 'lost', c: 'r2', o: 0.32 }]), stand.title) };
 };
 
 const redBall = (d, names, keys, { today, stand } = {}) => {

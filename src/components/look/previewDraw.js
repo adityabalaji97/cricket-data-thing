@@ -13,13 +13,19 @@ const tick = (x, y, word) => `<line x1="${f1(x)}" x2="${f1(x)}" y1="${y}" y2="${
 /** A row's name and its figure, over the line it sits on. */
 export const head = (y, name, value) => text(0, y, name, INK, 15) + (value ? text(380, y, value, end) : '');
 
-/** Totals on one scale: the middle half thick, the middle eight in ten thin, a cut at the middle one. usual: {v, word}, a tick; dots: single games. */
-export const spread = (y, d, { usual, dots = [] } = {}) => {
-  const all = [d.p10, d.p90, ...dots, ...(usual ? [usual.v] : [])]; const pad = (Math.max(...all) - Math.min(...all)) * 0.05 || 10;
+/** A dot a game; those that would hide each other stand one above another, centred on the line. */
+const pile = (xs, y) => {
+  const groups = []; [...xs].sort((a, b) => a - b).forEach((x) => { const g = groups[groups.length - 1]; if (g && x - g[0] < 7) g.push(x); else groups.push([x]); });
+  return groups.map((g) => { const step = Math.min(8, 18 / Math.max(1, g.length - 1)); return g.map((x, i) => `<circle cx="${f1(x)}" cy="${f1(y + (i - (g.length - 1) / 2) * step)}" r="4.4" fill="var(--r2)" stroke="var(--card)" stroke-width="1"/>`).join(''); }).join('');
+};
+
+/** Totals on one scale: the middle half thick, the middle eight in ten thin, a cut at the middle one. usual: {v, word}, a tick; dots: single games, under it; each: every game, over a faint bar, when there are few. */
+export const spread = (y, d, { usual, dots = [], each } = {}) => {
+  const all = [d.p10, d.p90, ...dots, ...(each || []), ...(usual ? [usual.v] : [])]; const pad = (Math.max(...all) - Math.min(...all)) * 0.05 || 10;
   const lo = Math.min(...all) - pad; const hi = Math.max(...all) + pad; const X = (v) => L + (v - lo) / (hi - lo) * (R - L);
   const push = Math.max(0, 74 - (X(d.hi) - X(d.lo))) / 2; // the two ends' figures never touch
   return track(y) + `<line x1="${f1(X(d.p10))}" x2="${f1(X(d.p90))}" y1="${y}" y2="${y}" stroke="var(--ring)" stroke-width="5" stroke-linecap="round"/>`
-    + `<rect x="${f1(X(d.lo))}" width="${f1(X(d.hi) - X(d.lo))}" y="${y - 9}" height="18" rx="5" fill="var(--r2)" opacity=".85"/><line x1="${f1(X(d.mid))}" x2="${f1(X(d.mid))}" y1="${y - 9}" y2="${y + 9}" stroke="var(--card)" stroke-width="3"/>`
+    + `<rect x="${f1(X(d.lo))}" width="${f1(X(d.hi) - X(d.lo))}" y="${y - 9}" height="18" rx="5" fill="var(--r2)" opacity="${each ? 0.25 : 0.85}"/>${each ? pile(each.map(X), y) : `<line x1="${f1(X(d.mid))}" x2="${f1(X(d.mid))}" y1="${y - 9}" y2="${y + 9}" stroke="var(--card)" stroke-width="3"/>`}`
     + text(f1(X(d.lo) - push - 5), y - 14, d.lo, INK, 19) + text(f1(X(d.hi) + push + 5), y - 14, d.hi, `${end} ${INK}`, 19)
     + dots.map((v) => `<circle cx="${f1(X(v))}" cy="${y + 19}" r="4.5" fill="var(--ink)"/>`).join('')
     + (usual ? tick(X(usual.v), y + (dots.length ? 27 : 12), usual.word) : '');

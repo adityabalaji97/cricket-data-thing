@@ -94,3 +94,18 @@ def test_a_position_needs_enough_matches_like_it():
     assert len(td.expect(book(6), fixture(), ["G"])["cards"]) == 1
     assert len(td.expect(book(12), fixture(stumps=False, day=2), ["G"])["cards"]) == 1  # play is on: the position is moving
     assert td.position(fixture(team2_score="150")) is None  # between innings
+
+
+def test_last_nights_close_from_the_match_notes():
+    notes = [{"dayNumber": d, "text": t, "type": "matchnote"} for d, t in (
+        ("1", "End Of Day: Australia - 81/3 in 29.0 overs (SPD Smith 14, C Green 4)"),
+        ("2", "Innings Break: Australia - 228/10 in 75.4 overs (JR Hazlewood 3)"), ("2", "End Of Day: New Zealand - 109/3 in 45.0 overs"),
+        ("3", "Tea: New Zealand - 300/6 in 110.0 overs"), ("3", "End Of Day: New Zealand - 346/7 in 136.0 overs"),
+        ("4", "Innings Break: New Zealand - 374/10 in 145.2 overs"), ("4", "End Of Day: Australia - 233/4 in 78.0 overs"))]
+    sides = ("Australia", "New Zealand")
+    assert td.close_of(notes, 1, sides) == {"innings": 1, "down": 3, "team": "Australia", "lead": 81}
+    assert td.close_of(notes, 3, sides) == {"innings": 2, "down": 7, "team": "New Zealand", "lead": 118}
+    assert td.close_of(notes, 4, sides) == {"innings": 3, "down": 4, "team": "Australia", "lead": 87}
+    assert td.close_of(notes, 5, sides) is None                                  # no close that day
+    ended = notes[:2] + [{"dayNumber": "2", "text": "End Of Day: Australia - 228/10 in 75.4 overs"}]
+    assert td.close_of(ended, 2, sides) is None                                  # stumps between innings

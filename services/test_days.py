@@ -160,6 +160,60 @@ def position(fixture: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             "lead": sum(i["runs"] for i in mine) - sum(i["runs"] for i in other)}
 
 
+NOTES = "https://site.api.espn.com/apis/site/v2/sports/cricket/8048/summary?event={id}"
+CLOSE = re.compile(r"^(Innings Break|End Of Day): (.+?) - (\d+)/(\d+)")
+CLOSE_KEPT = {True: 6 * 3600, False: 600}   # seconds: a close never changes; a failed read is tried again
+_closes: Dict[Any, Any] = {}
+
+
+def close_of(notes: Sequence[Dict[str, Any]], day: int, teams: Sequence[str]) -> Optional[Dict[str, Any]]:
+    """The position at the close of `day` from ESPN's match notes, as position(). None between innings, or if a line is missing."""
+    done, end = [], None
+    for n in notes:
+        if not str(n.get("dayNumber") or "").isdigit() or int(n["dayNumber"]) > day:
+            continue
+        m = CLOSE.match(n.get("text") or "")
+        if not m or m.group(2) not in teams:
+            continue
+        inns = (m.group(2), int(m.group(3)), int(m.group(4)))
+        if m.group(1) == "Innings Break":
+            if inns not in done:
+                done.append(inns)
+        elif int(n["dayNumber"]) == day:
+            end = inns
+    if not end or end in done or end[2] >= 10 or len(done) > 3:
+        return None
+    if sum(t == end[0] for t, _, _ in done) > 1:
+        return None  # three innings for one side: a line is wrong
+    return {"innings": len(done) + 1, "down": end[2], "team": end[0],
+            "lead": end[1] + sum(r if t == end[0] else -r for t, r, _ in done)}
+
+
+def last_close(fixture: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """During play: where the match stood at last night's close."""
+    import json
+    import time
+    from urllib.request import Request, urlopen
+
+    day = (fixture.get("day") or 0) - 1
+    if day < 1 or not str(fixture.get("match_id") or "").isdigit():
+        return None
+    key = (str(fixture["match_id"]), day)
+    kept = _closes.get(key)
+    if kept and time.monotonic() - kept[0] < CLOSE_KEPT[kept[1] is not None]:
+        return kept[1]
+    pos = None
+    try:
+        with urlopen(Request(NOTES.format(id=key[0]), headers={"User-Agent": "Mozilla/5.0"}), timeout=5) as r:
+            pos = close_of(json.load(r).get("notes") or [], day, (fixture["team1"], fixture["team2"]))
+    except Exception as exc:
+        logger.warning("last close of Test %s failed: %r", key[0], exc)
+    if len(_closes) > 50:
+        _closes.clear()
+    _closes[key] = (time.monotonic(), pos)
+    return pos
+
+
 # -- what the day is usually like ---------------------------------------------------------------------
 
 def day_ahead(fixture: Dict[str, Any]) -> Optional[int]:
@@ -189,7 +243,8 @@ def alike(book: Sequence[Dict[str, Any]], day: int, pos: Dict[str, Any]) -> Opti
     return None
 
 
-def expect(book: Sequence[Dict[str, Any]], fixture: Dict[str, Any], venues: Sequence[str], today: Optional[date] = None) -> Optional[Dict[str, Any]]:
+def expect(book: Sequence[Dict[str, Any]], fixture: Dict[str, Any], venues: Sequence[str], today: Optional[date] = None,
+           overnight: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """What the day ahead is usually like at this ground: {day, line, extra, cards}, or None."""
     day = day_ahead(fixture)
     if not day:
@@ -224,15 +279,18 @@ def expect(book: Sequence[Dict[str, Any]], fixture: Dict[str, Any], venues: Sequ
                  "definitions": []},
     }]
 
-    pos = position(fixture) if fixture.get("stumps") else None
+    pos = position(fixture) if fixture.get("stumps") else overnight  # during play: last night's close
     ended = alike(book, day - 1, pos) if pos else None
     if ended:
         gap = "level" if not pos["lead"] else f"{abs(pos['lead'])} {'ahead' if pos['lead'] > 0 else 'behind'}"
         most = max(ended["won"], ended["lost"], ended["drew"])
         tied = [ended["won"], ended["lost"], ended["drew"]].count(most) > 1
+        be, when = ("are", "") if fixture.get("stumps") else ("were", " overnight")
+        stand = (f"{pos['team']} {be} {pos['lead']}/{pos['down']}{when}" if pos["innings"] == 1 else
+                 f"{pos['team']} {be} {gap}{when} with {plural(10 - pos['down'], 'wicket')} left")
         cards.append({
-            "id": "test-position", "visual": "metric_bars",
-            "title": f"{pos['team']} are {gap} with {plural(10 - pos['down'], 'wicket')} left: {ended['won']} of {ended['n']} sides won from about there",
+            "id": "test-position", "visual": "metric_bars", "within": ended["within"], "overnight": not fixture.get("stumps"),
+            "title": f"{stand}: {ended['won']} of {ended['n']} sides won from about there",
             "help": f"How Tests ended for the side batting, from a similar position after day {day - 1}",
             "sample": f"{ended['n']} Tests at any ground since {min(r['year'] for r in book)}", "small_sample": ended["n"] < 15, "help_on_card": True,
             "payload": {"metric": {"label": "Tests", "format": "int"}, "label_width": 80, "rows": [
@@ -256,5 +314,6 @@ def for_match(db, match_id: str) -> Optional[Dict[str, Any]]:
     if not fixture:
         return None
     fixture = with_our_scores(db, [fixture])[0]
-    ahead = expect(day_book(db), fixture, get_venue_aliases(fixture.get("venue")) or [fixture.get("venue")])
+    overnight = last_close(fixture) if fixture.get("is_live") and not fixture.get("stumps") else None
+    ahead = expect(day_book(db), fixture, get_venue_aliases(fixture.get("venue")) or [fixture.get("venue")], overnight=overnight)
     return {"match": fixture, "expect": ahead}

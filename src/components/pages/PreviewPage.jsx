@@ -103,12 +103,12 @@ const Preview = ({ ask }) => {
   const changeWindow = (patch) => { const next = { ...ask.win, ...patch }; if (patch.period && patch.period !== 'custom') { next.start = null; next.end = null; } change({ win: next, ...(patch.fmt ? { light: '', matchId: '' } : {}) }); };
 
   useEffect(() => { document.title = `${names[0]} v ${names[1]} at ${ground} · Hindsight`; }, [names[0], names[1], ground]); // eslint-disable-line react-hooks/exhaustive-deps
-  // This match among the next fixtures: its date for shared pictures, and a Test's day. After stumps, how matches from there have ended.
+  // This match among the next fixtures: its date for shared pictures, and a Test's day. And how Tests from about this position have ended.
   useEffect(() => {
     let gone = false; const { matchId, venue, team1, team2 } = ask; const fmt = ask.win.fmt;
     const same = (m) => (matchId ? String(m.matchId) === matchId : m.format === fmt && place(m.venue) === place(venue) && [m.team1, m.team2].every((t) => t === team1 || t === team2));
     fetchUpcomingMatches(20).then(async (l) => {
-      const m = l.find(same) || null; const now = m?.format === 'TEST' && m.isLive && m.stumps ? await fetchTestDay(m.matchId) : null;
+      const m = l.find(same) || null; const now = m?.format === 'TEST' && m.isLive ? await fetchTestDay(m.matchId) : null;
       if (!gone) { setStand(now?.expect?.cards.find((c) => c.id === 'test-position') || null); setFixture(m); }
     }).catch(() => { if (!gone) setFixture(null); });
     return () => { gone = true; };
