@@ -88,4 +88,5 @@ def test_each_day_of_a_test_has_its_own_sample():
     out = {d["day"]: d for d in pp.days(book, games, set(here), set(there))}
     assert [out[d]["where"] for d in (1, 2, 3, 4)] == ["here", "here", "here", "country"] and 5 not in out
     assert out[1]["n"] == 8 and out[1]["runs"]["mid"] == 250 and out[1]["spin"] == 25     # the match still on isn't counted
+    assert out[1]["each"] == [[250, 8]] * 8                                    # few enough to draw each one
     assert (out[1]["won"], out[3]["won"], out[4]["won"], out[4]["drawn"]) == (0, 4, 7, 1)

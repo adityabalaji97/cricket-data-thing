@@ -2166,7 +2166,7 @@ Entry template:
 **Next:** the exact next step for whoever picks this up
 ```
 
-### 2026-12-30: The match preview from first principles (Claude Code) (local, branch `match-preview`; not deployed)
+### 2026-12-30: The match preview from first principles (Claude Code): LIVE 30 Dec (#405)
 
 One scrolling page replaces both the tap-through story and the older detailed page, for T20s, ODIs and Tests. The question it
 answers: from what these sides and this ground have done before, what can I expect? Prototyped, then reviewed by the UI/UX and
@@ -2188,3 +2188,10 @@ cricket advisors before and after the build. Usage behind it: 66 of 121 visitor 
 - **App shell:** every page used to load the full lists of grounds and sides for the old form. It no longer does.
 - `scripts/warm_previews.py` builds each fixture's page after the nightly load.
 - Data note: our overs count from 0. A powerplay is `over < 6`.
+
+### 2026-12-30: Test previews: last night's position, and dots for few Tests (Claude Code) (local, branch `preview-day-two`; not deployed)
+
+- **During play** the preview opens with how Tests ended from about last night's position (before, only after stumps). The close comes
+  from ESPN's match notes ("End Of Day: Australia - 233/4"), `test_days.last_close`; kept in memory, nothing stored. If a line is
+  missing it shows nothing. Checked on the MCG Test: 87 ahead with 6 left, 1 won, 7 drew, 3 lost of 11; it was drawn.
+- **A day with fewer than 15 Tests** shows each one as a dot over a faint middle half.
