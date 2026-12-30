@@ -2226,6 +2226,8 @@ How did it go, and who did most? Then the scorecard, open on the page. The Test 
 - **One set of rules for result lines:** `services/match_words.py`, used by the page, `/scorecard` (shared links, card images) and the
   scorecards list. The target and length come from the chase's last ball. It fixes about 1,000 targets, 300 margins and 300 "balls to
   spare"; all 8,324 stored margins agree. When rain stops a chase the feed's last target is the par, so the margin is in runs.
+- **Two older faults, also on the live page:** a name with two aliases (DJ Bravo) counted its balls twice in up to 170 T20s before 2015
+  (`ONE_ALIAS`); a winner whose name differs from the balls' is read from the scores, and "Result unclear" where the two disagree.
 - **T20s (2015 on):** win chance by ball, swings named; players ranked by win chance added (the top one won the award in 52% of
   5,545 matches), Impact beside it. **ODIs, the Hundred, older T20s:** both scores at the same ball, players by `above_match`.
   The feed's ODI win chance isn't used: 94% of balls have none, and its even chases were won 65% of the time.

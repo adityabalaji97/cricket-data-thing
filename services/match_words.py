@@ -10,7 +10,10 @@ The feed carries the chase's target and length on every ball, revisions and all.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
+
+# A name's alias in the older balls (deliveries), where it has only one: "DJ Bravo" is both Darren and Dwayne, and a plain join counts his balls twice.
+ONE_ALIAS = "(SELECT player_name, MIN(alias_name) AS alias_name FROM player_aliases GROUP BY player_name HAVING COUNT(DISTINCT alias_name) = 1)"
 
 FULL = {"T20": 120, "ODI": 300}
 HUNDRED = 100
@@ -37,6 +40,24 @@ def full_length(fmt: str, competition: Optional[str]) -> int:
 
 def in_overs(balls: int, hundred: bool) -> str:
     return f"{balls} balls" if hundred else _count(balls // 6, "over") if balls % 6 == 0 else f"{balls // 6}.{balls % 6} overs"
+
+
+def one_name(team: Optional[str], sides: List[str], pair: List[str]) -> Optional[str]:
+    """A side as its balls name it: the match may carry the name it has now (Royal Challengers Bengaluru, in 2008). None when it can't be
+    told: shared words are no guide (Sri Lanka Army and Sri Lanka Navy), so words() asks the scores."""
+    if not team or team in sides:
+        return team
+    if team in pair:
+        other = next((t for t in pair if t != team), None)
+        if other in sides:
+            return next((t for t in sides if t != other), team)
+    return None
+
+
+def closest(team: str, sides: List[str]) -> str:
+    """The side sharing most words with a name, or the name itself: for when neither one_name nor the scores can say."""
+    alike = {t: len(set(t.split()) & set(team.split())) for t in sides}
+    return max(alike, key=lambda t: alike[t]) if len(set(alike.values())) > 1 else team
 
 
 def _dls(outcome: Dict[str, Any]) -> bool:
@@ -85,20 +106,29 @@ def words(match: Dict[str, Any], first: Dict[str, Any], chase: Optional[Dict[str
     revised = bool(t and t != first["runs"] + 1)
     dls = " (DLS)" if revised or _dls(outcome) else ""
     done = bool(chase) and (chase["wickets"] >= 10 or (allowed and chase["balls"] >= allowed))
-    if not winner and not result and chase and t:  # nobody recorded a finished match's result
-        if chase["runs"] >= t:
+    if not winner and not result:  # nobody recorded a finished match's result, or not under a name its balls use
+        if not chase or not t:
+            pass
+        elif chase["runs"] >= t:
             winner = chase["team"]
         elif done and chase["runs"] == t - 1:
             return {**out, "result": "Scores level", "target": {"runs": t, "balls": allowed, "revised": revised, "short": allowed < full}}
         elif done:
             winner = first["team"]
+        if not winner and match.get("said"):
+            winner = closest(match["said"], [i["team"] for i in (first, chase) if i])
         out["winner"] = winner
+    elif winner and chase and t and not (runs or wickets or revised or outcome.get("method")) and (
+            winner == chase["team"] and done and chase["runs"] < t or winner == first["team"] and chase["runs"] >= t):
+        return {**out, "result": "Result unclear", "winner": None, "target": {"runs": t, "balls": allowed, "revised": False, "short": allowed < full}}
     if t and result != "no result" and (hundred or allowed % 6 == 0):  # a length in the middle of an over is rain's par, not a target
         out["target"] = {"runs": t, "balls": allowed, "revised": revised, "short": allowed < full}
 
     if not winner:
         if result == "tie":
+            sides = [i["team"] for i in (first, chase) if i]
             through = outcome.get("eliminator")
+            through = through and (one_name(through, sides, [match.get("team1"), match.get("team2")]) or closest(through, sides))
             how = "on boundary count" if outcome.get("method") == "boundary count" else "the Super Over"
             level = not chase or not t or chase["runs"] == t - 1
             out["result"] = f"Match tied, {through} won {how}" if through else f"Match tied{dls}"
@@ -119,6 +149,8 @@ def words(match: Dict[str, Any], first: Dict[str, Any], chase: Optional[Dict[str
             out["note"] = f"with {_count(left, 'ball')} to spare" if left > 0 else "off the last ball" if left == 0 else None
     elif chase and winner == first["team"]:
         stopped = chase["wickets"] < 8 and not done
+        if t and chase["runs"] >= t:  # settled by a method whose target nobody kept
+            out["target"] = None
         margin = runs or (0 if stopped or not t or chase["runs"] >= t else t - 1 - chase["runs"])
         out["result"] = f"{winner} won by {_count(margin, 'run')}{dls}" if margin > 0 else f"{winner} won{dls}"
     else:
@@ -150,6 +182,8 @@ def said(match: Dict[str, Any], scores, last: Optional[Dict[str, Any]]) -> Optio
     if not last or len(scores) != 2:
         return None
     first, chase = scores[0], {**scores[1], "target": last["target"], "allowed": last["max_balls"], "running": last["inns_runs"]}
+    sides = [first["team"], chase["team"]]
+    match = {**match, "winner": one_name(match.get("winner"), sides, [match.get("team1"), match.get("team2")]), "said": match.get("winner")}
     settle(match, first, chase)
     scores[1]["runs"] = chase["runs"]
     return {**words(match, first, chase), "hundred": is_hundred(match.get("competition"))}

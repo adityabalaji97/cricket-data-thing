@@ -2,7 +2,7 @@
 import pytest
 
 from services import match_page as mp
-from services.match_words import settle, target_words, words
+from services.match_words import one_name, settle, target_words, words
 
 
 def say(fmt, first, chase, winner=None, outcome=None, comp=None, running=(0, 0)):
@@ -44,6 +44,12 @@ def test_a_stored_margin_wins():
     assert say("T20", (237, 3, 120), (116, 2, 75, "139", 75), "A", {"by": {"runs": 22}, "method": "D/L"})[0] == "A won by 22 runs (DLS)"
 
 
+def test_the_scores_say_who_won_when_the_name_cannot():
+    assert one_name("Sri Lanka Army Sports Club", ["Sri Lanka Navy Sports Club", "Ragama"], ["x", "Ragama Cricket Club"]) is None
+    assert say("T20", (119, 9, 120), (123, 5, 74, "120", 120), None)[0] == "B won by 5 wickets"
+    assert say("T20", (167, 5, 120), (129, 9, 120, "168", 120), "B")[0] == "Result unclear"
+
+
 def ball(inns, over, n, bat, bowl, r=0, out=False, wide=0, wpa=0.0, before=0.5):
     return {"inns": inns, "over": over, "ball": n, "at": n, "bat": bat, "bowl": bowl, "team_bat": "AB"[inns - 1], "team_bowl": "BA"[inns - 1], "r": r, "t": r + wide, "wide": wide, "noball": 0, "bye": 0, "legbye": 0,
             "out": out, "out_name": bat, "how": "bowled" if out else "", "wpa": wpa, "wp_before": before, "wp_after": before + wpa, "impact": 0}
@@ -72,5 +78,5 @@ def test_phases_shrink_with_the_innings():
 
 def test_sides_by_the_name_their_balls_use():
     sides = ["Kolkata Knight Riders", "Royal Challengers Bangalore"]
-    assert mp.one_name("Royal Challengers Bengaluru", sides, ["Royal Challengers Bengaluru", "Kolkata Knight Riders"]) == sides[1]
-    assert mp.one_name("Chittagong Vikings", ["Chattogram Challengers", "Rangpur Rangers"], ["Chattogram Challengers", "Rangpur Rangers"]) is None
+    assert one_name("Royal Challengers Bengaluru", sides, ["Royal Challengers Bengaluru", "Kolkata Knight Riders"]) == sides[1]
+    assert one_name("Chittagong Vikings", ["Chattogram Challengers", "Rangpur Rangers"], ["Chattogram Challengers", "Rangpur Rangers"]) is None

@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
-from services.match_words import full_length, is_hundred, settle, target_words, words
+from services.match_words import ONE_ALIAS, full_length, is_hundred, one_name, settle, target_words, words
 from services.test_match_page import CATCHERS, _overs, charged_to, gone, his, innings_of, real_out, splits_of, stands_of
 
 VERSION = "m1"
@@ -35,15 +35,15 @@ BALLS = """
     WHERE d.p_match = :m AND d.inns IN (1, 2) ORDER BY d.inns, d.over, d.ball, d.id"""
 
 # T20s before 2015: Cricsheet's balls, without areas, lengths or a win model.
-OLD_BALLS = """
+OLD_BALLS = f"""
     SELECT d.innings AS inns, d.over, d.ball, d.batting_team AS team_bat, d.bowling_team AS team_bowl, NULL AS p_bat, NULL AS p_bowl, NULL AS p_out,
            COALESCE(b.alias_name, d.batter) AS bat, COALESCE(w.alias_name, d.bowler) AS bowl, COALESCE(o.alias_name, NULLIF(d.player_dismissed, ''), d.batter) AS out_name,
            COALESCE(d.runs_off_bat, 0) AS r, COALESCE(d.runs_off_bat, 0) + COALESCE(d.extras, 0) AS t, COALESCE(d.wides, 0) AS wide, COALESCE(d.noballs, 0) AS noball,
            COALESCE(d.byes, 0) AS bye, COALESCE(d.legbyes, 0) AS legbye, COALESCE(d.wicket_type, '') <> '' AS out, LOWER(COALESCE(d.wicket_type, '')) AS how,
            CASE d.runs_off_bat WHEN 4 THEN 'four' WHEN 6 THEN 'six' END AS outcome, NULL AS bowl_kind, NULL AS bat_hand, NULL AS line, NULL AS length, NULL AS wagon_zone, NULL AS daynight,
            NULL AS target, NULL AS max_balls, NULL AS inns_runs, NULL AS inns_wkts, NULL AS inns_balls, NULL AS impact, NULL AS wpa, NULL AS wp_before, NULL AS wp_after, d.fielder
-    FROM deliveries d LEFT JOIN player_aliases b ON b.player_name = d.batter LEFT JOIN player_aliases w ON w.player_name = d.bowler
-         LEFT JOIN player_aliases o ON o.player_name = d.player_dismissed
+    FROM deliveries d LEFT JOIN {ONE_ALIAS} b ON b.player_name = d.batter LEFT JOIN {ONE_ALIAS} w ON w.player_name = d.bowler
+         LEFT JOIN {ONE_ALIAS} o ON o.player_name = d.player_dismissed
     WHERE d.match_id = :m AND d.innings IN (1, 2) ORDER BY d.innings, d.over, d.ball"""
 
 
@@ -148,18 +148,6 @@ def cut_at(balls: List[Dict[str, Any]]) -> Optional[int]:
     return at
 
 
-def one_name(team: Optional[str], sides: List[str], pair: List[str]) -> Optional[str]:
-    """A side as its balls name it: the match may carry the name it has now (Royal Challengers Bengaluru, in 2008)."""
-    if not team or team in sides:
-        return team
-    if team in pair:
-        other = next((t for t in pair if t != team), None)
-        if other in sides:
-            return next((t for t in sides if t != other), team)
-    alike = {t: len(set(t.split()) & set(team.split())) for t in sides}
-    return max(alike, key=lambda t: alike[t]) if len(set(alike.values())) > 1 else None  # not known: the scores then say who won
-
-
 def build(db, match_id: str) -> Optional[Dict[str, Any]]:
     m = db.execute(text("""SELECT id, date, venue, city, team1, team2, winner, outcome, toss_winner, toss_decision, player_of_match, competition, event_name, format
                            FROM matches WHERE id = :m AND format <> 'TEST'"""), {"m": match_id}).mappings().first()
@@ -211,10 +199,8 @@ def build(db, match_id: str) -> Optional[Dict[str, Any]]:
         outcome = json.loads(outcome)
     outcome = outcome if isinstance(outcome, dict) else {}
     sides, pair = [balls[0]["team_bat"], balls[0]["team_bowl"]], [m["team1"], m["team2"]]
-    m = {**m, **{k: one_name(m[k], sides, pair) for k in ("winner", "toss_winner")}, "team1": sides[0], "team2": sides[1]}
-    if outcome.get("eliminator"):
-        outcome = {**outcome, "eliminator": one_name(outcome["eliminator"], sides, pair)}
-    match = {**m, "outcome": outcome}
+    m = {**m, **{k: one_name(m[k], sides, pair) for k in ("winner", "toss_winner")}, "said": m["winner"], "team1": sides[0], "team2": sides[1]}
+    match = {**m, "outcome": outcome, "team1": pair[0], "team2": pair[1]}
     first, chase = innings[0], innings[1] if len(innings) > 1 else None
     counted = [i["runs"] for i in innings]
     settle(match, first, chase)
@@ -299,7 +285,7 @@ def build(db, match_id: str) -> Optional[Dict[str, Any]]:
     best_named = m["player_of_match"]
     return {"version": VERSION, "id": str(m["id"]), "format": fmt, "hundred": hundred, "date": str(m["date"]), "venue": m["venue"], "country": m["city"], "team1": m["team1"], "team2": m["team2"], "winner": m["winner"],
             "competition": comp, "event": m["event_name"], "result": say["result"], "note": say["note"], "target": say["target"], "target_words": target_words(say["target"], hundred), "nothing": nothing, "tied": tied, "broken": broken,
-            "through": outcome.get("eliminator") if tied else None, "toss": [m["toss_winner"], m["toss_decision"]] if m["toss_winner"] else None, "best": best_named or None, "side": side,
+            "toss": [m["toss_winner"], m["toss_decision"]] if m["toss_winner"] else None, "best": best_named or None, "side": side,
             "innings": innings, "balls": len(balls), "lengths": [lengths[n] for n in by], "line": line, "paths": paths, "cut": cut, "phases": parts, "ranked": ranked, "price": price, "overs": overs_of(balls, model),
             "stands": sorted((t for n, b in by.items() for t in stands_of(b, n)), key=lambda t: -t["r"])[:8],
             "duels": sorted(([b, w, *v] for (b, w), v in duels.items()), key=lambda q: (-q[4], -q[2])),

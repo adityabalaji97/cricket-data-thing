@@ -380,13 +380,13 @@ def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
         scores.sort(key=lambda item: item["innings"])
         row = row_by_id.get(match_id)
         told = said({"winner": next((x["team"] for x in scores if _same_team(x["team"], row.winner)), row.winner), "outcome": getattr(row, "outcome", None), "competition": row.competition,
-                     "format": getattr(row, "format", None)}, scores, last.get(match_id)) if row else None
+                     "team1": getattr(row, "team1", None), "team2": getattr(row, "team2", None), "format": getattr(row, "format", None)}, scores, last.get(match_id)) if row else None
         won = told and told["winner"] and next((x["team"] for x in scores if x["team"] == told["winner"]), None)
         if won and told["result"].startswith(won):  # the list calls sides by its own names
             told["result"] = _winner_display(won) + told["result"][len(won):]
         summaries[match_id] = {
             "innings_scores": scores,
-            "result_text": told["result"] if won else _result_text_from_summary(row, scores) if row else "Result unavailable",
+            "result_text": told["result"] if won or told and told["result"] in ("Result unclear", "Scores level") else _result_text_from_summary(row, scores) if row else "Result unavailable",
         }
     return summaries
 

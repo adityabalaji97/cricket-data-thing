@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from services.match_words import ONE_ALIAS
 from services.test_matches import followed_on, fourth_innings_target, innings_declared, result_text as test_result_text
 from services.bowler_types import BOWL_STYLE_CATEGORY_SQL
 from services.metrics import sql_defs
@@ -479,7 +480,7 @@ def _legacy_batting_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 {bat.dots_sum} AS dots,
                 MAX(o.wicket_type) AS dismissal
             FROM deliveries d
-            LEFT JOIN player_aliases pa ON pa.player_name = d.batter
+            LEFT JOIN {ONE_ALIAS} pa ON pa.player_name = d.batter
             LEFT JOIN outs o ON o.innings = d.innings AND o.batter = d.batter
             WHERE d.match_id = :match_id AND d.batter IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.batter)
@@ -552,7 +553,7 @@ def _legacy_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 {bowl.balls_sum} AS legal_balls
             FROM deliveries d
             LEFT JOIN players p ON p.name = d.bowler
-            LEFT JOIN player_aliases pa ON pa.player_name = d.bowler
+            LEFT JOIN {ONE_ALIAS} pa ON pa.player_name = d.bowler
             WHERE d.match_id = :match_id AND d.bowler IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.bowler)
             ORDER BY d.innings, MIN(d.over * 100 + d.ball)
@@ -737,8 +738,8 @@ def _legacy_base_cte() -> str:
             FROM deliveries d
             JOIN matches m ON m.id = d.match_id
             LEFT JOIN players p ON p.name = d.bowler
-            LEFT JOIN player_aliases pa_bat ON pa_bat.player_name = d.batter
-            LEFT JOIN player_aliases pa_bowl ON pa_bowl.player_name = d.bowler
+            LEFT JOIN {ONE_ALIAS} pa_bat ON pa_bat.player_name = d.batter
+            LEFT JOIN {ONE_ALIAS} pa_bowl ON pa_bowl.player_name = d.bowler
             WHERE d.match_id = :match_id
         )
     """
