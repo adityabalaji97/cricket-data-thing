@@ -60,3 +60,15 @@ def test_a_washout_is_nobodys_lowest_total():
     assert [r["runs"] for r in qr.finished(rows, "T20")] == [49, 90]
     assert [r["runs"] for r in qr.finished(rows, "TEST")] == [49]
     assert qr.finished_sql("TEST") == "(wickets >= 10)"
+
+
+def test_a_ranking_against_one_named_player_has_a_floor():
+    assert qr.named_kind(["batter"], [], ["Jasprit Bumrah"]) == "met"
+    assert qr.named_kind(["batter"], ["Virat Kohli", "Rohit Sharma"], []) is True
+    assert qr.named_kind(["batter", "bowler"], [], ["Jasprit Bumrah"]) is True
+    assert qr.named_kind(["batter"], [], []) is False
+    assert qr.needs_floor("impact_per_100", None, "met") == "met" and qr.needs_floor("strike_rate", None, False) is True
+    rows = [{"balls": 90, "metric_balls": 90}] * 3 + [{"balls": 40, "metric_balls": 4}] * 5
+    assert qr.floor_of(rows, ["batter"], "T20", "met", "impact_per_100") == 30
+    assert len(qr.enough(rows, "impact_per_100", 30, ["batter"])) == 3       # Impact only counts balls that have it
+    assert qr.floor_of([{"balls": 14}] * 3, ["batter"], "T20", "met") == 12 and qr.floor_of([{"balls": 5}], ["batter"], "T20", "met") == 1

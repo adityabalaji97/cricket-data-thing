@@ -47,9 +47,21 @@ def _share(group_by: List[str]) -> float:
     return 0.5 if "match_id" in group_by else 0.25   # a match's innings are all short: half of a long one
 
 
-def needs_floor(rank_by: Optional[str], min_balls: Optional[int], named: bool) -> bool:
-    """Only a rate over everyone: players the query names are all shown, and a minimum the query sets is kept."""
-    return bool(rank_by) and RANKS[rank_by][1] and min_balls is None and not named
+NAMED = 30         # balls against one named player before a rate against him ranks anybody (fewer, where hardly anyone has them)
+
+
+def named_kind(group_by: Optional[List[str]], batters: Any, bowlers: Any, others: bool = False) -> Any:
+    """True where the players a query names are the ones listed; "met" where the list is of those they met (batters v Bumrah)."""
+    g = group_by or []
+    if others or (batters and ("batter" in g or not {"bowler", "bowling_team"} & set(g))) or (bowlers and ("bowler" in g or not {"batter", "batting_team"} & set(g))):
+        return True
+    return "met" if batters or bowlers else False
+
+
+def needs_floor(rank_by: Optional[str], min_balls: Optional[int], named: Any) -> Any:
+    """Only a rate over everyone, or over those a named player met ("met"): players the query names are all shown, and a
+    minimum the query sets is kept."""
+    return bool(rank_by) and RANKS[rank_by][1] and min_balls is None and named is not True and (named or True)
 
 
 def order_sql(rank_by: str, order: str, sign: int, primer: bool) -> str:
@@ -59,16 +71,28 @@ def order_sql(rank_by: str, order: str, sign: int, primer: bool) -> str:
     return f"{RANKS[rank_by][0].format(s=sign)} {way} NULLS LAST, balls DESC"
 
 
-def floor_sql(group_by: List[str], fmt: str) -> str:
+def counted(rank_by: Optional[str]) -> str:
+    """The balls a floor counts: Impact and its kin only have them from 2015."""
+    return "r_metric_balls" if rank_by in PRIMER else "balls"
+
+
+def floor_sql(group_by: List[str], fmt: str, kind: Any = True, rank_by: Optional[str] = None) -> str:
     """The automatic minimum, over the CTE all_groups."""
+    n = counted(rank_by)
+    if kind == "met":
+        have = lambda k: f"(SELECT COUNT(*) FROM all_groups WHERE {n} >= {k}) >= 3"  # noqa: E731
+        return f"CASE WHEN {have(NAMED)} THEN {NAMED} WHEN {have(12)} THEN 12 ELSE 1 END"
     steps = ", ".join(f"({s})" for s in STEPS)
-    tenth = ("(SELECT MIN(b) FROM (SELECT balls AS b FROM all_groups ORDER BY balls DESC LIMIT 10) busiest)")
+    tenth = ("(SELECT MIN(b) FROM (SELECT " + n + " AS b FROM all_groups ORDER BY 1 DESC NULLS LAST LIMIT 10) busiest)")
     return (f"COALESCE((SELECT MAX(v) FROM (VALUES {steps}) steps(v) "
             f"WHERE v <= LEAST({CAPS.get(fmt, 400)}, {_share(group_by)} * {tenth})), 1)")
 
 
-def floor_of(rows: List[Dict[str, Any]], group_by: List[str], fmt: str) -> int:
-    busiest = sorted((r.get("balls") or 0 for r in rows), reverse=True)[:10]
+def floor_of(rows: List[Dict[str, Any]], group_by: List[str], fmt: str, kind: Any = True, rank_by: Optional[str] = None) -> int:
+    n = "metric_balls" if rank_by in PRIMER else "balls"
+    if kind == "met":
+        return next((k for k in (NAMED, 12) if sum((r.get(n) or 0) >= k for r in rows) >= 3), 1)
+    busiest = sorted((r.get(n) or 0 for r in rows), reverse=True)[:10]
     most = min(CAPS.get(fmt, 400), _share(group_by) * busiest[-1]) if busiest else 0
     return max((s for s in STEPS if s <= most), default=1)
 
@@ -96,7 +120,8 @@ def ranked(rows: List[Dict[str, Any]], rank_by: str, order: str) -> List[Dict[st
 
 def enough(rows: List[Dict[str, Any]], rank_by: str, floor: int, group_by: List[str]) -> List[Dict[str, Any]]:
     outs = MIN_OUTS if rank_by in PER_OUT and "match_id" not in group_by else 0
-    return [r for r in rows if (r.get("balls") or 0) >= floor and (r.get("wickets") or 0) >= outs]
+    n = "metric_balls" if rank_by in PRIMER else "balls"
+    return [r for r in rows if (r.get(n) or 0) >= floor and (r.get("wickets") or 0) >= outs]
 
 
 def finished_sql(fmt: str) -> str:

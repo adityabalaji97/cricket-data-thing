@@ -400,6 +400,7 @@ DIMENSION_NAMES = (
 # batting_position is the bat_pos CTE's rank by first ball faced in the innings (1 and 2 = the openers), as a group-by
 # on it shows. Claude kept asking for 'batting_position:lte:2' and got "Unknown dimension" (Dec 2026).
 FILTER_ONLY: Dict[str, "Dimension"] = {
+    "venue": Dimension("dd.ground", None, False),  # one ground left out ('venue:ne:Wankhede Stadium, Mumbai'); the venue filter picks one
     "batting_position": Dimension("bp.pos", None, True),
     "batting_order": Dimension(_int_bucket_sql("bp.pos", (("openers", None, 2), ("3-4", 3, 4), ("5-7", 5, 7), ("8-11", 8, None))), None, False),
     # A Test's phase, for the profile cards' filter: the old ball is overs 21-80 and 101-160, which over_min/over_max can't say.

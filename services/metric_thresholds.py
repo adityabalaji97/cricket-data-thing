@@ -40,6 +40,7 @@ def _get(key):
 
 # metric -> (SQL over stage-1 aliases, python over a merged row, extra stage-1 aggregates needed)
 SUPPORTED: Dict[str, Tuple[str, Any, Set[str]]] = {
+    "innings_count": ("innings_count", _get("innings_count"), set()),
     "average": ("(CASE WHEN wickets > 0 THEN runs::float / wickets END)",
                 lambda r: (r.get("runs") or 0) / r["wickets"] if r.get("wickets") else None, set()),
     "strike_rate": (_pct("runs", "balls"),

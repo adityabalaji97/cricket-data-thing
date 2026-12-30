@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import axios from 'axios';
-import QueryPage from '../QueryPage';
+import QueryPage, { linkSlug } from '../QueryPage';
 import { FormatProvider } from '../../../context/FormatContext';
 
 jest.mock('axios', () => ({ get: jest.fn(), post: jest.fn() }));
@@ -31,4 +31,8 @@ test.each([['mens-test', 'TEST'], ['mens-odi', 'ODI']])('a %s link never runs as
   expect([...new Set(asked())]).toEqual([format]);
   expect(new URLSearchParams(window.location.search).get('fmt')).toBe(slug);
   axios.get.mockClear();
+});
+
+test('a query link that names no format is T20, whatever the visitor last chose; the empty page keeps their choice', () => {
+  expect(linkSlug('?batters=Virat+Kohli')).toBe('mens-t20'); expect(linkSlug('?group_by=batter&fmt=mens-odi')).toBe('mens-odi'); expect(linkSlug('?batters=Joe+Root&format=TEST')).toBe('mens-test'); expect(linkSlug('?q=hello')).toBe(null); expect(linkSlug('')).toBe(null);
 });

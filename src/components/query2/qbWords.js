@@ -156,6 +156,11 @@ export const valueWords = (key, v) => {
   return String(v);
 };
 
+const OP = { gte: 'at least', gt: 'over', lte: 'at most', lt: 'under', eq: '', ne: 'not', in: '' };
+const OTHER = { venue: '', innings_count: 'innings', batter_ball_number: 'ball of the innings', bowler_over_number: 'over of the bowler', batting_position: 'batting at' };
+/** A condition with no control of its own, in words: 'innings_count:gte:15' is "innings at least 15". It must still be seen. */
+export const otherWords = (d) => { const [name, op, ...rest] = String(d).split(':'); const v = rest.join(':').split('|').join(' or '); return [name === 'venue' ? 'not at' : OTHER[name] || name.replace(/_/g, ' '), name === 'venue' ? '' : OP[op], name === 'venue' ? v.split(',')[0] : v].filter(Boolean).join(' '); };
+
 /**
  * The chips that state a query, in reading order: who, against whom, where, when, the ball, the situation, how it's
  * shown. Each is {key, label, values?}: removing a chip clears its key (or one value of a list).
@@ -183,6 +188,7 @@ export const queryChips = (filters, groupBy) => {
     out.push({ key: 'overs', label: b ? `overs ${a}-${b}` : `from over ${a}` });
   }
   (f.dimension_filters || []).map(conditionOf).filter(Boolean).forEach((c) => out.push({ key: c.name, value: c.value, label: CONDITIONS[c.name][c.value] }));
+  (f.dimension_filters || []).filter((d) => !conditionOf(d) && !/^(fielder|country):/.test(d)).forEach((d) => out.push({ key: 'other', value: d, label: otherWords(d) }));
   if (f.innings) out.push({ key: 'innings', label: valueWords('innings', f.innings) });
   if (f.is_chase != null && f.is_chase !== '') out.push({ key: 'is_chase', label: f.is_chase === true || f.is_chase === 'true' ? 'chasing' : 'setting a target' });
   list('match_outcome', (v) => (v === 'win' ? 'in wins' : v === 'loss' ? 'in defeats' : v === 'draw' ? 'in draws' : v));
@@ -192,6 +198,8 @@ export const queryChips = (filters, groupBy) => {
   if (f.control != null && f.control !== '') out.push({ key: 'control', label: Number(f.control) === 1 ? 'in control' : 'false shots' });
   if (isCatchMap(groupBy)) out.push({ key: 'group_by', label: 'where caught' });
   else (groupBy || []).length && out.push({ key: 'group_by', label: `by ${groupBy.map((g) => GROUP_WORDS[g] || g).join(' & ')}` });
+  (f.having || []).forEach((h) => out.push({ key: 'having', value: h, label: otherWords(h) }));
+  [['min_runs', '+ runs'], ['min_wickets', '+ wickets']].forEach(([k, w]) => f[k] && out.push({ key: k, label: `${f[k]}${w}` }));
   if (f.min_balls) out.push({ key: 'min_balls', label: `${f.min_balls}+ balls` });
   return out;
 };
@@ -210,6 +218,7 @@ export const removeChip = (filters, groupBy, chip) => {
   else if (chip.key === 'fielder') f.dimension_filters = withFielders(f, fieldersOf(f).filter((v) => v !== chip.value)).dimension_filters;
   else if (chip.key === 'country') f.dimension_filters = withCountries(f, countriesOf(f).filter((v) => v !== chip.value)).dimension_filters;
   else if (chip.key === 'country_out') f.dimension_filters = (f.dimension_filters || []).filter((x) => x !== `country:ne:${chip.value}`);
+  else if (chip.key === 'other') f.dimension_filters = (f.dimension_filters || []).filter((x) => x !== chip.value);
   else if (CONDITIONS[chip.key]) f.dimension_filters = withCondition(f, chip.key, null).dimension_filters;
   else if (Array.isArray(f[chip.key])) f[chip.key] = f[chip.key].filter((v) => v !== chip.value);
   else f[chip.key] = Array.isArray(filters[chip.key]) ? [] : null;
