@@ -1,15 +1,9 @@
 """
-Pre-build the match-preview stories for the next day's fixtures, after the nightly load.
+Pre-build the match previews for the next day's fixtures, after the nightly load.
 
-The nightly refresh bumps the data version, so every cached story (query_cache) is stale and the
-first person to open a fixture waited for ~30 queries (up to ~7s on production). This builds each
-upcoming fixture's story through the same endpoint the site calls, so it lands in the cache under
-the exact key the page will ask for.
-
-The page asks with different filters depending on how it was opened, so each fixture is built
-twice: as the home page's fixture links open it (internationals on, top 20 sides) and as a direct
-visit does (the page defaults: no internationals, top 10). Both use the format's preview window
-(4 years for T20, 8 for ODI) and "up to now" (routers/match_preview.py treats today as now).
+The nightly refresh bumps the data version, so every cached page and story (query_cache) is stale. For each upcoming fixture
+this builds the preview page (services/preview_page.py), under the sides' names as the site's links write them, and the
+story of cards behind the Instagram posts and saved graphics.
 
 Usage: python scripts/warm_previews.py [--hours 36] [--dry-run]
 """
@@ -29,12 +23,12 @@ os.environ.setdefault("USAGE_LOGGING", "0")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("warm_previews")
 
-# (include_international, top_teams): LandingPage.routePreview, then App.js's own defaults.
-VARIANTS = ((True, 20), (False, 10))
+# (include_international, top_teams): what the posts and graphics use.
+VARIANTS = ((True, 20),)
 
 
 def site_team(name: str, teams):
-    """The team the page resolves a fixture's name or abbreviation to (App.resolveTeamFromParam)."""
+    """The team the page resolves a fixture's name or abbreviation to."""
     want = (name or "").strip().lower()
     for t in teams:
         if want in ((t.get("full_name") or "").lower(), (t.get("abbreviated_name") or "").lower()):
@@ -80,8 +74,20 @@ def main() -> int:
             log.info("skip %s v %s: team not on the site", f.get("team1"), f.get("team2"))
             skipped += 1
             continue
+        if not args.dry_run:  # the page the site shows; the stories below make the posts and saved graphics
+            from services.preview_page import get_page
+
+            t0 = time.time()
+            try:
+                get_page(db, f["venue"], t1["full_name"] or t1["abbreviated_name"], t2["full_name"] or t2["abbreviated_name"], f["format"], wait=True)
+                # A visitor's link has the fixture's own spellings.
+                get_page(db, f["venue"], f["team1"], f["team2"], f["format"], wait=True)
+                log.info("built page %s v %s: %.1fs", f["team1"], f["team2"], time.time() - t0)
+            except Exception as exc:
+                db.rollback()
+                log.warning("failed page %s v %s: %r", f["team1"], f["team2"], exc)
         window_start, _ = _default_window(f["format"])
-        for intl, top in (VARIANTS[:1] if f["format"] == "TEST" else VARIANTS):  # a Test preview has no such filters
+        for intl, top in VARIANTS:
             label = f"{t1['abbreviated_name']} v {t2['abbreviated_name']} at {f['venue']} ({f['format']}, intl={intl}, top={top})"
             if args.dry_run:
                 log.info("would build %s", label)

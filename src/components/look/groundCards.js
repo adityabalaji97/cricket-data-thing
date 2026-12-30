@@ -143,3 +143,5 @@ export const groundCards = (d) => {
 };
 
 export const DRAWN_VISUALS = Object.keys(DRAW);
+/** The drawings on their own, for the match preview. */
+export const DRAWN = DRAW;

@@ -388,7 +388,8 @@ function venueSummary(params) {
   return {
     kind: 'venue',
     title: `${fixture}${ground}: match preview | ${SITE_NAME}`,
-    description: `${fixture}${venue}: venue record, par scores, leaders, head-to-head and batter-bowler matchups.`,
+    description: t1 && t2 ? `What to expect from ${t1} v ${t2}: the usual scores at ${ground}, who looks stronger, how the ground plays and who has the better of whom.`
+      : `${venue}: par scores, what has been enough, pace or spin, and who does well there.`,
     card: { kicker: 'Match preview', headline: t1 && t2 ? `${t1} v ${t2}` : ground, sub: venue, lines: [] },
   };
 }
