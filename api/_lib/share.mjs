@@ -80,7 +80,7 @@ const ORD = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2:
 
 // The verdict screen's numbers (GET /player/{name}/summary, VERDICT_SCREEN_PLAN.md V7): the verdict line, wins added
 // by season for each role shown, and the player's three best ranks. Null when there's no summary (the old card).
-async function verdictSummary(name) {
+async function verdictSummary(name, format = 'T20') {
   // Recent first; a player with nothing recent (retired) gets his career (since 2015).
   const s = (await getJSON(`/player/${encodeURIComponent(name)}/summary`, 8000))
     || (await getJSON(`/player/${encodeURIComponent(name)}/summary?period=career`, 8000));
@@ -91,6 +91,11 @@ async function verdictSummary(name) {
     .map((m) => ({ ...m, role: r })))
     .sort((a, b) => a.rank / a.n - b.rank / b.n)
     .slice(0, 3);
+  // The page's own answer (services/player_page.py), so a shared link says what the page does.
+  const page = await getJSON(`/player-page?name=${encodeURIComponent(name)}&format=${format}`, 9000); const says = page?.headline;
+  const RANKED = { bat: [['wpa', 'Wins added'], ['sr', 'Strike rate'], ['av', 'Average']], bowl: [['wpa', 'Wins added'], ['ec', 'Economy'], ['av', 'Average']] };
+  const places = page?.ranked ? RANKED[page.role].filter(([k]) => page.me.rank[k]).map(([k, label]) => ({ label, rank: page.me.rank[k][0], n: page.me.rank[k][1], role: page.role })) : [];
+  if (places.length > 1) ranks.splice(0, ranks.length, ...places);
   const id = s.identity || {};
   const kicker = [id.side, id.bowling_style && shown.includes('bowl') ? id.bowling_style : null,
     shown.includes('bat') && id.batting_position ? (id.batting_position <= 2 ? 'opener' : `bats #${id.batting_position}`) : null].filter(Boolean).join(' · ');
@@ -99,12 +104,12 @@ async function verdictSummary(name) {
   return {
     kind: 'player',
     // The title and the image take the headline (the standouts make the full line too long for either).
-    title: `${s.player}: ${s.verdict_headline || s.verdict || 'T20 verdict'} | ${SITE_NAME}`,
-    description: `${s.verdict ? `${s.verdict} ` : ''}${ranks.map((m) => `${m.label}: ${ORD(m.rank)} of ${m.n}`).join('. ')}. ${scope}.`,
+    title: `${/^[A-Z]/.test(says || '') ? `${s.player} ${says[0].toLowerCase()}${says.slice(1)}` : `${s.player}: ${says || s.verdict_headline || s.verdict || 'T20 verdict'}`} | ${SITE_NAME}`,
+    description: `${says ? '' : s.verdict ? `${s.verdict} ` : ''}${ranks.map((m) => `${m.label}: ${ORD(m.rank)} of ${m.n}`).join('. ')}. ${scope}.`,
     card: {
       kicker: kicker || 'Player',
       headline: s.player,
-      verdict: s.verdict_headline || s.verdict,
+      verdict: says || s.verdict_headline || s.verdict,
       scope,
       seasons: s.has_wins_added ? shown.map((r) => ({ role: r, rows: (s.roles[r].seasons || []).map((y) => ({ year: y.year, wpa: y.wpa })) })) : [],
       ranks: ranks.map((m) => ({ label: m.label, rank: `${ORD(m.rank)} of ${m.n}`, role: m.role, top: m.rank / m.n <= 0.25 })),

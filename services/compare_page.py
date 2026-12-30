@@ -36,12 +36,14 @@ _OUT = f"(LOWER(dd.out) = 'true' AND LOWER(COALESCE(dd.dismissal, '')) NOT IN ({
 NUMBERS = ("b", "seen", "r", "w", "dots", "bounds", "sixes", "ctl", "ctln", "mb")
 
 
-def scope_of(fmt: str, scope: str, since: int) -> Where:
-    """scope: 'strong', 'all' or a competition."""
+def scope_of(fmt: str, scope: str, since, end: Optional[str] = None) -> Where:
+    """scope: 'strong', 'all' or a competition. since: a year, or a first day ("2025-03-01"); end: a last day."""
     from models import INTERNATIONAL_TEAMS_RANKED
     from services.player_verdict import STRONG_T20_LEAGUES, TOP_TEAMS
 
-    w = Where(["dd.gender = 'male'", "dd.format = :fmt", "dd.match_date >= :start"], {"fmt": fmt, "start": f"{since}-01-01"})
+    w = Where(["dd.gender = 'male'", "dd.format = :fmt", "dd.match_date >= :start"], {"fmt": fmt, "start": str(since) if "-" in str(since) else f"{since}-01-01"})
+    if end:
+        w = w.add("dd.match_date <= :end", end=str(end))
     if scope == "all" or fmt == "TEST":
         return w
     if scope != "strong":
@@ -131,14 +133,14 @@ def innings(db, fmt: str, w: Where, role: str, pids: Sequence[int]) -> List[Dict
         return [dict(q) for q in db.execute(text(sql), {**w.params, "me": list(pids)}).mappings()]
 
 
-def pool(db, fmt: str, scope: str, since: int, role: str) -> Dict[str, Any]:
+def pool(db, fmt: str, scope: str, since, role: str, end: Optional[str] = None) -> Dict[str, Any]:
     """Those with the most balls in this scope, with what each did in every situation: one scan for every pair of players."""
     from services.query_cache import cached_run
 
     who = "bat" if role == "bat" else "bowl"
 
     def run():
-        w = scope_of(fmt, scope, since)
+        w = scope_of(fmt, scope, since, end)
         x = scan(db, fmt, w, role, {"who": [who], "phase": [who, "phase"], "side": [who, "kind" if role == "bat" else "hand"], "inn": [who, "home" if fmt == "TEST" else "inn"]})
         top = sorted((q for q in x["who"] if q["b"] >= POOL_MIN), key=lambda q: -q["b"])[:POOL]
         outs = {q["pid"]: q["n"] for q in times_out(db, fmt, w)} if role == "bat" else {}
@@ -153,7 +155,7 @@ def pool(db, fmt: str, scope: str, since: int, role: str) -> Dict[str, Any]:
                     if v is not None:
                         parts[str(q[col])].append(v)
         return {"rows": rows, "mid": {k: _r(sorted(v)[len(v) // 2], 2) for k, v in parts.items() if len(v) > 9}}
-    return cached_run(db, {"kind": "compare_page_pool", "v": VERSION, "fmt": fmt, "scope": scope, "since": since, "role": role}, run)
+    return cached_run(db, {"kind": "compare_page_pool", "v": VERSION, "fmt": fmt, "scope": scope, "since": since, "role": role, **({"end": end} if end else {})}, run)
 
 
 def main_of(fmt: str, role: str) -> str:
