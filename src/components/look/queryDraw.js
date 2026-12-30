@@ -6,14 +6,14 @@ const f1 = (v) => v.toFixed(1); const S = 13.9; const end = 'text-anchor="end"';
 const go = (y) => `<path class="hs-go" d="M371 ${y - 5}l5 5l-5 5" fill="none" stroke="var(--med)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 /** One thing, a measure a row, each on its own scale and better to the right: a dot with how far luck could move it, and a tick for the usual.
-    rows: [{n, v, e, mid, t, m, low, few}]; m: the usual in words. */
+    rows: [{n, v, lo, hi, mid, t, m, low, few}]; lo, hi: the range; m: the usual in words. */
 export const lanes = (rows, label) => {
   const H = 50;
   return svg(`0 0 380 ${rows.length * H}`, rows.map((r, i) => {
-    const y = i * H + 25; const near = [r.v, r.mid].filter((q) => q != null); const reach = Math.max(r.e || 0, Math.abs((r.mid ?? r.v) - r.v), Math.abs(r.v) * 0.04, 1e-6); const lo = Math.min(...near) - reach * 1.15; const hi = Math.max(...near) + reach * 1.15;
-    const X = (v) => { const k = clamp((v - lo) / (hi - lo), 0, 1); return 136 + (r.low ? 1 - k : k) * 172; }; const a = X(r.v - (r.e || 0)); const b = X(r.v + (r.e || 0));
+    const y = i * H + 25; const near = [r.v, r.mid].filter((q) => q != null); const reach = Math.max(r.lo == null ? 0 : r.v - r.lo, r.hi == null ? 0 : r.hi - r.v, Math.abs((r.mid ?? r.v) - r.v), Math.abs(r.v) * 0.04, 1e-6); const lo = Math.min(...near) - reach * 1.15; const hi = Math.max(...near) + reach * 1.15;
+    const X = (v) => { const k = clamp((v - lo) / (hi - lo), 0, 1); return 136 + (r.low ? 1 - k : k) * 172; }; const a = X(r.lo ?? r.v); const b = X(r.hi ?? r.v);
     return text(0, y - 1, r.n, INK, 14.5) + (r.mid == null ? '' : text(0, y + 16, `usually ${r.m}`, '', S)) + `<line x1="136" x2="308" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="2"/>`
-      + (r.e ? `<rect x="${f1(Math.min(a, b))}" width="${f1(Math.abs(b - a))}" y="${y - 5}" height="10" rx="5" fill="var(--r2)" opacity=".28"/>` : '')
+      + (r.lo != null ? `<rect x="${f1(Math.min(a, b))}" width="${f1(Math.abs(b - a))}" y="${y - 5}" height="10" rx="5" fill="var(--r2)" opacity=".28"/>` : '')
       + (r.mid == null ? '' : `<line x1="${f1(X(r.mid))}" x2="${f1(X(r.mid))}" y1="${y - 11}" y2="${y + 11}" stroke="var(--ink)" stroke-width="2.4"/>`)
       + `<circle cx="${f1(X(r.v))}" cy="${y}" r="7" fill="var(--${r.few ? 'card' : 'r2'})" stroke="var(--${r.few ? 'r2' : 'card'})" stroke-width="${r.few ? 2.6 : 2}"/>` + text(380, y + 6, r.t, `${end} ${INK}`, 17);
   }).join(''), label);

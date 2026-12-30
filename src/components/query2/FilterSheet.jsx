@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Autocomplete, createFilterOptions } from '@mui/material';
 import { useSheet } from '../look/useSheet';
-import { CATCH_MAP, CONDITION_FORMATS, COUNTRIES, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, countriesOf, datePresetOf, datePresets, fieldersOf, isCatchMap, phaseOf, queryChips, seriesIn, valueWords, withCondition, withCountries, withFielders, withPhase } from './qbWords';
+import { CATCH_MAP, CONDITION_FORMATS, COUNTRIES, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, STYLE_WORDS, ZONE_WORDS, cleanDates, conditionValue, countriesOf, datePresetOf, datePresets, fieldersOf, isCatchMap, phaseOf, queryChips, seriesIn, valueWords, withCondition, withCountries, withFielders, withPhase } from './qbWords';
 
 // Every filter the query builder has, a row each in five plain groups with what it is set to, and a search. A row opens
 // its control in place; "Show results" applies them all and runs the query.
@@ -57,7 +57,7 @@ const GROUPS = [
       choices: [['', 'Either'], ['pink ball', 'Pink ball'], ['red ball', 'Red ball']],
       help: 'Pink-ball Tests are the day-night ones.' },
     multi('bowl_kind', 'Pace or spin', 'bowl_kind_options', (v) => KIND_WORDS[v] || v),
-    multi('bowl_style', 'Bowling type', 'bowl_style_options'),
+    multi('bowl_style', 'Bowling type', 'bowl_style_options', (v) => STYLE_WORDS[v] || v),
     multi('line', 'Line', 'line_options', (v) => LINE_WORDS[v] || v), multi('length', 'Length', 'length_options', (v) => LENGTH_WORDS[v] || v),
     multi('shot_family', 'Shot', 'shot_family_options'), { key: 'control', label: 'Control', type: 'choice', choices: [['', 'All balls'], ['1', 'In control'], ['0', 'False shots']] },
     multi('wagon_zone', 'Scoring zone', 'wagon_zone_all', (v) => ZONE_WORDS[v] || `Zone ${v}`),

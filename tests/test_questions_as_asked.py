@@ -38,3 +38,23 @@ def test_two_sides():
     f, _, _ = read("Pakistan vs srilanka", {}, group_by=["match_id"])
     assert f["batting_teams"] == ["Pakistan", "Sri Lanka"]
     assert "batting_teams" not in read("Jurel vs Buttler strike rate", {"batters": ["Dhruv Jurel", "Jos Buttler"]})[0]
+
+
+def test_leaving_a_thing_out_is_not_asking_for_it():
+    assert read("Rohit excluding powerplay", {"batters": ["Rohit Sharma"], "over_min": 0, "over_max": 5})[0].get("over_min") == 6
+    f, _, _ = read("Bumrah excluding death overs", {"bowlers": ["Jasprit Bumrah"], "over_min": 15, "over_max": 19})
+    assert f["over_max"] == 14 and "over_min" not in f
+    f, _, w = read("Most runs excluding IPL", {"leagues": ["IPL"]})
+    assert "leagues" not in f and "leaving out IPL" in w[0]
+    assert read("Kohli in the powerplay", {"batters": ["Virat Kohli"]})[0]["over_max"] == 5
+
+
+def test_a_final_is_said_not_to_be_there():
+    _, _, w = read("T20 wc final", {})
+    assert any("stage of a tournament" in x for x in w)
+    assert not read("Kohli in the final over", {"batters": ["Virat Kohli"]})[2]
+
+
+def test_a_year_with_only_an_odi_world_cup():
+    r = _post_process_result("Kohli in the 2011 world cup", {"filters": {"batters": ["Virat Kohli"]}, "group_by": ["batter"], "warnings": []}, page_format="T20")
+    assert r["format"] == "ODI" and r["filters"]["dimension_filters"] == ["series:eq:World Cup"]

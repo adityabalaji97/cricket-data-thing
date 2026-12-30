@@ -1656,6 +1656,11 @@ _NOT_HELD = (
     (re.compile(r"\bgoogl(?:y|ies)\b|\bdoosras?\b|\bcarrom\b|\b(?:slower|knuckle)[-\s]+balls?\b|\b(?:off|leg)[-\s]?cutters?\b|\bwrong[-\s]?'?uns?\b|\breverse[-\s]swing\w*", re.I),
      "kinds of delivery, such as googlies and slower balls", "a length or a line"),
 )
+_STAGE = re.compile(r"\b(?:(?:semi|quarter)[-\s]?finals?|finals?|knock[-\s]?outs?|play[-\s]?offs?|eliminators?|qualifiers?|group\s+stages?)\b(?!\s+(?:overs?|balls?|scores?|sessions?|days?|innings|wickets?))", re.I)
+_LEAVE_OUT = re.compile(r"\b(?:excluding|except(?:\s+(?:in|for))?|without|not\s+(?:in|counting|including)|outside(?:\s+of)?|other\s+than|leaving\s+out)\s+(?:the\s+)?", re.I)
+_LEAVE_PHASE = {"powerplay": r"power\s?play|pp\b", "middle": r"middle", "death": r"death|slog"}
+_LEAVE_LEAGUE = re.compile(r"(ipl|bbl|psl|cpl|sa20|ilt20|mlc|lpl|bpl|blast|hundred|t20\s?is?|internationals|leagues?)\b", re.I)
+_ODI_CUPS = {1999, 2003, 2011, 2015, 2019, 2023, 2027}  # years with a World Cup of 50 overs and none of 20
 _COUNTS_THEM = re.compile(r"\b(?:how\s+(?:many|often|much)|percent\w*|share|most|proportion|number)\b", re.I)
 _FUTURE = re.compile(r"\bwho(?:'s|\s+(?:is|will|would|do\s+you\s+think))\b.*\bwin\b|\bpredict\w*\b", re.I)
 _TOGETHER = re.compile(r"\b(?:\d+|two|three|four|five|both)\s*\+?\s*(?:centur\w+|hundreds|fifties|half[-\s]centur\w+|five[-\s]?fors)\b.*\bin\s+(?:an?|one|the\s+same|a\s+single)\b.*\b(?:match|innings|game)\b", re.I)
@@ -1692,7 +1697,7 @@ def _side(name: str) -> Optional[str]:
     return known.get(n) or _NATIONS.get(n) or short.get(n)
 
 
-def _apply_exact(query: str, filters: Dict[str, Any], group_by: List[str], warnings: List[str]) -> Tuple[List[str], List[str]]:
+def _apply_exact(query: str, filters: Dict[str, Any], group_by: List[str], warnings: List[str], fmt: Optional[str] = None) -> Tuple[List[str], List[str]]:
     """Conditions the model drops or turns round, read from the question's own words. Returns (group_by, warnings)."""
     dims = list(filters.get("dimension_filters") or [])
     away = _NOT_THERE.search(query)
@@ -1703,6 +1708,28 @@ def _apply_exact(query: str, filters: Dict[str, Any], group_by: List[str], warni
         hit = words.search(query)
         if hit:
             warnings = [*(w for w in warnings if hit.group(0).lower() not in w.lower()), f"Couldn't apply: {hit.group(0)}. Our data doesn't have {what}"]
+    for m in _LEAVE_OUT.finditer(query):
+        rest = query[m.end():]
+        phase = next((k for k, w in _LEAVE_PHASE.items() if re.match(w, rest, re.I)), None)
+        league = _LEAVE_LEAGUE.match(rest)
+        if phase and fmt in (None, "T20", "ODI"):
+            spec = next(p for p in get_format(fmt or "T20").phases if p.key == phase)
+            filters.pop("over_min", None), filters.pop("over_max", None)
+            warnings = [w for w in warnings if not re.search(_LEAVE_PHASE[phase], w, re.I)]
+            if phase == "powerplay":
+                filters["over_min"] = spec.end_over + 1
+            elif phase == "death":
+                filters["over_max"] = spec.start_over - 1
+            else:
+                warnings.append("Couldn't apply: leaving out the middle overs")
+        elif league:
+            warnings = [*(w for w in warnings if league.group(1).lower() not in w.lower()), f"Couldn't apply: leaving out {league.group(1)}. Pick the competitions to keep instead"]
+            filters["leagues"] = [lg for lg in filters.get("leagues") or [] if league.group(1).lower() not in lg.lower()]
+            if not filters["leagues"]:
+                filters.pop("leagues")
+    stage = _STAGE.search(query)
+    if stage:
+        warnings = [*(w for w in warnings if stage.group(0).lower() not in w.lower()), f"Couldn't apply: {stage.group(0)}. Our data doesn't have the stage of a tournament"]
     least = _LEAST_INNINGS.search(query)
     if least:
         filters["having"] = [*(h for h in filters.get("having") or [] if not h.startswith("innings_count:")), f"innings_count:gte:{least.group(1) or least.group(2)}"]
@@ -1790,6 +1817,9 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
     # Format: the question's own wins over the page's. Phases and the over cap follow it, from format_config
     # (an ODI powerplay is overs 0-9, not T20's 0-5). result["format"] tells the page to switch format.
     question_format = _question_format(q_lower, filters)
+    cup_years = {int(y) for y in re.findall(r"\b(?:19|20)\d\d\b", q_lower)}
+    if question_format is None and cup_years and cup_years <= _ODI_CUPS and re.search(r"\b(?:world\s*cups?|wcs?)\b", q_lower):
+        question_format = "ODI"
     result["format"] = question_format
     run_format = question_format or (page_format if page_format in _PAGE_FORMATS else None)
     if run_format == "ALL":  # one row a format, never added together
@@ -1823,7 +1853,7 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
                               if not (w.startswith("Couldn't apply:") and (_CONDITION_WORDS.search(w) or _PLAYED_IN.search(w.lower())
                                                                                            and any(f.startswith("country:") for f in filters.get("dimension_filters") or [])))] + unmet
 
-    group_by, result["warnings"] = _apply_exact(query, filters, group_by, list(result.get("warnings") or []))
+    group_by, result["warnings"] = _apply_exact(query, filters, group_by, list(result.get("warnings") or []), run_format if run_format in ("T20", "ODI", "TEST") else None)
 
     # Catches: where they were taken is a map, who took them a list. With a fielder named and nothing to split by, his map.
     by_fielder = any(f.startswith("fielder:") for f in filters.get("dimension_filters") or [])

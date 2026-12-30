@@ -11,6 +11,8 @@ export const LENGTH_WORDS = {
 export const KIND_WORDS = { 'pace bowler': 'pace', 'spin bowler': 'spin', 'mixture/unknown': 'unknown' };
 export const PHASE_WORDS = { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death overs', new_ball: 'New ball', old_ball: 'Old ball', second_new_ball: 'Second new ball' };
 export const ZONE_WORDS = { 1: 'Fine leg', 2: 'Square leg', 3: 'Midwicket', 4: 'Long on', 5: 'Long off', 6: 'Cover', 7: 'Point', 8: 'Third man' };
+export const STYLE_WORDS = { RF: 'Right-arm fast', RFM: 'Right fast-medium', RMF: 'Right medium-fast', RM: 'Right-arm medium', LF: 'Left-arm fast', LFM: 'Left fast-medium', LMF: 'Left medium-fast', LM: 'Left-arm medium',
+  OB: 'Off spin', LB: 'Leg spin', LBG: 'Leg spin, googly', SLA: 'Left-arm spin', LWS: 'Left wrist spin' };
 const SHOT = (s) => (s || '').toLowerCase().replace(/_/g, ' ');
 
 // Match conditions, and a Test's ball: dimension filters in the API ('home_away:eq:home'), one value each here.
@@ -140,6 +142,7 @@ export const valueWords = (key, v) => {
   if (key === 'length') return LENGTH_WORDS[v] || v;
   if (key === 'bowl_kind') return `v ${KIND_WORDS[v] || v}`;
   if (key === 'phase') return PHASE_WORDS[v] || v;
+  if (key === 'bowl_style') return STYLE_WORDS[v] || v;
   if (key === 'home_away') return { home: 'Home', away: 'Away', neutral: 'Neutral' }[v] || v;
   if (key === 'test_day') return `Day ${v}`;
   if (key === 'test_session') return { 1: 'First session', 2: 'Second session', 3: 'Last session' }[v] || v;
@@ -178,7 +181,7 @@ export const queryChips = (filters, groupBy) => {
   (f.leagues || []).forEach((v) => out.push({ key: 'leagues', value: v, label: v }));
   if (f.include_international) out.push({ key: 'include_international', label: f.top_teams ? `T20Is, top ${f.top_teams}` : 'internationals' });
   if (f.start_date || f.end_date) out.push({ key: 'dates', label: dateWords(f.start_date, f.end_date) });
-  list('bowl_kind'); list('bowl_style', (v) => `v ${v}`); list('line'); list('length'); list('shot'); list('shot_family', (v) => SHOT(v));
+  list('bowl_kind'); list('bowl_style', (v) => `v ${(STYLE_WORDS[v] || v).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`); list('line'); list('length'); list('shot'); list('shot_family', (v) => SHOT(v));
   list('wagon_zone'); list('dismissal', (v) => `out ${String(v).toLowerCase()}`);
   if (f.bat_hand) out.push({ key: 'bat_hand', label: valueWords('bat_hand', f.bat_hand) });
   // A whole innings (overs 1-20 or 1-50) says nothing: no chip.
