@@ -565,7 +565,7 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 
 ## Log entries (newest first)
 
-### 2026-12-29 — Five faults on the live site (Claude Code) — on branch `live-faults`, NOT live
+### 2026-12-29 — Five faults on the live site (Claude Code) — LIVE (30 December)
 
 - **Required rate:** `required_rate:gte:8` compared its labels as words, so "under 4" came back and "10-11.9" and "12+" didn't. More-or-less-than now uses the number behind the group (`Dimension.number`; also `lead`, `wickets_down_bucket`); other groups refuse it with a 422.
 - **`/teams/elo-history`** mixed a side's formats: takes `format` (T20 by default) and `gender`.
@@ -573,26 +573,26 @@ Plan: [MULTI_FORMAT_PLAN.md](MULTI_FORMAT_PLAN.md) · Working dir: `/Users/adity
 - **`/visualizations/venue/{v}/similar?leagues=`** never bound its leagues (500).
 - **Last-8 chips** (`FormChips.jsx`): a long score puts every chip's balls on a line below.
 **Verified:** `tests/test_live_faults.py`, and each address against full data, read-only.
-### 2026-12-29 — Query builder: ranked by what the question asks (Claude Code) — on branch `query-sort`, NOT live
+### 2026-12-29 — Query builder: ranked by what the question asks (Claude Code) — LIVE (30 December)
 
 "Most sixes in the IPL" ranked by strike rate: the page knew ten measures, and the server only ever sent the 1,000 rows with the most balls.
 - **Server:** `rank_by`, `rank_order` on `/query/deliveries` (`services/query_rank.py`): the top of that ranking over every group. Rates get an automatic minimum (a quarter of the tenth-busiest row's balls, up to 400 in T20s, 1,000 in ODIs, 2,000 in Tests; averages 5 outs), given back in `metadata.rank.min_balls`. Without `rank_by` the answer is as before. New counts: hundreds, fifties, 50+, highest, five-fors.
 - **Page:** `query2/rankBy.js` reads the measure and the end asked for (`?m=`, `?o=`), else total Impact in T20s (per 100 balls for up to three named players) and average in ODIs and Tests. Seasons and single innings are ranked rows. ODI and T20I rates start with full members' players (`?sides=all` for everyone). Ducks, maidens and quickest-to-a-mark are said to be missing.
 - **Corrected data:** pre-2015 T20 queries leave out super overs and three matches stored twice (`524930 2`, `548352 2`, `571258 2`), so Gayle has 357 IPL sixes, not 358. The golden `qb_legacy_pre2015_window` moves for that. The copies (and `1324669 2`, `1359531 2`) are still in `matches`.
 **Verified:** `tests/test_query_rank.py`, `query2/__tests__/rankBy.test.js`, 736 real past questions, 18 record lists by the cricket advisor.
-### 2026-12-29 — The menu as pictures (Claude Code) — on branch `menu-tiles`, NOT live
+### 2026-12-29 — The menu as pictures (Claude Code) — LIVE (30 December)
 
 - `components/nav/MenuTiles.jsx` and `tilePictures.jsx`: every page outside the bottom bar as a drawing and its name, three across, nothing to scroll at 360 px. One component for the phone's "More" sheet and the desktop drawer, in the look (light or dark) chosen on the new pages. The groups (Explore, Compare, Play) are gone; the order is `NAV_ITEMS`. A new page needs a drawing (tested).
-### 2026-12-29 — Scorecards list in the new look, and the biggest comebacks (Claude Code) — on branch `scorecards-look`, NOT live
+### 2026-12-29 — Scorecards list in the new look, and the biggest comebacks (Claude Code) — LIVE (30 December)
 
 - `/scorecards` is `pages/ScorecardList.jsx` (was `scorecard/ScorecardsBrowse.jsx`; old addresses still work). A card a match: scores, a picture (`look/matchRow.js`: the winner's chance ball by ball in T20s since 2015, else runs as bars), result, most Impact. Opens on internationals and the big leagues (`competition=main`); `competition=all` has every match.
 - `?sort=comebacks`: the winner's lowest chance in the chase, before the last ball, under 25%, worst first (`match_browse._comebacks`, cached for the day, warmed by `scripts/warm_pages.py`). Under 1% they go by how long the side was behind (sides win from under 0.5% about twice as often as the model says). Left out: shortened chases (the model takes them to be 20 overs) and wins whose line never gets back over half (a gap in the feed). Ties now say who won the super over.
-### 2026-12-29 — Fielding in the new look, by competition (Claude Code) — on branch `fielding-look`, NOT live
+### 2026-12-29 — Fielding in the new look, by competition (Claude Code) — LIVE (30 December)
 
 - `/fielding?in=` one competition (the IPL first): `pages/FieldingPage.jsx`, `look/fieldingCards.js`, `GET /fielding/boards?in=` (`services/fielding.boards`). Most catches, catches a match, run-outs, keepers; the best behind the bat, in the infield and in the deep; one fielder's map (`?player=`, tap a name); where catches go in each format. Old `?format=` and `?league=` links work.
 - A rate needs a quarter of the tenth-busiest fielder's matches. Keepers, part-time too, by `is_keeper` (stumpings and the share of catches behind the bat), on the player's own card as well.
 - Each board starts in the first year from which 87% of matches name their fielders (Tests and ODIs 2006), as early years are patchy: Dravid has 96 of his 210 Test catches here. T20Is and ODIs rank full members' players.
-### 2026-12-29 — Fantasy leagues: the race (Claude Code) — on branch `fantasy-race`, NOT live
+### 2026-12-29 — Fantasy leagues: the race (Claude Code) — LIVE (30 December)
 
 - The league page draws each team's Impact added up by match day (`look/raceLine.js`), from two match days on; `line` on each row of `GET /fantasy/leagues/{id}`. Nothing else about the game changes: the rest of the fantasy screens wait until it has been running a while (it starts on 1 January 2027).
 
