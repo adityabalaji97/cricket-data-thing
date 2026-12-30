@@ -93,6 +93,7 @@ def create_graphic(body: GraphicRequest, request: Request, db: Session = Depends
             if params.get(key) is not None:
                 params[key] = str(params[key])
         _default_to_shot_families(params)
+        _rank_by_metric(params, body.metric)
         planned = {"params": params, "metric": body.metric,
                    "highlight": [body.highlight] if body.highlight else None,
                    "chart": body.chart if (body.chart or {}).get("type") == "scatter" else None}
@@ -107,6 +108,21 @@ def create_graphic(body: GraphicRequest, request: Request, db: Session = Depends
     fact = result["fact"]
     return {"options": fact.get("chart_options") or [], "picked_by": fact.get("chart_picked_by"),
             "title": fact.get("title"), "warnings": fact.get("warnings") or []}
+
+
+def _rank_by_metric(params: Dict[str, Any], metric: str) -> None:
+    """The rows come back as the top of the query's own ranking. A graphic by another measure needs that measure's top, or
+    its leader may not be among them; one the server can't rank by goes back to the rows with most balls."""
+    from services.query_rank import RANKS
+
+    if not params.get("rank_by") or params["rank_by"] == metric:
+        return
+    params.pop("rank_order", None)
+    params.pop("rank_by")
+    if metric in RANKS:
+        params["rank_by"] = metric
+        if metric == "economy":
+            params["rank_order"] = "asc"
 
 
 def _default_to_shot_families(params: Dict[str, Any]) -> None:

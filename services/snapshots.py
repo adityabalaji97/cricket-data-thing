@@ -37,8 +37,10 @@ QUERY_PARAMS = {
     "max_balls", "min_runs", "max_runs", "min_wickets", "max_wickets", "include_international",
     "top_teams", "query_mode", "fmt", "gender", "having",
     "match_ids", "exclude_batters", "exclude_bowlers", "dimension_filters", "metrics_perspective",
-    "shot_family", "partnership_players",
+    "shot_family", "partnership_players", "rank_by", "rank_order", "finished",
 }
+# On GET /query/deliveries, but not part of what a chart shows: paging, bookkeeping and old aliases.
+NOT_CARRIED = ("limit", "offset", "show_summary_rows", "striker_batter_type", "non_striker_batter_type", "nl_ref")
 PRESENTATION = {"sort_by", "sort_descending", "limit", "chart", "chart_metric", "scatter_x", "scatter_y",
                 "highlight", "title", "min_coverage"}
 LIST_PARAMS = {"leagues", "teams", "batting_teams", "bowling_teams", "players", "batters", "bowlers",
@@ -76,7 +78,7 @@ def _clean_query_params(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 _INT_PARAMS = {"control", "innings", "over_min", "over_max", "min_balls", "max_balls", "min_runs", "max_runs",
                "min_wickets", "max_wickets", "top_teams"}
-_BOOL_PARAMS = {"is_chase", "include_international"}
+_BOOL_PARAMS = {"is_chase", "include_international", "finished"}
 
 
 def params_from_query_string(query_string: str) -> Dict[str, Any]:
@@ -93,8 +95,7 @@ def params_from_query_string(query_string: str) -> Dict[str, Any]:
     raw: Dict[str, list] = {}
     for key, value in parse_qsl(query_string.lstrip("?"), keep_blank_values=False):
         raw.setdefault(key, []).append(value)
-    # nl_ref ties a run to the typed question's log row (routers/nl2query.py): bookkeeping, not part of the query.
-    for key in ("limit", "offset", "show_summary_rows", "striker_batter_type", "non_striker_batter_type", "nl_ref"):
+    for key in NOT_CARRIED:
         raw.pop(key, None)
     params: Dict[str, Any] = {}
     for key, values in raw.items():
