@@ -68,3 +68,12 @@ def test_the_headline_claims_no_more_than_the_numbers():
     assert say("TEST", "bat", av=52.84) == "Averages 52.8: 142nd of 150 batters"
     assert say("TEST", "bat", on=False, av=20.0, r=60, b=140) == "60 runs off 140 balls"
     assert [pp.ordinal(n) for n in (1, 2, 3, 11, 112, 23)] == ["1st", "2nd", "3rd", "11th", "112th", "23rd"]
+
+
+def test_the_line_under_the_name():
+    kohli = {"side": "India", "bat_hand": "RHB", "batting_position": 1, "bowling_style": None}
+    assert pp.who(kohli, "bat") == "India, opener"
+    assert pp.who({**kohli, "bat_hand": "LHB", "batting_position": 2}, "bat") == "India, left-hand opener"
+    assert pp.who({**kohli, "batting_position": 4}, "bat") == "India, usually bats at 4"
+    assert pp.who({**kohli, "bowling_style": "leg-spin"}, "bowl") == "India, leg-spin"
+    assert pp.who({}, "bat") == ""

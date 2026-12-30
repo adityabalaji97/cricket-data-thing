@@ -92,6 +92,7 @@ const Player = ({ ask }) => {
             <ShareButton variant="icon" kind="player" title={`${name} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>
+        {known?.who && <p className="hs-why hs-who">{known.who}</p>}
         <When win={ask.win} formats={WITH_TESTS} from={known?.asked && !`${known.asked.since}`.includes('-') && ask.win.period === 'recent' ? `${known.asked.since}-01-01` : undefined} career={fmt === 'TEST' ? 'since 1999' : 'since 2015'} onChange={changeWindow}>
           {known?.roles?.length > 1 ? <select className="hs-word" aria-label="Skill" value={role} onChange={(e) => to({ role: e.target.value })}>{known.roles.map((r) => <option key={r} value={r}>{words[r]}</option>)}</select> : words[role] || 'Playing'}{' '}
           {fmt !== 'TEST' && <>against <select className="hs-word" aria-label="Against" value={data?.scope || ask.scope} onChange={(e) => to({ scope: e.target.value })}><option value="strong">strong sides</option><option value="all">anyone</option></select>{' '}</>}in{' '}

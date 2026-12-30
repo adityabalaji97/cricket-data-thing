@@ -2196,7 +2196,7 @@ cricket advisors before and after the build. Usage behind it: 66 of 121 visitor 
   missing it shows nothing. Checked on the MCG Test: 87 ahead with 6 left, 1 won, 7 drew, 3 lost of 11; it was drawn.
 - **A day with fewer than 15 Tests** shows each one as a dot over a faint middle half.
 
-### 2026-12-30: The player page in the new look (Claude Code) (local, branch `player-look`; not deployed)
+### 2026-12-30: The player page in the new look (Claude Code) (LIVE)
 
 How good is this player, and what makes them good or beatable? The content of the Nov page, redrawn, behind one opening picture:
 the player among the 150 with most balls. Prototyped, then reviewed by both advisors before and after the build.
@@ -2207,6 +2207,7 @@ the player among the 150 with most balls. Prototyped, then reviewed by both advi
   while 142nd of 150 for wins added), and coloured the pitch and areas against the player's own average.
 - **Every "usual" is the pool's.** One colour rule, `kit.shade`, now also in Matchups: size of the gap times how sure it is. The
   owner wants every area and square coloured; pale means small or unsure.
+- **The line under the name** ("India, opener"): side, then usual batting position or bowling style in the years shown (`who`).
 - **Headline** is written once on the server and used by the page and its link preview.
 - **Too few balls:** more games, then more years, and the page says so. T20 ranks need as many balls as the pool.
 - **Where the batter was caught** is on the scoring picture (all, off pace, off spin).

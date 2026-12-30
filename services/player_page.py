@@ -28,7 +28,7 @@ from services.matchup_page import Where, by_type, names_of
 
 logger = logging.getLogger(__name__)
 
-VERSION = "p2"
+VERSION = "p3"
 SINCE = {"T20": 2, "ODI": 3, "TEST": 4}        # years back: the profile's windows
 FIRST = {"T20": 2015, "ODI": 2015, "TEST": 1999}
 ENOUGH = 60                                     # balls before a role is worth a page
@@ -231,6 +231,26 @@ def fielding_of(db, name: str, fmt: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def who(known: Dict[str, Any], role: str) -> str:
+    """The line under the name: "India, left-hand opener", "India, usually bats at 4", "India, right-arm fast"."""
+    at, left = known.get("batting_position"), known.get("bat_hand") == "LHB"
+    if role == "bowl":
+        does = known.get("bowling_style")
+    elif at and at <= 2:  # 1 and 2 both open
+        does = "left-hand opener" if left else "opener"
+    else:
+        does = f"{'left-hander, ' if left else ''}usually bats at {at}" if at else "left-hander" if left else None
+    return ", ".join(p for p in (known.get("side"), does) if p)
+
+
+def who_of(db, asked: str, name: str, fmt: str, role: str, since) -> str:
+    from database import format_tables
+    from services.player_verdict import _identity
+
+    with format_tables(db, fmt):
+        return who(_identity(db, fmt, asked, name, {role: 1}, {"start_date": since if "-" in str(since) else f"{since}-01-01"}), role)
+
+
 def build(db, name: str, fmt: str = "T20", role: Optional[str] = None, scope: str = "strong", period: str = "recent",
           start: Optional[str] = None, end: Optional[str] = None) -> Dict[str, Any]:
     from services.query_builder_v2 import _player_ids
@@ -247,6 +267,7 @@ def build(db, name: str, fmt: str = "T20", role: Optional[str] = None, scope: st
     out: Dict[str, Any] = {"version": VERSION, "name": known, "format": fmt, "role": role, "roles": roles, "scope": used, "since": years, "end": end, "asked": asked, "main": main_of(fmt, role), "balls": balls}
     w = scope_of(fmt, used, years, end)
     out["field"] = fielding_of(db, known, fmt)
+    out["who"] = who_of(db, name, known, fmt, role, years) if balls[role] else ""
     p = player(db, fmt, w, role, known, pids) if balls[role] >= ENOUGH else None
     if not p:
         return {**out, "me": None, "recent": recent(db, fmt, role, pids)}
