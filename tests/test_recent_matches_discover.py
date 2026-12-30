@@ -94,6 +94,7 @@ def test_score_summaries_batch_details_rows_and_derive_wickets_margin():
                 "legal_balls": 101,
             },
         ]),
+        _MappingResult([{"p_match": "match-2", "target": "156", "max_balls": 120, "inns_runs": 156}]),  # the chase's last ball
     ])
 
     summaries = _score_summaries_for_rows(db, [row])

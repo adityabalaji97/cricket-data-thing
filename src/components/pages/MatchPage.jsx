@@ -12,7 +12,7 @@ import { usePageData } from '../pageKit/pageKit';
 import ShareButton from '../ui/ShareButton';
 import lazyWithRetry from '../../utils/lazyWithRetry';
 
-// A Test (/scorecard/:id), in the new look, from GET /matches/{id}/test-page: the match as one line of lead, session by session, who made
+// A Test (/scorecard/:id), in the new look, from GET /matches/{id}/page: the match as one line of lead, session by session, who made
 // the difference, then the innings. A session or a player opens over the page (?session=5-3, ?player=…), so each has a link of its own.
 
 const day = (iso) => { const d = new Date(`${iso}T00:00:00`); return `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} ${d.getFullYear()}`; };
@@ -23,9 +23,9 @@ const standing = ({ state: s }) => {
   return s.first ? score : `${score}, ${s.lead > 0 ? `${s.lead} ahead` : s.lead < 0 ? `${-s.lead} behind` : 'level'}`;
 };
 
-const MatchScorecardPage = lazyWithRetry(() => import('../scorecard/MatchScorecardPage'));
+const OneDayPage = lazyWithRetry(() => import('./OneDayPage'));
 
-const Page = ({ d }) => {
+const TestPage = ({ d }) => {
   const [role, setRole] = useState(null); // batting or bowling, in a player's sheet
   const { matchId } = useParams(); const { search } = useLocation(); const navigate = useNavigate();
   const [look, flip] = useLook(); const [sharing, setSharing] = useState(null);
@@ -65,12 +65,17 @@ const Page = ({ d }) => {
   );
 };
 
-/** A match's page: a Test's here, and the other formats' scorecard for anything the server doesn't know as a Test, or when this one can't load. */
-const TestMatchPage = () => {
-  const { matchId } = useParams(); const { status, data } = usePageData(`/matches/${encodeURIComponent(matchId)}/test-page`, '');
-  if (status === 'ready') return <Page key={matchId} d={data} />;
-  if (status === 'loading' || status === 'building') return <div style={{ minHeight: '70vh' }} aria-busy="true" />;
-  return <React.Suspense fallback={null}><MatchScorecardPage /></React.Suspense>;
+const Missing = ({ gone }) => {
+  const [look] = useLook();
+  return <div className="hs" data-look={look}><div className="hs-page"><p className="hs-msg">{gone ? 'We don’t have this match yet.' : 'This scorecard couldn’t load just now. Try again shortly.'}</p><Link className="hs-btn" to="/scorecards">All scorecards</Link></div></div>;
 };
 
-export default TestMatchPage;
+/** A match's page: a Test's here, a T20's or an ODI's in OneDayPage. */
+const MatchPage = () => {
+  const { matchId } = useParams(); const { status, data } = usePageData(`/matches/${encodeURIComponent(matchId)}/page`, '');
+  if (status === 'loading' || status === 'building') return <div style={{ minHeight: '70vh' }} aria-busy="true" />;
+  if (status !== 'ready') return <Missing gone={status === 'empty'} />;
+  return data.kind === 'test' ? <TestPage key={matchId} d={data} /> : <React.Suspense fallback={<div style={{ minHeight: '70vh' }} />}><OneDayPage key={matchId} d={data} /></React.Suspense>;
+};
+
+export default MatchPage;

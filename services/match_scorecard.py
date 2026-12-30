@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from services.match_words import ONE_ALIAS
 from services.test_matches import followed_on, fourth_innings_target, innings_declared, result_text as test_result_text
 from services.bowler_types import BOWL_STYLE_CATEGORY_SQL
 from services.metrics import sql_defs
@@ -133,11 +134,21 @@ def _build_scorecard(match_id: str, min_balls: int, db: Session) -> Dict[str, An
     elif data_source == "deliveries":
         warnings.append("Legacy deliveries data does not include wagon zone, line/length, shot, or control tracking.")
 
+    # What the result line may say, from the chase's last ball (rain targets, short games, the Hundred: services/match_words.py).
+    told = None
+    if fmt != "TEST" and use_details:
+        from services.match_words import last_balls, said, target_words
+
+        scores = [i["score"] for i in innings]
+        told = said(match, scores, last_balls(db, [match_id]).get(str(match_id)))
+        if told and len(scores) == 2:
+            scores[1]["target"] = told["target"]["runs"] if told["target"] else None
+
     summary = _build_summary(match, innings)
     summary["primer"] = _details_primer_series(match_id, innings, db) if use_details else None
 
     return {
-        "match": _format_match(match, innings),
+        "match": {**_format_match(match, innings), **({"result_text": told["result"], "chase_note": "; ".join(p for p in (target_words(told["target"], told["hundred"]), told["note"] and f"won {told['note']}") if p) or None} if told else {})},
         "summary": summary,
         "innings": innings,
         "meta": {
@@ -469,7 +480,7 @@ def _legacy_batting_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 {bat.dots_sum} AS dots,
                 MAX(o.wicket_type) AS dismissal
             FROM deliveries d
-            LEFT JOIN player_aliases pa ON pa.player_name = d.batter
+            LEFT JOIN {ONE_ALIAS} pa ON pa.player_name = d.batter
             LEFT JOIN outs o ON o.innings = d.innings AND o.batter = d.batter
             WHERE d.match_id = :match_id AND d.batter IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.batter)
@@ -542,7 +553,7 @@ def _legacy_bowling_rows(match_id: str, db: Session) -> Dict[int, List[Dict[str,
                 {bowl.balls_sum} AS legal_balls
             FROM deliveries d
             LEFT JOIN players p ON p.name = d.bowler
-            LEFT JOIN player_aliases pa ON pa.player_name = d.bowler
+            LEFT JOIN {ONE_ALIAS} pa ON pa.player_name = d.bowler
             WHERE d.match_id = :match_id AND d.bowler IS NOT NULL
             GROUP BY d.innings, COALESCE(pa.alias_name, d.bowler)
             ORDER BY d.innings, MIN(d.over * 100 + d.ball)
@@ -727,8 +738,8 @@ def _legacy_base_cte() -> str:
             FROM deliveries d
             JOIN matches m ON m.id = d.match_id
             LEFT JOIN players p ON p.name = d.bowler
-            LEFT JOIN player_aliases pa_bat ON pa_bat.player_name = d.batter
-            LEFT JOIN player_aliases pa_bowl ON pa_bowl.player_name = d.bowler
+            LEFT JOIN {ONE_ALIAS} pa_bat ON pa_bat.player_name = d.batter
+            LEFT JOIN {ONE_ALIAS} pa_bowl ON pa_bowl.player_name = d.bowler
             WHERE d.match_id = :match_id
         )
     """

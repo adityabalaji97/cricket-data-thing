@@ -26,7 +26,7 @@ const Match = ({ m }) => {
 /**
  * One question and its picture. card: {id, title, svg, note, sample, claim, keys? (names, or {name, mark: good|bad|bar}), figure?, figs?, top?, rows?, points?, extra?, about?, query?, small?,
  * views?: [{name, svg, note}], drawings of the same thing to switch between, start?: which first, onView?: told of a switch,
- * hits?: {from, to, items: [{label, to} or {label, onClick}]}, a row of the picture each, from and to as shares of its height (across: the columns, when a row holds several, starting at left%), pic?: the drawing for a shared picture, when the page's is too long}.
+ * hits?: {from, to, items: [{label, to} or {label, onClick}]}, a row of the picture each, from and to as shares of its height (across: the columns, when a row holds several, starting at left%), tap?: {label, to, at}, the whole picture as one button: at(share across, or null from the keyboard), down to share `to` of its height, pic?: the drawing for a shared picture, when the page's is too long}.
  */
 const Card = ({ card: given, onShare }) => {
   const [view, setView] = useState(given.start || 0);
@@ -53,7 +53,13 @@ const Card = ({ card: given, onShare }) => {
       {card.figs && <div className="hs-figs">{card.figs.map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>}
       {card.keys && <div className="hs-keys">{card.keys.map((k) => <span key={k.name || k} className={k.mark}>{k.name || k}</span>)}</div>}
       {/* The picture is our own markup, with everything from the data escaped (kit.js). */}
-      {card.svg && !card.hits && <div className="hs-pic" onClick={touch} dangerouslySetInnerHTML={html} />}
+      {card.svg && card.tap && (
+        <div className="hs-over-pic">
+          <div className="hs-pic" dangerouslySetInnerHTML={html} />
+          <button type="button" className="hs-tap" style={{ bottom: `${100 * (1 - card.tap.to)}%` }} aria-label={card.tap.label} onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); card.tap.at(e.detail ? (e.clientX - box.left) / box.width : null); }} />
+        </div>
+      )}
+      {card.svg && !card.hits && !card.tap && <div className="hs-pic" onClick={touch} dangerouslySetInnerHTML={html} />}
       {card.svg && card.hits && (
         <div className="hs-over-pic">
           <div className="hs-pic" dangerouslySetInnerHTML={html} />

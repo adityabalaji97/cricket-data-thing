@@ -119,20 +119,23 @@ def build_recap_facts(scorecard: Dict[str, Any], db: Session) -> List[Dict[str, 
         if low <= 0.3:
             _fact(facts, "comeback", f"{winner} won from as low as {_pct(low)} win probability.", (0.5 - low) * 100)
 
-    # Which phase decided it: the biggest gap in batting Impact between the two innings.
+    # Where the winners pulled away: the biggest gap in batting Impact between the two innings.
     innings_primer = primer.get("innings") or []
     if len(innings_primer) == 2:
         phases = (("powerplay", 1, 6), ("middle overs", 7, 15), ("death overs", 16, 20))
         gaps = []
         for label, lo, hi in phases:
+            if any(sum(lo <= o["over"] <= hi for o in inn.get("by_over") or []) < hi - lo for inn in innings_primer):
+                continue  # one side hardly batted then: a chase that ended early won nothing there
             vals = [sum(o["impact"] for o in inn.get("by_over") or [] if lo <= o["over"] <= hi) for inn in innings_primer]
             gaps.append((vals[0] - vals[1], label, vals))
-        gap, label, vals = max(gaps, key=lambda g: abs(g[0]))
+        # Only the winners' own best phase explains a win; "decided it" would claim more than that.
+        gaps = [g for g in gaps if winner and innings_primer[0 if g[0] > 0 else 1]["team"] == winner]
+        gap, label, vals = max(gaps, key=lambda g: abs(g[0]), default=(0, "", [0, 0]))
         if abs(gap) >= 10:
             better, worse = (innings_primer[0], innings_primer[1]) if gap > 0 else (innings_primer[1], innings_primer[0])
             b_val, w_val = (vals[0], vals[1]) if gap > 0 else (vals[1], vals[0])
-            _fact(facts, "phase_swing", f"The {label} decided it: {better['team']} batted {abs(gap):.0f} runs better than "
-                  f"{worse['team']} there by Impact ({b_val:+.0f} v {w_val:+.0f}).", gap)
+            _fact(facts, "phase_swing", f"{better['team']} batted {abs(gap):.0f} runs better than {worse['team']} in the {label} by Impact ({b_val:+.0f} v {w_val:+.0f}).", gap)
 
     result = match.get("result_text")
     if result:
