@@ -133,11 +133,21 @@ def _build_scorecard(match_id: str, min_balls: int, db: Session) -> Dict[str, An
     elif data_source == "deliveries":
         warnings.append("Legacy deliveries data does not include wagon zone, line/length, shot, or control tracking.")
 
+    # What the result line may say, from the chase's last ball (rain targets, short games, the Hundred: services/match_words.py).
+    told = None
+    if fmt != "TEST" and use_details:
+        from services.match_words import last_balls, said, target_words
+
+        scores = [i["score"] for i in innings]
+        told = said(match, scores, last_balls(db, [match_id]).get(str(match_id)))
+        if told and len(scores) == 2:
+            scores[1]["target"] = told["target"]["runs"] if told["target"] else None
+
     summary = _build_summary(match, innings)
     summary["primer"] = _details_primer_series(match_id, innings, db) if use_details else None
 
     return {
-        "match": _format_match(match, innings),
+        "match": {**_format_match(match, innings), **({"result_text": told["result"], "chase_note": "; ".join(p for p in (target_words(told["target"], told["hundred"]), told["note"] and f"won {told['note']}") if p) or None} if told else {})},
         "summary": summary,
         "innings": innings,
         "meta": {

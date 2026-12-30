@@ -12,7 +12,7 @@ import { cssVariables } from './theme/hindsightDark';
 import { FormatProvider } from './context/FormatContext';
 
 // Publish the dark-theme tokens as CSS custom properties so stylesheets that cannot import JS
-// — matchScorecard.css in particular — can use var(--hs-*) instead of repeating hex literals.
+// — the pages in the older look — can use var(--hs-*) instead of repeating hex literals.
 Object.entries(cssVariables).forEach(([name, value]) => {
   document.documentElement.style.setProperty(name, value);
 });

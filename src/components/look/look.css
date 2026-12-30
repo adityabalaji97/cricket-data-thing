@@ -131,3 +131,8 @@ body[data-hs] .site-bar,body[data-hs] .MuiAppBar-root{box-shadow:30vw 0 0 #0a0c1
 .hs-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center;margin:10px -12px 0;padding:0 12px 4px;font-size:14px}.hs-chips span{flex:none;color:var(--lo)}.hs .hs-chips .hs-btn{min-height:36px;padding:0 12px;font-size:14px;white-space:nowrap;flex:none}
 .hs-like{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)}.hs .hs-like .hs-row{border:0;flex:1}.hs .hs-like .hs-btn{min-height:36px;padding:0 14px;font-size:14px}
 .hs .hs-jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.hs .hs-jump button{white-space:nowrap}
+/* A match's scores, under its result. */
+.hs-scores{max-width:620px;margin:8px 0 2px}.hs .hs-scores a{display:grid;grid-template-columns:minmax(0,1fr) auto 62px;gap:0 10px;align-items:center;min-height:38px;text-decoration:none;color:var(--ink);font-size:17px;font-weight:600;border-left:4px solid var(--p1);padding-left:10px;margin-bottom:4px}.hs .hs-scores a.p2{border-left-color:var(--p2)}
+.hs-scores b{font:var(--wt) calc(22px*var(--hs))/1 var(--fd)}.hs-scores small{font-size:13px;font-weight:400;color:var(--lo);text-align:right;white-space:nowrap}
+.hs .hs-tap{position:absolute;inset:0;border-radius:6px}
+.hs .hs-jump{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}

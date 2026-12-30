@@ -2215,3 +2215,21 @@ the player among the 150 with most balls. Prototyped, then reviewed by both advi
 - **Gone from the page:** the filters inside single cards (phase, one bowling type), the runs-v-par line of the start card, ranks
   for dots. Matchups and the query builder still answer those. `/player/{name}/summary` and `/cards` stay: the link preview,
   Instagram posts and card graphics use them.
+
+### 2026-12-30: T20 and ODI scorecards in the new look (Claude Code) (local, branch `scorecard-look`; not deployed)
+
+How did it go, and who did most? Then the scorecard, open on the page. The Test page's sibling, reviewed by both advisors.
+
+- **`GET /matches/{id}/page`** answers for any match: `kind: "test"` (`test_match_page.py`) or `"match"` (`services/match_page.py`).
+  `MatchPage.jsx` draws a Test itself or opens `OneDayPage.jsx`; pictures in `look/matchCards.js`. An over or a player opens
+  over the page (`?over=2-3`, `?player=`). Old `?screen=batting&innings=2` links land on the right card.
+- **One set of rules for result lines:** `services/match_words.py`, used by the page, `/scorecard` (shared links, card images) and the
+  scorecards list. The target and length come from the chase's last ball. It fixes about 1,000 targets, 300 margins and 300 "balls to
+  spare"; all 8,324 stored margins agree. When rain stops a chase the feed's last target is the par, so the margin is in runs.
+- **T20s (2015 on):** win chance by ball, swings named; players ranked by win chance added (the top one won the award in 52% of
+  5,545 matches), Impact beside it. **ODIs, the Hundred, older T20s:** both scores at the same ball, players by `above_match`.
+  The feed's ODI win chance isn't used: 94% of balls have none, and its even chases were won 65% of the time.
+- **The recap** (home page, shared links, card images) no longer says a phase "decided it": only the winners' own, where both batted.
+- **Gone:** `src/components/scorecard/`, with the written recap, top performers and the image buttons for the recap and win chance
+  (every picture shares itself now). `/recap` and `/scorecard` stay.
+- **Test page:** full names and 11px text in the batting and bowling rows.

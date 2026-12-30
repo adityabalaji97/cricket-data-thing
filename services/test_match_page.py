@@ -177,15 +177,15 @@ def sessions_of(balls: List[Dict[str, Any]], cost, side: str) -> List[Dict[str, 
     return done
 
 
-def splits_of(balls: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    """Each player's match split the ways the old scorecard did: pace and spin (hands, for a bowler), the ball's age, areas, line and
-    length. The feed's areas, lines and lengths only for MIN_GROUP_BALLS balls or more."""
+def splits_of(balls: List[Dict[str, Any]], part=lambda x: "new" if x["over"] % 80 < 20 else "old") -> Dict[str, Dict[str, Any]]:
+    """Each player's match split the ways the old scorecard did: pace and spin (hands, for a bowler), the ball's age (or a one-day match's
+    phases: services/match_page.py), areas, line and length. The feed's areas, lines and lengths only for MIN_GROUP_BALLS balls or more."""
     out: Dict[str, Dict[str, Any]] = {}
     empty = lambda: {"kind": defaultdict(lambda: [0, 0, 0]), "age": defaultdict(lambda: [0, 0, 0]), "zone": defaultdict(lambda: [0, 0]), "cell": defaultdict(lambda: [0, 0, 0]), "hand": defaultdict(int)}  # noqa: E731
     for x in balls:
         if x["wide"]:
             continue
-        age = "new" if x["over"] % 80 < 20 else "old"
+        age = part(x)
         kind = "pace" if (x["bowl_kind"] or "").startswith("pace") else "spin" if (x["bowl_kind"] or "").startswith("spin") else None
         zone = int(x["wagon_zone"] or 0)
         zone = 9 - zone if x["bat_hand"] == "LHB" and 1 <= zone <= 8 else zone

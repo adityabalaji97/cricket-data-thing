@@ -60,7 +60,7 @@ const SwapPage = lazyWithRetry(() => import('./components/fantasy/SwapPage'));
 const JoinPage = lazyWithRetry(() => import('./components/fantasy/JoinPage'));
 const PrivacyPage = lazyWithRetry(() => import('./components/account/PrivacyPage'));
 const FantasyPlanner = lazyWithRetry(() => import('./components/FantasyPlanner'));
-const MatchPage = lazyWithRetry(() => import('./components/pages/TestMatchPage')); // a Test's page, or the other formats' scorecard
+const MatchPage = lazyWithRetry(() => import('./components/pages/MatchPage'));
 
 // While a page's code loads: an empty screen of the page background, a full viewport tall, so the footer doesn't
 // flash up under the header and then drop away when the page arrives.

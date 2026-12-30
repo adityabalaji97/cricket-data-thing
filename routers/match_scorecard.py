@@ -31,6 +31,20 @@ def get_test_page(match_id: str, response: Response, db: Session = Depends(get_s
     return page
 
 
+@router.get("/{match_id}/page")
+def get_page(match_id: str, response: Response, db: Session = Depends(get_session)):
+    """Any match's page: a Test's (kind "test", services/test_match_page.py) or a T20's or an ODI's (kind "match", services/match_page.py)."""
+    from services import match_page, test_match_page
+
+    page = match_page.get_page(db, match_id)
+    kind = "match" if page else "test"
+    page = page or test_match_page.get_page(db, match_id)
+    if not page:
+        raise HTTPException(status_code=404, detail="Not a match we have", headers={"Cache-Control": "public, max-age=300, s-maxage=3600"})
+    response.headers["Cache-Control"] = "public, max-age=120, s-maxage=600, stale-while-revalidate=3600"
+    return {"kind": kind, **page}
+
+
 @router.get("/{match_id}/recap")
 def get_match_recap(match_id: str, db: Session = Depends(get_session)):
     """Headline and bullets explaining a finished men's T20 (Impact/WPA facts, ranked by Jev)."""

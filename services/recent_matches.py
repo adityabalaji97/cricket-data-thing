@@ -373,12 +373,20 @@ def _score_summaries_for_rows(db, rows: List[Any]) -> Dict[str, Dict[str, Any]]:
 
     summaries: Dict[str, Dict[str, Any]] = {}
     row_by_id = {row.id: row for row in rows}
+    from services.match_words import last_balls, said
+
+    last = last_balls(db, details_ids)
     for match_id, scores in by_match.items():
         scores.sort(key=lambda item: item["innings"])
         row = row_by_id.get(match_id)
+        told = said({"winner": next((x["team"] for x in scores if _same_team(x["team"], row.winner)), row.winner), "outcome": getattr(row, "outcome", None), "competition": row.competition,
+                     "format": getattr(row, "format", None)}, scores, last.get(match_id)) if row else None
+        won = told and told["winner"] and next((x["team"] for x in scores if x["team"] == told["winner"]), None)
+        if won and told["result"].startswith(won):  # the list calls sides by its own names
+            told["result"] = _winner_display(won) + told["result"][len(won):]
         summaries[match_id] = {
             "innings_scores": scores,
-            "result_text": _result_text_from_summary(row, scores) if row else "Result unavailable",
+            "result_text": told["result"] if won else _result_text_from_summary(row, scores) if row else "Result unavailable",
         }
     return summaries
 
