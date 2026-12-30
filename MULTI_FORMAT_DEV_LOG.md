@@ -2189,7 +2189,7 @@ cricket advisors before and after the build. Usage behind it: 66 of 121 visitor 
 - `scripts/warm_previews.py` builds each fixture's page after the nightly load.
 - Data note: our overs count from 0. A powerplay is `over < 6`.
 
-### 2026-12-30: Test previews: last night's position, and dots for few Tests (Claude Code) (local, branch `preview-day-two`; not deployed)
+### 2026-12-30: Test previews: last night's position, and dots for few Tests (Claude Code): LIVE 30 Dec
 
 - **During play** the preview opens with how Tests ended from about last night's position (before, only after stumps). The close comes
   from ESPN's match notes ("End Of Day: Australia - 233/4"), `test_days.last_close`; kept in memory, nothing stored. If a line is
