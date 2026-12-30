@@ -66,7 +66,7 @@ test('a Test opens on the day being played, and before it on the first', () => {
   const on = previewCards(DATA.mcg, { today: dayOf({ isLive: true, day: 5, stumps: false }) }); expect(on[0].id).toBe('day');
   expect(on[0].views.map((v) => v.name)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Today']); expect(on[0].start).toBe(4);
   expect(on[0].views[4].title).toBe('Day 5: 85 to 205 runs, 4 to 7 wickets'); expect(on[0].views[4].sample).toBe('25 Tests in Australia that reached day 5, 2016–26');
-  expect(on[0].views[4].svg).toContain('18 won'); expect(on[0].views[0].sample).toContain('10 Tests here');
+  expect(on[0].views[4].svg).toContain('18 had a winner'); expect(on[0].views[0].sample).toContain('10 Tests here');
   const later = previewCards(DATA.test); expect(later.slice(0, 2).map((c) => c.id)).toEqual(['expect', 'day']); expect(later[1].start).toBe(0);
   const stand = { title: 'Australia are 195 ahead with 1 wicket left: 12 of 20 sides won from about there', sample: '20 Tests', payload: { rows: [{ name: 'Won', value: 12 }, { name: 'Lost', value: 5 }, { name: 'Drew', value: 3 }] } };
   const stumps = previewCards(DATA.mcg, { today: dayOf({ isLive: true, day: 4, stumps: true }), stand }); expect(stumps.slice(0, 2).map((c) => c.id)).toEqual(['stand', 'day']); expect(stumps[0].title).toBe('Australia are 195 ahead with 1 wicket left');
