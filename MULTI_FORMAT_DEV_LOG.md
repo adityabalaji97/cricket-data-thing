@@ -2265,7 +2265,7 @@ for the picture only (rankings, team table, who did most, par). Cautions and ran
   and a typed opinion would become our headline. "Best" isn't said: WPA over all T20s ignores the strength of the opposition.
 - An open share picture picks up the "usual" figures when they arrive; "thin line: luck" shows only where the line is drawn.
 
-### 2026-12-31: The home page and the site's two bars in the new look (Claude Code) (NOT LIVE)
+### 2026-12-31: The home page and the site's two bars in the new look (Claude Code) (LIVE)
 Four parts: the ask box, the day's picture, the next matches, the recent games. Both advisors reviewed it before the prototype and twice after.
 - **One call** (`GET /home-page`, `services/home_page.py`; its docstring has the rules): a comeback or one player's win from the last three days
   leads for one day (`app_meta.home_led` remembers), unless a much bigger match is still to start today; else the biggest match still to start on the next day that has one; else the biggest recent
