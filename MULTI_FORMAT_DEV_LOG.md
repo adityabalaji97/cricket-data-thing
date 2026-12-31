@@ -2236,7 +2236,7 @@ How did it go, and who did most? Then the scorecard, open on the page. The Test 
   (every picture shares itself now). `/recap` and `/scorecard` stay.
 - **Test page:** full names and 11px text in the batting and bowling rows.
 
-### 2026-12-31: The query builder in the new look (Claude Code) (local, branch `query-look`; not deployed)
+### 2026-12-31: The query builder in the new look (Claude Code) (LIVE)
 
 Ask about any ball and get an answer you can trust. The logic, the API and old links stay; the page, the pictures and the claims are new.
 Both advisors reviewed it before the prototype and after.
