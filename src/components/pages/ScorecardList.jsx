@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
-import { Icon, LookSwitch } from '../look/Card';
+import { Icon } from '../look/Card';
 import { ordinal } from '../look/kit';
 import WhoSheet from '../look/WhoSheet';
 import { chanceLine, comeback, percent, runBars } from '../look/matchRow';
@@ -52,7 +52,7 @@ export const Match = ({ m, showComp }) => {
 };
 
 const ScorecardList = () => {
-  const { search } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook();
+  const { search } = useLocation(); const navigate = useNavigate(); const [look] = useLook();
   const f = useMemo(() => { const p = new URLSearchParams(search); const o = Object.fromEntries(KEYS.map((k) => [k, p.get(k) || ''])); return o; }, [search]);
   const [leagues, setLeagues] = useState([]); const [list, setList] = useState(null); const [state, setState] = useState('loading'); const [finding, setFinding] = useState(null);
   const heading = headingOf(f); const winModel = !['ODI', 'Test'].includes(f.competition); const sort = winModel ? f.sort : '';
@@ -82,7 +82,6 @@ const ScorecardList = () => {
           <h1>{heading}</h1>
           <div>
             <button type="button" className="hs-icon" aria-label="Find a side" onClick={() => setFinding('team')}><Icon d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L21 21" /></button>
-            <LookSwitch look={look} flip={flip} />
             <ShareButton variant="icon" kind="scorecards" title={`${heading} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>

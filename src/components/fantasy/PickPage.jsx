@@ -347,7 +347,7 @@ const PickPage = () => {
       <Typography sx={{ mt: { xs: 2, md: 1 }, fontSize: 14, lineHeight: 1.45, color: colors.textLo }}>
         Impact is the runs a player added or saved for his side. A higher price means we expect more from him in 2027. At most five players from one country.{moving ? ' You get 3 more transfers each month and can hold 6.' : ''}
       </Typography>
-      <Box ref={listTop} sx={{ position: 'sticky', top: phone ? 52 : 0, zIndex: 2, bgcolor: colors.bg, mt: 1, pt: 0.5, scrollMarginTop: phone ? '52px' : 0 }}>
+      <Box ref={listTop} sx={{ position: 'sticky', top: 52, zIndex: 2, bgcolor: colors.bg, mt: 1, pt: 0.5, scrollMarginTop: '52px' }}>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
           <InputBase value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); setNote(''); setDropped(null); }} placeholder="Find a player or country" type="search"
             inputProps={{ 'aria-label': 'Find a player or country' }} sx={{ flex: 1, minWidth: 0, minHeight: 44, px: 1.5, borderRadius: '10px', bgcolor: colors.surface3, color: colors.textHi, fontSize: 16 }} />

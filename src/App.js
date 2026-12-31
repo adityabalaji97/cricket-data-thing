@@ -1,22 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import {
   Container,
   Box,
   Typography,
-  IconButton,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
-import CloseIcon from '@mui/icons-material/Close';
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
-import LandingPage from './components/LandingPage';
-import SearchBar from './components/search/SearchBar';
-import MobileBottomNav, { MobileNavSpacer } from './components/nav/MobileBottomNav';
-import { colors as hsColors, fonts as hsFonts } from './theme/hindsightDark';
-
-import { getPageTitleForPath } from './navItems';
-import ExploreMenu, { ExploreButton } from './components/nav/ExploreMenu';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
+import HomePage from './components/home/HomePage';
+import SiteBar, { hasBothLooks } from './components/nav/SiteBar';
+import { MOBILE_NAV_HEIGHT } from './components/nav/navMetrics';
 import { MensT20Scope, useFormat } from './context/FormatContext';
 import { pageViewKey, trackPageView } from './utils/analytics';
 import lazyWithRetry from './utils/lazyWithRetry';
@@ -93,13 +86,13 @@ const KeepQueryRedirect = ({ to }) => {
   return <Navigate to={`${to}${search}`} replace />;
 };
 
+// Room under a page's last row for the phone's fixed bar.
+const BarSpacer = () => <Box sx={{ display: { md: 'none' }, height: `calc(${MOBILE_NAV_HEIGHT + 12}px + env(safe-area-inset-bottom, 0px))` }} />;
+
 const AppContent = () => {
-  const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  // Phone + small tablet: compact header and bottom nav. The 15-tab strip does not fit below md.
-  const isCompactNav = useMediaQuery(theme.breakpoints.down('md'));
   const { active: activeFormat, selectFormat } = useFormat();
 
   // One page_view per route change (query-string changes on the same page count too: a
@@ -130,34 +123,13 @@ const AppContent = () => {
     return searchParams.get(param);
   };
   
-  const [searchExpanded, setSearchExpanded] = useState(false);
-  const [exploreOpen, setExploreOpen] = useState(false);
-
   const isQueryRoute = location.pathname === '/query';
   // A ground with no teams is the venue page (TEAM_VENUE_PLAN.md G2); two teams make it the match preview.
   const venueOnly = location.pathname === '/venue' && Boolean(getQueryParam('venue'))
     && !getQueryParam('team1') && !getQueryParam('team2');
 
-  // Handle header search selection
-  const handleHeaderSearchSelect = (item) => {
-    setSearchExpanded(false);
-    if (item.type === 'player') {
-      navigate(`/search?q=${encodeURIComponent(item.name)}`);
-    } else if (item.type === 'team') {
-      navigate(`/team?team=${encodeURIComponent(item.name)}&autoload=true`);
-    } else if (item.type === 'venue') {
-      navigate(`/venue?venue=${encodeURIComponent(item.name)}&autoload=true`);
-    }
-  };
-
-
-  // Create page title based on current tab
-  const getPageTitle = () => {
-    if (venueOnly) return 'Venue';
-    return getPageTitleForPath(location.pathname);
-  };
-
-  const showBottomNav = isCompactNav && !location.pathname.startsWith('/wrapped');
+  // Wrapped is a full-screen story with its own chrome.
+  const bars = !location.pathname.startsWith('/wrapped');
 
   // Instagram slides (src/components/ig/IgSlide.jsx): the slide alone, no site chrome, for the renderer to screenshot.
   if (location.pathname.startsWith('/ig/')) {
@@ -173,175 +145,22 @@ const AppContent = () => {
     );
   }
 
-  if (location.pathname === '/') {
-    return (
-      <>
-        <LandingPage />
-        {showBottomNav && (
-          <>
-            <MobileNavSpacer />
-            <MobileBottomNav />
-          </>
-        )}
-      </>
-    );
-  }
+  if (location.pathname === '/') return <><SiteBar /><HomePage /><BarSpacer /></>;
 
   return (
+    <>
+    {bars && <SiteBar />}
     <Container
       maxWidth={isQueryRoute ? false : "xl"}
       sx={{
         px: { xs: isQueryRoute ? 0 : 1, sm: isQueryRoute ? 0 : 2, md: isQueryRoute ? 0 : 3 },
         minHeight: isQueryRoute ? '100vh' : 'auto',
+        pt: hasBothLooks(location.pathname) ? { xs: 0, md: 1 } : { xs: 1.5, md: 3 },
       }}
     >
-      {/* Wrapped is a full-screen story with its own chrome. */}
-      {!location.pathname.startsWith('/wrapped') && (
-      <Box className="site-bar" sx={{
-        borderBottom: 1,
-        borderColor: 'divider',
-        mb: isQueryRoute ? 0 : { xs: 1.5, md: 3 },
-        px: isQueryRoute ? { xs: 1.5, md: 3 } : 0,
-        bgcolor: 'background.default',
-        display: 'flex',
-        alignItems: 'center',
-        flexDirection: 'row',
-        flexWrap: 'nowrap',
-        // Sticky on phones so search and the page title stay in reach while scrolling.
-        position: isCompactNav ? 'sticky' : 'relative',
-        top: 0,
-        zIndex: (t) => t.zIndex.appBar,
-        minHeight: isCompactNav ? 52 : undefined,
-      }}>
-        {/* Expandable Search Bar Overlay */}
-        {searchExpanded && (
-          <Box
-            sx={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              bgcolor: 'background.paper',
-              zIndex: 1200,
-              display: 'flex',
-              alignItems: 'center',
-              px: 1,
-              gap: 1
-            }}
-          >
-            <Box sx={{ flexGrow: 1 }}>
-              <SearchBar
-                onSelect={handleHeaderSearchSelect}
-                onFallback={(term) => {
-                  setSearchExpanded(false);
-                  navigate(`/query?nl=${encodeURIComponent(term)}`);
-                }}
-                placeholder="Search players, teams, venues..."
-                variant="dark"
-                dense
-                autoFocus
-              />
-            </Box>
-            <IconButton
-              onClick={() => setSearchExpanded(false)}
-              size="small"
-              aria-label="close search"
-              sx={{ color: 'text.secondary' }}
-            >
-              <CloseIcon />
-            </IconButton>
-          </Box>
-        )}
-
-        {isCompactNav ? (
-          <>
-            <Box
-              component={Link}
-              to="/"
-              aria-label="Hindsight home"
-              sx={{ display: 'flex', alignItems: 'center', p: 1, ml: 0.5 }}
-            >
-              <Box component="img" src="/cricket-icon.svg" alt="" sx={{ width: 26, height: 26 }} />
-            </Box>
-            <Typography
-              component="h1"
-              sx={{
-                ml: 0.5,
-                flexGrow: 1,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                fontFamily: hsFonts.display,
-                fontWeight: 700,
-                fontSize: 18,
-                color: hsColors.textHi,
-              }}
-            >
-              {getPageTitle()}
-            </Typography>
-            <IconButton
-              onClick={() => setSearchExpanded(true)}
-              aria-label="search"
-              sx={{ color: 'text.secondary', width: 44, height: 44, mr: 0.5 }}
-            >
-              <SearchIcon />
-            </IconButton>
-          </>
-        ) : (
-          <>
-            {/* Desktop: logo, page title, search and the Explore menu (every page, grouped).
-                The old tab strip had outgrown the width and scrolled sideways. */}
-            <Box
-              component={Link}
-              to="/"
-              aria-label="Hindsight home"
-              sx={{ display: 'flex', alignItems: 'center', gap: 1, textDecoration: 'none', py: 1.5 }}
-            >
-              <Box component="img" src="/cricket-icon.svg" alt="" sx={{ width: 30, height: 30 }} />
-              <Typography sx={{ fontFamily: hsFonts.display, fontWeight: 700, fontSize: 20, color: hsColors.textHi }}>
-                Hindsight
-              </Typography>
-            </Box>
-            <Typography
-              component="h1"
-              sx={{
-                ml: 2,
-                pl: 2,
-                borderLeft: `1px solid ${hsColors.borderStrong}`,
-                flexGrow: 1,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                fontFamily: hsFonts.display,
-                fontWeight: 600,
-                fontSize: 18,
-                color: hsColors.textMed,
-              }}
-            >
-              {getPageTitle()}
-            </Typography>
-            <Box sx={{ ml: 1, display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
-              <IconButton
-                onClick={() => setSearchExpanded(true)}
-                sx={{ color: 'text.secondary', width: 42, height: 42 }}
-                aria-label="search"
-              >
-                <SearchIcon />
-              </IconButton>
-              <ExploreButton onClick={() => setExploreOpen(true)} />
-            </Box>
-          </>
-        )}
-      </Box>
-      )}
-
-      {!isCompactNav && <ExploreMenu open={exploreOpen} onClose={() => setExploreOpen(false)} />}
-
       <ChunkErrorBoundary resetKey={location.pathname}>
       <React.Suspense fallback={<RouteFallback />}>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
         <Route path="/player" element={<PlayerPage />} />
         <Route path="/bowler" element={<BowlerRedirect />} />
         {/* The menu overhaul (5 Nov 2026): retired pages redirect to what replaced them. */}
@@ -429,13 +248,9 @@ const AppContent = () => {
           </Typography>
         </Box>
       )}
-      {showBottomNav && (
-        <>
-          <MobileNavSpacer />
-          <MobileBottomNav />
-        </>
-      )}
+      {bars && <BarSpacer />}
     </Container>
+    </>
   );
 };
 

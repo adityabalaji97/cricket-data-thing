@@ -110,7 +110,7 @@ const Price = ({ p }) => (
 );
 
 const SetHeader = ({ s, shown }) => (
-  <Box id={`set-${s.code}`} sx={{ position: 'sticky', top: { xs: 53, md: 0 }, zIndex: 2, bgcolor: colors.bg, pt: 1.5, pb: 0.75, scrollMarginTop: { xs: 60, md: 8 },
+  <Box id={`set-${s.code}`} sx={{ position: 'sticky', top: 53, zIndex: 2, bgcolor: colors.bg, pt: 1.5, pb: 0.75, scrollMarginTop: '60px',
     borderBottom: `1px solid ${colors.borderStrong}`, display: 'flex', alignItems: 'baseline', gap: 1 }}>
     <Box sx={{ ...mono, fontSize: 11.5, color: colors.accent,  }}>{s.code}</Box>
     <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 16, color: colors.textHi, flex: 1, minWidth: 0 }}>{s.label}</Box>

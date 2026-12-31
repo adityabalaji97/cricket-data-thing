@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import Card, { Icon, LookSwitch } from '../look/Card';
+import Card, { Icon } from '../look/Card';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
 import WhoSheet from '../look/WhoSheet';
@@ -24,7 +24,7 @@ export const compOf = (search) => {
 };
 
 const TeamList = () => {
-  const { search } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook(); const [sharing, setSharing] = useState(null); const [finding, setFinding] = useState(false);
+  const { search } = useLocation(); const navigate = useNavigate(); const [look] = useLook(); const [sharing, setSharing] = useState(null); const [finding, setFinding] = useState(false);
   const comp = compOf(search); const { status, data } = usePageData('/team-table', `in=${encodeURIComponent(comp)}`); const ready = status === 'ready' && data.in === comp;
   const cards = useMemo(() => (ready ? teamTableCards(data) : []), [ready, data]); const word = COMPS.find((c) => c[0] === comp)[1];
   const to = (v) => navigate({ search: `?in=${encodeURIComponent(v)}` }, { replace: true });
@@ -36,7 +36,6 @@ const TeamList = () => {
           <h1>Who’s best in {word}?</h1>
           <div>
             <button type="button" className="hs-icon" aria-label="Find any side" onClick={() => setFinding(true)}><Icon d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L21 21" /></button>
-            <LookSwitch look={look} flip={flip} />
             <ShareButton variant="icon" kind="teams" title={`The sides in ${word} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>

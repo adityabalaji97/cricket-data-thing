@@ -7,7 +7,7 @@ import { matchupHref, matchupOfQuery } from '../../utils/matchupLinks';
 import { parseUrlParams } from '../../utils/urlParamParser';
 import { track } from '../../utils/analytics';
 import { playerHref } from '../common/PlayerLink';
-import Card, { Icon, LookSwitch } from '../look/Card';
+import Card, { Icon } from '../look/Card';
 import { queryCard } from '../look/queryCards';
 import ShareSheet from '../look/ShareSheet';
 import { useLook } from '../look/useLook';
@@ -83,7 +83,7 @@ export const linkSlug = (search) => {
 };
 
 const QueryPage = () => {
-  const [look, flip] = useLook();
+  const [look] = useLook();
   const location = useLocation();
   const navigate = useNavigate();
   const { formats, loading: formatsLoading, active, selectFormat, formatParams } = useFormat();
@@ -350,11 +350,11 @@ const QueryPage = () => {
 
   return (
     <div className="hs" data-look={look}><div className="hs-page hs-query">
-      {empty && <div className="hs-top"><h1>Ask about any ball</h1></div>}
+      {empty ? <div className="hs-top"><h1>Ask about any ball</h1></div> : <h1 className="hs-unseen">Query builder</h1>}
       <div className="hs-askrow"><form className="hs-askbox" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
         <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Ask a question" placeholder="Kohli v spin in the IPL" enterKeyHint="search" />
         <button type="submit" className="hs-icon" aria-label="Ask" disabled={Boolean(parsing)}><Icon d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L21 21" /></button>
-      </form><LookSwitch look={look} flip={flip} /></div>
+      </form></div>
       <div className="hs-set">
         <select className="hs-word" aria-label="Format" value={fmt} onChange={(e) => setFmt(e.target.value)}>{shownFormats.map((f) => <option key={f} value={f}>{PAGE_FORMATS[f] === 'All' ? 'All formats' : `${PAGE_FORMATS[f]}s`}</option>)}</select>
         <select className="hs-word" aria-label="Dates" value={preset} onChange={(e) => setDates(e.target.value)}>{presets.map(([l]) => <option key={l} value={l}>{l.toLowerCase()}</option>)}<option value="custom">{preset === 'custom' ? chips.find((c) => c.key === 'dates')?.label : 'choose dates'}</option></select>

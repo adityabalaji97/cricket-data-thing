@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchTestDay, fetchUpcomingMatches, localStart, routePreview } from '../../data/iplSchedule';
-import Card, { LookSwitch } from '../look/Card';
+import Card from '../look/Card';
 import { chanceLine } from '../look/matchRow';
 import { MOVED, PARTS, dayOf, place, previewCards, sidesOf } from '../look/previewCards';
 import ShareSheet from '../look/ShareSheet';
@@ -91,7 +91,7 @@ const Men = ({ men, fmt }) => (
 );
 
 const Preview = ({ ask }) => {
-  const { hash } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook();
+  const { hash } = useLocation(); const navigate = useNavigate(); const [look] = useLook();
   const [picking, setPicking] = useState(false); const [sharing, setSharing] = useState(null); const [at, setAt] = useState('expect'); const [fixture, setFixture] = useState(undefined); const [stand, setStand] = useState(null); // undefined: still asking
   const query = `${new URLSearchParams({ venue: ask.venue, team1: ask.team1, team2: ask.team2, ...(ask.scope === 'all' ? { scope: 'all' } : {}), ...(ask.light ? { light: ask.light } : {}) })}&${windowQuery(ask.win)}`;
   const page = usePageData('/preview-page', query); const test = ask.win.fmt === 'TEST';
@@ -135,7 +135,6 @@ const Preview = ({ ask }) => {
         <div className="hs-top">
           <h1 className="hs-q">{name(names[0], 'p1')} v {name(names[1], 'p2')} at {name(ground)}</h1>
           <div>
-            <LookSwitch look={look} flip={flip} />
             <ShareButton variant="icon" kind="preview" title={`${names[0]} v ${names[1]} at ${ground} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>
@@ -166,10 +165,10 @@ const Preview = ({ ask }) => {
 };
 
 const Which = () => {
-  const [look, flip] = useLook(); useEffect(() => { document.title = 'Match previews · Hindsight'; }, []);
+  const [look] = useLook(); useEffect(() => { document.title = 'Match previews · Hindsight'; }, []);
   return (
     <div className="hs" data-look={look}><div className="hs-page">
-      <div className="hs-top"><h1>Which match?</h1><div><LookSwitch look={look} flip={flip} /></div></div>
+      <div className="hs-top"><h1>Which match?</h1></div>
       <div className="hs-rows"><Choose look={look} /></div>
     </div></div>
   );

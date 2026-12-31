@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 const KEY = 'hs-look';
 const FONTS = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Instrument+Sans:wght@400;500;600&family=Big+Shoulders+Display:wght@800&display=swap';
@@ -15,26 +15,30 @@ export const loadLookFonts = () => {
 
 export const lookColour = (look) => BACK[look];
 
+// One look for the whole screen: the switch is in the top bar and the pages follow it.
+let current = null; const ears = new Set();
+const now = () => { if (!current) current = readLook(); return current; };
+const listen = (f) => { ears.add(f); return () => ears.delete(f); };
+export const flipLook = () => {
+  current = now() === 'night' ? 'book' : 'night';
+  try { window.localStorage.setItem(KEY, current); } catch { /* private window: the switch still works for this visit */ }
+  ears.forEach((f) => f());
+};
+export const useLookNow = () => useSyncExternalStore(listen, now);
+
 /**
- * Scorebook ('book', light) or Floodlit ('night', dark), kept on this device. Dark until someone switches, because the
- * pages around it are still dark; once every page has both looks this can follow the phone's own setting.
+ * Scorebook ('book', light) or Floodlit ('night', dark), kept on this device. Dark until someone switches, because some
+ * pages are still dark only; once every page has both looks this can follow the phone's own setting.
  */
 export const useLook = () => {
-  const [look, setLook] = useState(readLook);
-  const flip = useCallback(() => {
-    setLook((was) => {
-      const now = was === 'night' ? 'book' : 'night';
-      try { window.localStorage.setItem(KEY, now); } catch { /* private window: the switch still works for this visit */ }
-      return now;
-    });
-  }, []);
+  const look = useLookNow();
   useEffect(loadLookFonts, []);
   // The page colour runs to the edges of the screen, and goes back when the page is left.
   useEffect(() => {
     const was = [document.documentElement.style.backgroundColor, document.body.style.backgroundColor];
     document.documentElement.style.backgroundColor = BACK[look]; document.body.style.backgroundColor = BACK[look];
-    document.body.dataset.hs = look;
+    document.body.dataset.hs = look; document.documentElement.classList.remove('look', 'book'); // index.html's first paint
     return () => { delete document.body.dataset.hs; [document.documentElement.style.backgroundColor, document.body.style.backgroundColor] = was; };
   }, [look]);
-  return [look, flip];
+  return [look];
 };

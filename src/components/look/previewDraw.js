@@ -55,9 +55,9 @@ export const split = (y, name, cells) => {
 export const record = (y, name, r, c) => (r.n ? split(y, name, [{ n: r.won, word: 'won', c, o: 1 }, { n: r.drew, word: 'drew', c: 'ring', o: 0.75 }, { n: r.lost, word: 'lost', c, o: 0.32 }]) : head(y, name, 'none'));
 /** The same, thin, for a side's latest games. */
 export const lately = (y, name, r, c) => {
-  let x = 128;
+  let x = 160;
   return text(0, y + 9, name) + [['won', c, 1], ['drew', 'ring', 0.75], ['lost', c, 0.32]].filter(([k]) => r[k]).map(([k, colour, o]) => {
-    const w = r[k] / r.n * 196; const at = x; x += w; return `<rect x="${f1(at)}" y="${y}" width="${f1(w - 2)}" height="10" rx="3" fill="var(--${colour})" opacity="${o}"/>`;
+    const w = r[k] / r.n * 164; const at = x; x += w; return `<rect x="${f1(at)}" y="${y}" width="${f1(w - 2)}" height="10" rx="3" fill="var(--${colour})" opacity="${o}"/>`;
   }).join('') + text(380, y + 9, [r.won, ...(r.drew ? [r.drew] : []), r.lost].join('–'), `${end} ${INK}`);
 };
 

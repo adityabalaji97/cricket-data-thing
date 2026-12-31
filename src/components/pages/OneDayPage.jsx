@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import Card, { LookSwitch } from '../look/Card';
+import Card from '../look/Card';
 import FitSheet from '../look/FitSheet';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
@@ -17,7 +17,7 @@ const day = (iso) => { const d = new Date(`${iso}T00:00:00`); return `${d.getDat
 
 const OneDayPage = ({ d }) => {
   const { matchId } = useParams(); const { search } = useLocation(); const navigate = useNavigate(); const [role, setRole] = useState(null);
-  const [look, flip] = useLook(); const [sharing, setSharing] = useState(null); const [at, setAt] = useState('went');
+  const [look] = useLook(); const [sharing, setSharing] = useState(null); const [at, setAt] = useState('went');
   const q = useMemo(() => new URLSearchParams(search), [search]);
   const open = useCallback((k, v) => navigate({ search: v ? `?${new URLSearchParams({ [k]: v })}` : '' }), [navigate]);
   const close = useCallback(() => open(), [open]);
@@ -41,7 +41,7 @@ const OneDayPage = ({ d }) => {
       <div className="hs-page">
         <div className="hs-top">
           <h1>{plain(d.result)}</h1>
-          <div><LookSwitch look={look} flip={flip} /><ShareButton variant="icon" kind="scorecard" title={`${title} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} /></div>
+          <div><ShareButton variant="icon" kind="scorecard" title={`${title} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} /></div>
         </div>
         <div className="hs-scores">{d.innings.map((i) => <Link key={i.n} className={side(d, i.team)} to={`/team?team=${encodeURIComponent(i.team)}${fmt === 'ODI' ? '&format=ODI' : ''}`}><span>{plain(i.team)}</span><b>{score(i)}</b><small>{length(d, i)}</small></Link>)}</div>
         <div className="hs-ask">{d.competition || fmt}, <Link to={`/venue?venue=${encodeURIComponent(d.venue)}${slug}`}>{d.venue.split(',')[0]}</Link>, <span style={{ whiteSpace: 'nowrap' }}>{day(d.date)}</span><small>{small}{small && '.'}{d.best ? ` Player of the match: ${d.best}.` : ''}</small></div>

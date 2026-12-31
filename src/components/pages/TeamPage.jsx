@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
 import { rememberEntity } from '../../utils/recentEntities';
-import Card, { LookSwitch } from '../look/Card';
+import Card from '../look/Card';
 import FitSheet from '../look/FitSheet';
 import ShareSheet from '../look/ShareSheet';
 import SlotSheet from '../look/SlotSheet';
@@ -32,7 +32,7 @@ export const TeamPicker = TeamList;
 const TeamPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [look, flip] = useLook();
+  const [look] = useLook();
   const q = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const team = q.get('team');
   const win = useMemo(() => readWindow(location.search, WITH_TESTS), [location.search]);
@@ -98,7 +98,6 @@ const TeamPage = () => {
         <div className="hs-top">
           <h1>{name}</h1>
           <div>
-            <LookSwitch look={look} flip={flip} />
             <ShareButton variant="icon" kind="team" title={`${name} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>
