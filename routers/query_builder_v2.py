@@ -212,6 +212,7 @@ def query_deliveries(
     gender: Literal["male", "female"] = Query(
         default="male", description="Men's or women's cricket"
     ),
+    usual: bool = Query(default=False, include_in_schema=False, description="What the others do under the same filters (services/usual.py), not the rows"),
     nl_ref: Optional[str] = Query(
         default=None, max_length=32, include_in_schema=False,
         description="log_ref from /nl2query/parse: records this run's outcome on that question's log row",
@@ -281,8 +282,7 @@ def query_deliveries(
             if err:
                 raise HTTPException(status_code=422, detail=err)
 
-        result = run_deliveries_query(
-            db,
+        params = dict(
             venue=venue,
             start_date=start_date,
             end_date=end_date,
@@ -337,6 +337,15 @@ def query_deliveries(
             partnership_players=partnership_players,
             **({"rank_by": rank_by, "rank_order": rank_order, **({"finished": True} if finished else {})} if rank_by else {}),
         )
+        if usual:
+            from services.page_builds import PageBuilding
+            from services.usual import get as what_is_usual
+
+            try:
+                return what_is_usual(db, params)
+            except PageBuilding:
+                raise HTTPException(status_code=503, detail="Working out the usual; ask again in a few seconds", headers={"Retry-After": "4"})
+        result = run_deliveries_query(db, **params)
         # Licensed tracking columns in aggregate only (services/tracking_guard.py).
         result = dict(result)
         meta = dict(result.get("metadata") or {})

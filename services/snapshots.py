@@ -40,7 +40,7 @@ QUERY_PARAMS = {
     "shot_family", "partnership_players", "rank_by", "rank_order", "finished",
 }
 # On GET /query/deliveries, but not part of what a chart shows: paging, bookkeeping and old aliases.
-NOT_CARRIED = ("limit", "offset", "show_summary_rows", "striker_batter_type", "non_striker_batter_type", "nl_ref")
+NOT_CARRIED = ("usual", "limit", "offset", "show_summary_rows", "striker_batter_type", "non_striker_batter_type", "nl_ref")
 PRESENTATION = {"sort_by", "sort_descending", "limit", "chart", "chart_metric", "scatter_x", "scatter_y",
                 "highlight", "title", "min_coverage"}
 LIST_PARAMS = {"leagues", "teams", "batting_teams", "bowling_teams", "players", "batters", "bowlers",

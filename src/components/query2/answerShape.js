@@ -1,6 +1,6 @@
 import { BANDS, bandShares } from '../fielding/CatchMap';
 import { GROUP_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, conditionOrder, fieldersOf, isCatchMap, queryChips, valueWords } from './qbWords';
-import { COUNTS, forSide, lowerIsBetter, namedMeasure, isRanking, usualMeasure } from './rankBy';
+import { COUNTS, forSide, hasImpact, lowerIsBetter, namedMeasure, isRanking, usualMeasure } from './rankBy';
 import { getTeamAbbr } from '../../utils/teamAbbreviations';
 import { getMirroredZone } from '../../utils/wagonZones';
 
@@ -98,10 +98,22 @@ export const perspectiveOf = (filters, groupBy) => {
 };
 
 // A Test batter is judged on his average, and it's the one that compares across formats; a T20's strike rate stays.
-const measureFor = (perspective, groupBy, fmt) => {
-  if ((groupBy || []).some((g) => ['match_id', 'innings', 'match_date'].includes(g))) return 'runs';
+const measureFor = (perspective, groupBy, fmt, f = {}) => {
+  // A ground on its own is known by its totals.
+  if (f.venue && !(groupBy || []).length && !['batters', 'bowlers', 'players', 'batting_teams', 'bowling_teams', 'teams', 'line', 'length', 'bowl_kind', 'bowl_style'].some((k) => (f[k] || []).length) && f.over_min == null && f.over_max == null) return 'runs_per_innings';
+  if ((groupBy || []).some((g) => ['match_id', 'match_date'].includes(g))) return 'runs';
+  if ((groupBy || []).join() === 'innings' && f.venue && !(f.batters || []).length && !(f.bowlers || []).length) return 'runs_per_innings'; // first innings against second: a total means nothing added up
   if (perspective !== 'bowl' && ['TEST', 'ALL'].includes(fmt)) return 'average';
+  if (perspective === 'bowl' && fmt === 'TEST') return 'average';
   return perspective === 'bowl' ? 'economy' : 'strike_rate';
+};
+
+/** A T20 split (phase, type, year) leads with Impact, where nearly all its balls have one; where on the pitch or the field is read by scoring. */
+const splitImpact = (g, rows, filters, fmt, persp) => {
+  if (rows.some((r) => r.metrics_perspective && r.metrics_perspective !== (persp === 'bowl' ? 'bowling' : 'batting'))) return null; // its sign would be the other side's
+  if (!g.length || !hasImpact(filters, fmt) || g.some((k) => ['line', 'length', 'wagon_zone', 'shot', 'dismissal', 'control', 'match_id', 'innings', 'match_date'].includes(k))) return null;
+  const [all, have] = rows.reduce(([a, b], r) => [a + r.balls, b + (r.metric_balls || 0)], [0, 0]);
+  return rows.length > 1 && have > 0.9 * all ? 'impact_per_100' : null;
 };
 
 /** A row's label from its group-by values, in plain words. */
@@ -110,7 +122,7 @@ export const rowLabel = (row, groupBy) => (groupBy || [])
     const v = row[g];
     if (g === 'line') return LINE_WORDS[v] || v;
     if (g === 'length') return LENGTH_WORDS[v] || v;
-    if (['bowl_kind', 'phase', 'wagon_zone', 'shot', 'bat_hand', 'innings', 'format', 'home_away', 'in_sena', 'opponent_strength', 'ball_colour', 'lead', 'test_day', 'test_session', 'required_rate',
+    if (['bowl_kind', 'bowl_style', 'phase', 'wagon_zone', 'shot', 'bat_hand', 'innings', 'format', 'home_away', 'in_sena', 'opponent_strength', 'ball_colour', 'lead', 'test_day', 'test_session', 'required_rate',
       'wickets_down_bucket', 'crease_combo'].includes(g)) {
       const w = valueWords(g, v); return g === 'bowl_kind' ? w.replace(/^v /, '') : w;
     }
@@ -273,7 +285,7 @@ export const shapeAnswer = (data, filters, groupBy, measure = null, hand = null,
   const countable = rankedShape || !g.length || rows0.length === 1 || (g.length === 1 && TIME.includes(g[0]));
   const asked = known(forSide(measure, persp, g));
   const named = asked && (!COUNTS.includes(asked) || countable) ? asked : null;
-  const mKey = named || (rankedShape && rows0.length > 1 && known(rank?.by || usualMeasure(g, filters, persp, fmt))) || measureFor(persp, g, fmt);
+  const mKey = named || (rankedShape && rows0.length > 1 && known(rank?.by || usualMeasure(g, filters, persp, fmt))) || splitImpact(g, rows0, filters, fmt, persp) || measureFor(persp, g, fmt, filters || {});
   const M = MEASURES[mKey];
   // Runs an innings from the bowling side are runs conceded: lower is better.
   const lowerBetter = lowerIsBetter(mKey, persp);

@@ -15,7 +15,7 @@ const tracks = (rows, cb, label) => {
     const low = [[a, 'good'], [b, cb]].filter((q) => q[0] != null).map(([v, c]) => [X(v), v, c]).sort((p, q) => p[0] - q[0]);
     if (low.length > 1) { const push = Math.max(0, 40 - (low[1][0] - low[0][0])) / 2; low[0][0] -= push; low[1][0] += push; }
     const at = X(o ?? under); const ink = (c) => (c === 'lo' ? 'lo' : `${c}-t`);
-    return text(0, y + (sub ? 26 : 33), name, INK, 14.5) + (sub ? text(0, y + 43, sub, '', 13) : '') + (crosses ? outs(76 + Math.min(crosses, 4) * 4.5, y + 38.5, crosses, 36) : '') + text(f1(Math.min(at, 362)), y + 14, o == null ? `<${f(Math.ceil(under))}` : f(o), `text-anchor="middle" ${INK}`, 16)
+    return text(0, y + (sub ? 26 : 33), name, INK, 14.5) + (sub ? text(0, y + 43, sub, '', 13.9) : '') + (crosses ? outs(76 + Math.min(crosses, 4) * 4.5, y + 38.5, crosses, 36) : '') + text(f1(Math.min(at, 362)), y + 14, o == null ? `<${f(Math.ceil(under))}` : f(o), `text-anchor="middle" ${INK}`, 16)
       + `<line x1="${FROM}" x2="${TO}" y1="${y + 28}" y2="${y + 28}" stroke="var(--line)" stroke-width="2"/>${dot(a, 'good')}${dot(b, cb)}`
       + (o == null ? `<rect x="${f1(at - 3)}" y="${y + 18.5}" width="6" height="19" rx="3" fill="var(--card)" stroke="var(--ink)" stroke-width="1.8"/>` : `<path d="M${f1(at)} ${y + 20}v16" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>`)
       + low.map(([x, v, c]) => text(f1(x), y + 49, f(v), `text-anchor="middle" font-weight="600" style="fill:var(--${ink(c)})"`)).join('');
@@ -41,7 +41,7 @@ export const byYear = (years) => {
     const x = 4 + i * w + w / 2; const h = y.balls ? Math.max(2, y.runs / max * 82) : 0; const bw = Math.min(34, w - 5);
     let s = !y.balls ? text(f1(x), 160, '–', 'text-anchor="middle"') : `<rect x="${f1(x - bw / 2)}" width="${f1(bw)}" y="${f1(166 - h)}" height="${f1(h)}" rx="3" fill="var(--good)"/>${text(f1(x), f1(161 - h), y.runs, `text-anchor="middle" ${INK}`, many ? 13 : 14)}`;
     for (let k = 0; k < y.wickets; k += 1) s += `<path d="M${f1(x - 4)} ${f1(138 - h - k * step)}l8 8m0 -8l-8 8" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round"/>`;
-    return s + (many && i % 2 ? '' : text(f1(x), 184, `’${String(y.year).slice(2)}`, 'text-anchor="middle"', 13)) + (y.balls ? text(f1(x), 201, y.balls, 'text-anchor="middle"', 12.5) : '');
+    return s + (many && i % 2 ? '' : text(f1(x), 184, `’${String(y.year).slice(2)}`, 'text-anchor="middle"', 13.9)) + (y.balls ? text(f1(x), 201, y.balls, 'text-anchor="middle"', 13.9) : '');
   }).join('')}`, 'Year by year');
 };
 
@@ -51,10 +51,10 @@ const EH = 48; const go = (y) => `<path class="hs-go" d="M370 ${y - 5}l5 5l-5 5"
 export const edge = (rows) => {
   const R = rows.filter((r) => !r.mid); const M = Math.max(...R.map((r) => Math.abs(r.v)), 0.1); const c = 262; const k = 52 / M; let y = 0;
   const body = rows.map((r) => {
-    if (r.mid) { const s = `<line x2="380" y1="${y + 24}" y2="${y + 24}" stroke="var(--line)" stroke-dasharray="3 4"/>${text(0, y + 28, r.mid, 'style="paint-order:stroke;stroke:var(--card);stroke-width:10px"', 12.5)}`; y += EH; return s; }
+    if (r.mid) { const s = `<line x2="380" y1="${y + 24}" y2="${y + 24}" stroke="var(--line)" stroke-dasharray="3 4"/>${text(0, y + 28, r.mid, 'style="paint-order:stroke;stroke:var(--card);stroke-width:10px"', 13.9)}`; y += EH; return s; }
     const w = Math.abs(r.v) * k; const up = r.v >= 0; const sure = !r.e || Math.abs(r.v) > r.e; const end = c + (up ? w + 6 : -w - 6); const top = y; y += EH;
     const lo = clamp(c + (r.v - r.e) * k, 176, 352); const hi = clamp(c + (r.v + r.e) * k, 176, 352);
-    const x0 = r.in ? 16 : 0; return text(x0, top + 20, r.n, INK, 14.5) + text(x0, top + 37, r.sub, '', 12.5) + `<rect x="${f1(up ? c : c - w)}" y="${top + 9}" width="${f1(Math.max(2, w))}" height="14" rx="3" fill="var(--${up ? 'good' : 'bad'})" opacity="${sure ? 1 : 0.38}"/>${r.e ? `<path d="M${f1(lo)} ${top + 34}H${f1(hi)}" stroke="var(--${sure ? 'ink' : 'lo'})" stroke-width="${sure ? 2 : 1.5}" stroke-linecap="round"/><circle cx="${f1(c + r.v * k)}" cy="${top + 34}" r="3" fill="var(--${sure ? 'ink' : 'lo'})"/>` : ''}${text(f1(end), top + 21, r.t, `text-anchor="${up ? 'start' : 'end'}" ${INK}`, 14)}${r.open === null ? '' : go(top + 24)}`;
+    const x0 = r.in ? 16 : 0; return text(x0, top + 20, r.n, INK, 14.5) + text(x0, top + 37, r.sub, '', 13.9) + `<rect x="${f1(up ? c : c - w)}" y="${top + 9}" width="${f1(Math.max(2, w))}" height="14" rx="3" fill="var(--${up ? 'good' : 'bad'})" opacity="${sure ? 1 : 0.38}"/>${r.e ? `<path d="M${f1(lo)} ${top + 34}H${f1(hi)}" stroke="var(--${sure ? 'ink' : 'lo'})" stroke-width="${sure ? 2 : 1.5}" stroke-linecap="round"/><circle cx="${f1(c + r.v * k)}" cy="${top + 34}" r="3" fill="var(--${sure ? 'ink' : 'lo'})"/>` : ''}${text(f1(end), top + 21, r.t, `text-anchor="${up ? 'start' : 'end'}" ${INK}`, 14)}${r.open === null ? '' : go(top + 24)}`;
   }).join('');
   return svg(`0 0 380 ${y}`, `<line x1="${c}" x2="${c}" y1="0" y2="${y}" stroke="var(--ring)" stroke-width="1.5"/>${body}`, R.map((r) => `${r.n} ${r.t}`).join(', '));
 };
@@ -62,9 +62,9 @@ export const edge = (rows) => {
 export const outsRows = (rows) => {
   const M = Math.max(...rows.filter((r) => !r.mid).map((r) => Math.abs(r.v)), 1); const c = 272; const k = 74 / M;
   return svg(`0 0 380 ${rows.length * EH}`, rows.map((r, i) => {
-    const y = i * EH; if (r.mid) return `<line x2="380" y1="${y + 24}" y2="${y + 24}" stroke="var(--line)" stroke-dasharray="3 4"/>${text(0, y + 28, r.mid, 'style="paint-order:stroke;stroke:var(--card);stroke-width:10px"', 12.5)}`;
+    const y = i * EH; if (r.mid) return `<line x2="380" y1="${y + 24}" y2="${y + 24}" stroke="var(--line)" stroke-dasharray="3 4"/>${text(0, y + 28, r.mid, 'style="paint-order:stroke;stroke:var(--card);stroke-width:10px"', 13.9)}`;
     const sure = r.p < LUCK; const up = r.v >= 0; const w = Math.max(2, Math.abs(r.v) * k);
-    return text(0, y + 20, r.n, INK, 14.5) + text(0, y + 37, r.sub, '', 12.5) + `<line x1="${c}" x2="${c}" y1="${y + 22}" y2="${y + 40}" stroke="var(--ring)" stroke-width="1.5"/><rect x="${f1(up ? c : c - w)}" y="${y + 25}" width="${f1(w)}" height="12" rx="3" fill="var(--${up ? 'good' : 'bad'})" opacity="${sure ? 1 : 0.38}"/>${text(c, y + 17, r.t, `text-anchor="middle" ${sure ? 'font-weight="600"' : ''} style="fill:var(--${sure ? 'ink' : 'med'});paint-order:stroke;stroke:var(--card);stroke-width:6px"`, 13.5)}${go(y + 30)}`;
+    return text(0, y + 20, r.n, INK, 14.5) + text(0, y + 37, r.sub, '', 13.9) + `<line x1="${c}" x2="${c}" y1="${y + 22}" y2="${y + 40}" stroke="var(--ring)" stroke-width="1.5"/><rect x="${f1(up ? c : c - w)}" y="${y + 25}" width="${f1(w)}" height="12" rx="3" fill="var(--${up ? 'good' : 'bad'})" opacity="${sure ? 1 : 0.38}"/>${text(c, y + 17, r.t, `text-anchor="middle" ${sure ? 'font-weight="600"' : ''} style="fill:var(--${sure ? 'ink' : 'med'});paint-order:stroke;stroke:var(--card);stroke-width:6px"`, 13.5)}${go(y + 30)}`;
   }).join(''), rows.filter((r) => !r.mid).map((r) => `${r.n}: ${r.t}`).join('; '));
 };
 /** Bars by type, the ones under pace and spin set in; under five outs there is no average to draw, under twenty it is faded. */
@@ -90,7 +90,7 @@ export const map = (field, fmt, name) => {
   const cx = (v) => clamp(X(v), 4, 376); const cy = (v) => clamp(Y(v), 6, 276);
   const cross = `<line x1="${f1(cx(x(him) - hx))}" x2="${f1(cx(x(him) + hx))}" y1="${f1(Y(y(him)))}" y2="${f1(Y(y(him)))}" stroke="var(--accent)" stroke-width="2" opacity=".6"/>${spanY ? `<line x1="${f1(X(x(him)))}" x2="${f1(X(x(him)))}" y1="${f1(cy(spanY[0]))}" y2="${f1(cy(spanY[1]))}" stroke="var(--accent)" stroke-width="2" opacity=".6"/>` : ''}`;
   const vx = t ? sign(mx, 0) : Math.round(mx); const vy = t ? sign(my, 1) : `out 1 in ${Math.round(Math.exp(my))}`; const side = X(x(him)) < 150 ? 1 : 0; boxes.push([X(mx) - 4, 0, X(mx) + 78, 18], [side ? 264 : 0, Y(my) - 18, side ? 380 : 116, Y(my) - 2], [X(x(him)) - 12, Y(y(him)) - 12, X(x(him)) + 12, Y(y(him)) + 12]);
-  const mids = text(f1(X(mx) + 4), 14, `middle: ${vx}`, '', 12.5) + text(side ? 376 : 4, f1(Y(my) - 5), `middle: ${vy}`, `text-anchor="${side ? 'end' : 'start'}" style="paint-order:stroke;stroke:var(--card);stroke-width:9px"`, 12.5);
+  const mids = text(f1(X(mx) + 4), 14, `middle: ${vx}`, '', 13.9) + text(side ? 376 : 4, f1(Y(my) - 5), `middle: ${vy}`, `text-anchor="${side ? 'end' : 'start'}" style="paint-order:stroke;stroke:var(--card);stroke-width:9px"`, 13.9);
   const own = label(him, true); const others = [...R].filter((q) => q !== him).sort((p, q) => far(q) - far(p)).slice(0, 12).map((q) => label(q)).join('') + mids;
   return svg('0 0 380 306', `<line x1="${f1(X(mx))}" x2="${f1(X(mx))}" y1="8" y2="278" stroke="var(--line)" stroke-dasharray="3 4"/><line x1="4" x2="376" y1="${f1(Y(my))}" y2="${f1(Y(my))}" stroke="var(--line)" stroke-dasharray="3 4"/>${R.filter((q) => q !== him).map((q) => `<circle cx="${f1(X(x(q)))}" cy="${f1(Y(y(q)))}" r="4.5" fill="var(--lo)" opacity=".6"/>`).join('')}${cross}${others}<circle cx="${f1(X(x(him)))}" cy="${f1(Y(y(him)))}" r="8" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>${own}${text(376, 300, 'scores faster →', 'text-anchor="end"')}${text(4, 300, '↑ lasts longer')}`, `${name} among ${R.length}`);
 };

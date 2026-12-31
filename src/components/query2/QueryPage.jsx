@@ -1,26 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, CircularProgress, Divider, Menu, MenuItem } from '@mui/material';
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { matchupHref, matchupOfQuery } from '../../utils/matchupLinks';
 import axios from 'axios';
 import config from '../../config';
-import { colors, fonts } from '../../theme/hindsightDark';
 import { useFormat } from '../../context/FormatContext';
+import { matchupHref, matchupOfQuery } from '../../utils/matchupLinks';
 import { parseUrlParams } from '../../utils/urlParamParser';
 import { track } from '../../utils/analytics';
-import { PageFooter } from '../pageKit/pageKit';
-import AnswerCard from './AnswerCard';
-import FilterSheet from './FilterSheet';
-import { ASKABLE, MEASURES, measureAsked, perspectiveOf, shapeAnswer } from './answerShape';
+import { playerHref } from '../common/PlayerLink';
+import Card, { Icon, LookSwitch } from '../look/Card';
+import { queryCard } from '../look/queryCards';
+import ShareSheet from '../look/ShareSheet';
+import { useLook } from '../look/useLook';
+import '../look/look.css';
+import { compareHref } from '../pages/ComparePage';
+import FilterSheet, { GROUPABLE } from './FilterSheet';
+import QueryTable from './QueryTable';
+import { ASKABLE, MEASURES, fmtValue, measureAsked, metricOf, perspectiveOf, shapeAnswer } from './answerShape';
 import { askedOrder, caveat, choices, FULL_MEMBERS, fullMembers, speedMark, wantsFinished, dropFloor, forMeasure, forSide, hasImpact, isRanking, lowerIsBetter, PRIMER, rankFor, usualMeasure } from './rankBy';
-import { CATCH_MAP, CONDITION_FORMATS, followLabel, forFielding, isCatchMap, forFormat, groupChipsFor, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
+import { CATCH_MAP, CONDITION_FORMATS, GROUP_WORDS, datePresetOf, datePresets, followLabel, forFielding, isCatchMap, forFormat, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
 
-// The query builder, rebuilt for the phone (QUERY_BUILDER_PLAN.md, signed off 5 Nov 2026). The question is the way in:
-// a plain-English bar, then the answer (a sentence, the chart that fits, the rows), the query as editable chips,
-// group-by chips and a follow-up box that refines the current query. Filters live in a bottom sheet. The query itself,
-// its API (/query/deliveries) and its shareable URL are the old page's, so old links still open.
+// The query builder in the new look. The question is the way in: ask in plain words, or set it by the words and chips under the box. The answer is
+// a line and one picture (look/queryCards.js), with every row and column a touch away. What the others do under the same filters (services/usual.py)
+// arrives a moment after the answer. The query, its API (/query/deliveries) and its address are as they always were, so old links still open.
 
 const SKIP_DEFAULTS = { limit: 1000, offset: 0, include_international: false, show_summary_rows: false, query_mode: 'delivery' };
 const RECENT_KEY = 'hindsight.qb.recent';
@@ -37,8 +38,7 @@ const toSearch = (filters, groupBy, q, m, fmtSlug = null, order = null) => {
   if (q) p.set('q', q);
   if (m) p.set('m', m);
   if (order) p.set('o', order);
-  // ODI links carry their format (App.js applies ?fmt=), so a shared ODI answer opens in ODIs.
-  if (fmtSlug && fmtSlug !== 'mens-t20') p.set('fmt', fmtSlug);
+  if (fmtSlug) p.set('fmt', fmtSlug); // always: whoever opens the link may have another format chosen
   return `?${p.toString()}`;
 };
 
@@ -57,65 +57,33 @@ const ago = (t) => {
   return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 };
 
-const Chip = ({ children, onClick, onRemove, tone = 'set' }) => (
-  <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, borderRadius: '999px', fontSize: 13.5,
-    border: `1px ${tone === 'add' ? 'dashed' : 'solid'} ${tone === 'suggest' ? 'rgba(182,242,74,0.45)' : tone === 'add' ? colors.accent : colors.borderStrong}`,
-    bgcolor: tone === 'set' ? colors.surface2 : 'transparent', color: tone === 'set' ? colors.textHi : colors.accent }}>
-    <Box component="button" type="button" onClick={onClick}
-      sx={{ all: 'unset', cursor: 'pointer', position: 'relative', pl: 1.25, pr: onRemove ? 0.25 : 1.25, py: 0.85, '&::after': { content: '""', position: 'absolute', inset: '-5px 0' }, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>
-      {children}
-    </Box>
-    {onRemove && (
-      <Box component="button" type="button" aria-label={`Remove ${children}`} onClick={onRemove}
-        sx={{ all: 'unset', cursor: 'pointer', position: 'relative', display: 'inline-flex', py: 1.1, pl: 0.75, pr: 1.1, color: colors.textLo, '&::after': { content: '""', position: 'absolute', inset: '-6px 0' }, '&:hover': { color: colors.textHi } }}>
-        <CloseRoundedIcon sx={{ fontSize: 15 }} />
-      </Box>
-    )}
-  </Box>
-);
-
 /** "Sixes" mid-sentence; Impact, WPA and RAA keep their capitals. */
-const lowerFirst = (s) => (/^(Impact|WPA|RAA)/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+const lowerFirst = (t) => (/^(Impact|WPA|RAA)/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
+const SHOWN = 6; // chips before "+3 more"
 
-const Eyebrow = ({ children }) => (
-  <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5,   color: colors.textLo }}>{children}</Box>
+const Chip = ({ children, onClick, onRemove }) => (
+  <span className="hs-chip"><button type="button" onClick={onClick}>{children}</button>{onRemove && <button type="button" aria-label={`Remove ${children}`} onClick={onRemove}>×</button>}</span>
 );
-
-// The answer card's outline while a question is read or counted: a sentence, a chart, two rows.
-const AnswerSkeleton = ({ text }) => {
-  const bar = (w, h = 14, mt = 0) => <Box sx={{ width: w, height: h, mt, borderRadius: '6px', bgcolor: colors.surface2 }} />;
-  return (
-    <Box component="section" aria-busy="true" aria-label="Answer loading"
-      sx={{ bgcolor: colors.surface1, border: `1px solid ${colors.borderStrong}`, borderRadius: '18px', p: 1.75, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: colors.textLo, fontSize: 14 }}>
-        <CircularProgress size={16} sx={{ color: colors.accent }} /> {text}
-      </Box>
-      <Box>{bar('92%', 18)}{bar('64%', 18, 0.75)}</Box>
-      {bar('100%', 220)}
-      <Box>{bar('100%', 36)}{bar('100%', 36, 0.75)}{bar('100%', 36, 0.75)}</Box>
-    </Box>
-  );
-};
-
-// A failed parse or run: the message and a 44px Try again, in the answer's place.
-const ErrorCard = ({ message, onRetry }) => (
-  <Box component="section" role="alert" sx={{ bgcolor: colors.surface1, border: '1px solid rgba(229,72,77,0.45)', borderRadius: '18px',
-    p: 1.75, display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'flex-start' }}>
-    <Box sx={{ color: colors.textHi, fontSize: 14.5, lineHeight: 1.4 }}>{message}</Box>
-    <Box component="button" type="button" onClick={onRetry}
-      sx={{ all: 'unset', cursor: 'pointer', minHeight: 44, px: 2, display: 'inline-flex', alignItems: 'center', borderRadius: '10px',
-        border: '1px solid rgba(182,242,74,0.45)', color: colors.accent, fontFamily: fonts.mono, fontSize: 12, fontWeight: 700,
-        '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>
-      Try again
-    </Box>
-  </Box>
-);
+const Wait = ({ text }) => <section className="hs-card hs-answer" aria-busy="true" aria-label="Answer loading"><p className="hs-why">{text}</p><div className="hs-wait" /></section>;
+const Failed = ({ message, onRetry }) => <section className="hs-card" role="alert"><p>{message}</p>{onRetry && <div className="hs-acts"><button type="button" className="hs-btn" onClick={onRetry}>Try again</button></div>}</section>;
+/** What to split an answer by next, the likeliest first. */
+const NEXT = { bat: ['phase', 'bowl_kind', 'line,length', 'wagon_zone', 'year', 'bowl_style'], bowl: ['phase', 'bat_hand', 'line,length', 'year', 'wagon_zone', 'venue'], TEST: ['bowl_kind', 'line,length', 'home_away', 'year', 'innings', 'wagon_zone'] };
+/** "Kohli: average 46.9 in Tests, 58.7 in ODIs, 42.6 in T20s". */
+const formatsLine = (name, rows, k) => `${name}: ${lowerFirst(MEASURES[k].label)} ${rows.map((r) => `${fmtValue(metricOf(r, k), MEASURES[k].format)} in ${PAGE_FORMATS[r.format]}s`).join(', ')}`;
+const SPLIT = { 'line,length': 'line and length', wagon_zone: 'area', bat_hand: 'left and right', bowl_style: 'type of bowling' };
 
 // The page's formats and what their buttons say.
 const PAGE_FORMATS = { ALL: 'All', T20: 'T20', ODI: 'ODI', TEST: 'Test' };
-const LINK_FORMATS = { 'mens-odi': 'ODI', 'mens-test': 'TEST' };
+const LINK_FORMATS = { 'mens-t20': 'T20', 'mens-odi': 'ODI', 'mens-test': 'TEST', all: 'ALL' };
+/** The format an address is about: its own, or T20 for a query that doesn't say (links made before 31 Dec 2026). The site remembers the last format
+    a visitor chose, and a T20 link opened by someone last on ODIs gave ODI figures without a word. Null on the empty page. */
+export const linkSlug = (search) => {
+  const p = new URLSearchParams(search); const old = Object.entries(LINK_FORMATS).find(([, f]) => f === (p.get('format') || '').toUpperCase());
+  return p.get('fmt') || (old && old[0]) || (hasQuery(parseUrlParams(search), p.getAll('group_by')) ? 'mens-t20' : null);
+};
 
-const QueryPage = ({ isMobile }) => {
+const QueryPage = () => {
+  const [look, flip] = useLook();
   const location = useLocation();
   const navigate = useNavigate();
   const { formats, loading: formatsLoading, active, selectFormat, formatParams } = useFormat();
@@ -127,32 +95,31 @@ const QueryPage = ({ isMobile }) => {
   const [text, setText] = useState(question || params.get('nl') || '');
   const [follow, setFollow] = useState('');
   const [parsing, setParsing] = useState(null);   // 'ask' | 'follow'
-  const [parseError, setParseError] = useState(null);
+  const [parseError, setParseError] = useState(null); const [final, setFinal] = useState(false); // final: asking again would say the same
   // What the question asked that the query couldn't apply ("Couldn't apply: on Indian pitches"), shown above the answer
   // until the next question (12 Nov 2026: these were returned by the parser and never shown).
   const [notes, setNotes] = useState([]);
   const [run, setRun] = useState({ status: 'idle', data: null, qs: '' });
   const [runAttempt, setRunAttempt] = useState(0);
   const [options, setOptions] = useState(null);
-  const [sheet, setSheet] = useState({ open: false, focus: null });
+  const [sheet, setSheet] = useState(null); // {focus}, while the filters are open
+  const [sharing, setSharing] = useState(null); const [table, setTable] = useState(false); const [rowsShown, setRowsShown] = useState(10); const [allChips, setAllChips] = useState(false);
   const [suggest, setSuggest] = useState([]);
   const [recent, setRecent] = useState(readRecent);
   const nlRef = useRef(null);
   // While a ?nl= question is read, the box shows it (it was blank under the skeleton in dev's double effects).
   useEffect(() => { setText(question || params.get('nl') || ''); }, [question]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { document.title = 'Query · Hindsight'; }, []);
 
-  // "All" is also the site's default before anyone picks a format, so it only counts here when chosen: from the button, a
-  // question that compares formats, or a link with fmt=all. Otherwise the page starts on T20.
-  const [allChosen, setAllChosen] = useState(params.get('fmt') === 'all');
-  useEffect(() => { if (params.get('fmt')) setAllChosen(params.get('fmt') === 'all'); }, [params]);
-  // Until GET /formats answers the site knows only T20 and All, so a link's own format is read from its address. Settling on
-  // T20 in that gap stuck: a shared Test link gave T20 numbers (27 Dec 2026).
-  const linked = formatsLoading && !(formats || []).some((f) => f.slug === params.get('fmt')) ? LINK_FORMATS[params.get('fmt')] : null;
-  const fmt = linked || (formatParams.format === 'ALL' && !allChosen ? 'T20' : formatParams.format);
+  // The address decides the format. "All" is also the site's default before anyone picks one, so on the empty page it only counts when chosen;
+  // otherwise the page starts on T20.
+  const slug = linkSlug(location.search);
+  const [allChosen, setAllChosen] = useState(slug === 'all');
+  useEffect(() => { if (slug) setAllChosen(slug === 'all'); }, [slug]);
+  useEffect(() => { if (slug && slug !== active?.slug && (formats || []).some((f) => f.slug === slug)) selectFormat(slug); }, [slug, active?.slug, formats, selectFormat]);
+  const fmt = LINK_FORMATS[slug] || (formatParams.format === 'ALL' && !allChosen ? 'T20' : formatParams.format);
   useEffect(() => {
-    if (!formatsLoading && formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
-  }, [formatsLoading, formatParams.format, allChosen, selectFormat]);
+    if (!slug && !formatsLoading && formatParams.format === 'ALL' && !allChosen) selectFormat('mens-t20');
+  }, [slug, formatsLoading, formatParams.format, allChosen, selectFormat]);
   const groupBy = useMemo(() => params.getAll('group_by').filter((g) => (CONDITION_FORMATS[g] || [fmt]).includes(fmt)), [params, fmt]);
   const filters = useMemo(() => dropFloor(forFormat(parseUrlParams(location.search), fmt), question, groupBy), [location.search, fmt, question, groupBy]);
   const live = hasQuery(filters, groupBy);
@@ -161,8 +128,7 @@ const QueryPage = ({ isMobile }) => {
   const slugFor = (f) => (f === 'ALL' ? 'all' : (formats || []).find((x) => x.format === f && (x.gender || 'male') === 'male')?.slug || `mens-${f.toLowerCase()}`);
   const setFmt = (f) => {
     setAllChosen(f === 'ALL');
-    const slug = slugFor(f);
-    if (slug !== active?.slug) selectFormat(slug);
+    const to = slugFor(f); if (live) { const p = new URLSearchParams(location.search); p.delete('format'); p.set('fmt', to); navigate({ search: `?${p}` }); } else if (to !== active?.slug) selectFormat(to);
   };
 
   // Across formats every row says which one it is: a T20 strike rate and a Test one are never added together.
@@ -262,14 +228,14 @@ const QueryPage = ({ isMobile }) => {
     const t = (q || '').trim();
     if (!t || parsing) return;
     setParsing(mode);
-    setParseError(null);
+    setParseError(null); setFinal(false);
     setNotes([]);
     track('nl_search', { follow_up: mode === 'follow' });
     try {
       const body = { query: t, format: fmtOverride || fmt };
       if (mode === 'follow') body.context = [question, queryInWords(filters, groupBy)].filter(Boolean).join(' — ');
       const { data } = await axios.post(`${config.API_URL}/nl2query/parse`, body);
-      if (!data.success) { setParseError(data.error || "That question didn't parse. Try rephrasing it."); return; }
+      if (!data.success) { setParseError(data.error || "That question didn't parse. Try rephrasing it."); setFinal(Boolean(data.error)); return; }
       if (PAGE_FORMATS[data.format]) setFmt(data.format);
       nlRef.current = data.log_ref || null;
       setNotes(Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : []);
@@ -282,6 +248,7 @@ const QueryPage = ({ isMobile }) => {
       const mark = speedMark(t);
       if (mark) merged.min_runs = mark.minRuns;
       const g = mark ? mark.groupBy : data.group_by || [];
+      if (!hasQuery(merged, g)) { setParseError('That didn’t match anything we count. Try a player, a side or a ground.'); setFinal(true); return; }
       if (caveat(t)) setNotes((was) => was.filter((w) => !/duck|maiden|fastest|quickest|fewest/i.test(w)));
       const side = perspectiveOf(merged, g);
       // The parser's own pick is a guess when the question names nothing ("best death bowlers"): Impact leads where there is any.
@@ -320,7 +287,7 @@ const QueryPage = ({ isMobile }) => {
   // query builder (one row by batting hand).
   const [hand, setHand] = useState(null);
   const oneBatter = (filters.batters || []).length === 1 ? filters.batters[0] : null;
-  const wantsHand = groupBy.includes('wagon_zone') && oneBatter;
+  const wantsHand = (groupBy.includes('wagon_zone') || (groupBy.includes('line') && groupBy.includes('length'))) && oneBatter;
   useEffect(() => {
     setHand(null);
     if (!wantsHand) return;
@@ -332,167 +299,100 @@ const QueryPage = ({ isMobile }) => {
       }).catch(() => {});
   }, [wantsHand, oneBatter, fmt]);
   const answer = useMemo(() => (run.status === 'ready' ? shapeAnswer(run.data?.data, filters, runGroups, by, hand, fmt, run.data?.metadata?.rank, run.data?.metadata?.total_groups) : null), [run, filters, runGroups, by, hand, fmt]);
-  const [rankMenu, setRankMenu] = useState(null);
+  // What the others do under the same filters; null until it is known, {of: null} where there is no such thing.
+  const [others, setOthers] = useState(null);
+  useEffect(() => {
+    setOthers(null); setRowsShown(10);
+    if (run.status !== 'ready' || !run.data?.data?.length || fmt === 'ALL') return undefined;
+    let gone = false; let timer = null; const qs = new URLSearchParams(run.qs); ['rank_by', 'rank_order', 'finished', 'nl_ref'].forEach((k) => qs.delete(k)); qs.set('usual', 'true');
+    const get = (n) => axios.get(`${config.API_URL}/query/deliveries?${qs}`).then((r) => { if (!gone) setOthers(r.data); })
+      .catch((e) => { if (gone) return; if (e.response?.status === 503 && n < 10) timer = setTimeout(() => get(n + 1), 4000); else setOthers({ of: null }); });
+    get(0); return () => { gone = true; clearTimeout(timer); };
+  }, [run, fmt]);
   const ranking = answer?.type === 'ranked' && rank && ASKABLE.includes(answer.measure) ? answer : null;
   const setSides = (v) => { const p = new URLSearchParams(location.search); if (v) p.set('sides', v); else p.delete('sides'); navigate({ search: `?${p}` }); };
-  const rerank = (m, o) => { setRankMenu(null); go(filters, groupBy, question, m, null, o); };
+  const rerank = (m, o) => { go(filters, groupBy, question, m, null, o); };
   const groupKey = groupBy.join(',');
   const matchup = useMemo(() => (live ? matchupOfQuery(filters, fmt) : null), [live, filters, fmt]);
 
+  const side = perspectiveOf(filters, runGroups);
+  const person = (name, by) => go({ ...filters, [by === 'bowler' ? 'bowlers' : 'batters']: [name], min_balls: null }, groupBy.filter((g) => g !== by), null, by === side || ASKABLE.includes(measure) ? measure : null);
+  /** Where a row of a ranking leads: a match to its scorecard, a name to the same question about it alone. */
+  const onRow = (q) => {
+    const r = q.row; if (!r) return null; if (r.match_id) return { to: `/scorecard/${r.match_id}` };
+    const by = ['batter', 'bowler'].find((g) => groupBy.includes(g) && r[g]); if (by) return { onClick: () => person(r[by], by) };
+    if (groupBy.includes('venue')) return { onClick: () => go({ ...filters, venue: r.venue, min_balls: null }, groupBy.filter((g) => g !== 'venue'), null, measure) };
+    const team = ['batting_team', 'bowling_team'].find((g) => groupBy.includes(g) && r[g]); return team ? { onClick: () => go({ ...filters, [`${team}s`]: [r[team]], min_balls: null }, groupBy.filter((g) => g !== team), null, measure) } : null;
+  };
+  const data = useMemo(() => (run.data?.data || []).filter((r) => !r.is_summary), [run.data]);
+  const card = answer && answer.type !== 'empty' ? queryCard(answer, data, { filters, groupBy, usual: others, fmt, persp: side, onRow, hand, rows: rowsShown }) : null;
+  const inWordsNow = queryInWords(filters, groupBy); const title = question || inWordsNow;
+  useEffect(() => { document.title = live && title ? `${title} · Hindsight` : 'Ask about any ball · Hindsight'; }, [live, title]);
+  const stopFilters = useCallback(() => setSheet(null), []); const stopSharing = useCallback(() => setSharing(null), []);
+  const editable = chips.filter((c) => c.key !== 'dates'); const few = allChips ? editable : editable.slice(0, SHOWN);
+  const preset = datePresetOf(filters); const presets = datePresets();
+  const setDates = (v) => (v === 'custom' ? setSheet({ focus: 'dates' }) : go({ ...filters, start_date: presets.find(([l]) => l === v)[1], end_date: null }, groupBy, questionAfterEdit(question, filters, { ...filters, start_date: 'x' }), measure, null, params.get('o')));
+  const split = (g) => go(filters, g, question, measure, null, params.get('o'));
+  const current = isCatchMap(groupBy) ? [] : groupBy; const open = GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt) && !current.includes(v)); const next = (fmt === 'TEST' ? NEXT.TEST : NEXT[side]).filter((g) => g !== groupKey && !(g === 'bowl_kind' && (filters.bowl_kind || []).length) && !(g === 'phase' && (filters.over_min != null || filters.over_max != null))).slice(0, current.length ? 1 : 2);
+  const measures = answer && !['catches', 'zones', 'empty'].includes(answer.type) && data[0]?.avg_total == null && ASKABLE.includes(answer.measure) ? [...new Set([answer.measure, ...choices(runGroups, filters, side, fmt)])] : [];
+  const names = (side === 'bowl' ? filters.bowlers : filters.batters) || []; const since = filters.start_date && !filters.end_date ? { start: filters.start_date } : {};
+  const beyond = live && run.status === 'ready' && answer?.type !== 'empty' ? [
+    names.length === 1 && [`${names[0]}’s page`, playerHref(names[0], { fmt: fmt === 'ALL' ? 'T20' : fmt, ...since })], names.length === 2 && fmt !== 'ALL' && [`${names[0]} or ${names[1]}?`, compareHref({ a: names[0], b: names[1], format: fmt, role: side })], matchup && ['This matchup in pictures', matchupHref(matchup)]].filter(Boolean) : [];
+  // Under the picture: more of a long ranking, the measure and its order, and the same answer as a table.
+  const controls = answer && answer.type !== 'empty' && <>
+    {card?.more > 0 && !table && <button type="button" className="hs-row" onClick={() => setRowsShown(rowsShown + 40)}><span>Show more</span><small>{card.more} in all</small></button>}
+    <div className="hs-controls">
+      {card && <div className="hs-toggle" role="group" aria-label="Shown as">{[['Picture', false], ['Table', true]].map(([w, v]) => <button key={w} type="button" aria-pressed={table === v} onClick={() => setTable(v)}>{w}</button>)}</div>}
+      {measures.length > 1 && !(card?.whole && !table) && <select className="hs-word" aria-label="Measured by" value={answer.measure} onChange={(e) => rerank(e.target.value, ranking ? (lowerIsBetter(e.target.value, persp) ? 'asc' : 'desc') : null)}>{measures.map((m) => <option key={m} value={m}>{lowerFirst(MEASURES[m].label)}</option>)}</select>}
+      {ranking && !card?.whole && <select className="hs-word" aria-label="Order" value={ranking.order} onChange={(e) => rerank(ranking.measure, e.target.value)}><option value="desc">highest first</option><option value="asc">lowest first</option></select>}
+    </div></>;
+  const said = [...notes, caveat(question), noImpact && answer && answer.type !== 'empty' && `${MEASURES[measure].label} needs men’s T20s since 2015, so this is ${lowerFirst(MEASURES[answer.measure].label)} instead.`].filter(Boolean);
+
   return (
-    <Box sx={{ maxWidth: 640, mx: 'auto', px: 2, pt: 1.5, pb: 3, display: 'flex', flexDirection: 'column', gap: 1.5, color: colors.textHi }}>
-      {empty && <Box component="h1" sx={{ m: 0, fontFamily: fonts.display, fontWeight: 700, fontSize: 27, lineHeight: 1.1 }}>Ask the ball-by-ball data</Box>}
+    <div className="hs" data-look={look}><div className="hs-page hs-query">
+      {empty && <div className="hs-top"><h1>Ask about any ball</h1></div>}
+      <div className="hs-askrow"><form className="hs-askbox" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Ask a question" placeholder="Kohli v spin in the IPL" enterKeyHint="search" />
+        <button type="submit" className="hs-icon" aria-label="Ask" disabled={Boolean(parsing)}><Icon d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L21 21" /></button>
+      </form><LookSwitch look={look} flip={flip} /></div>
+      <div className="hs-set">
+        <select className="hs-word" aria-label="Format" value={fmt} onChange={(e) => setFmt(e.target.value)}>{shownFormats.map((f) => <option key={f} value={f}>{PAGE_FORMATS[f] === 'All' ? 'All formats' : `${PAGE_FORMATS[f]}s`}</option>)}</select>
+        <select className="hs-word" aria-label="Dates" value={preset} onChange={(e) => setDates(e.target.value)}>{presets.map(([l]) => <option key={l} value={l}>{l.toLowerCase()}</option>)}<option value="custom">{preset === 'custom' ? chips.find((c) => c.key === 'dates')?.label : 'choose dates'}</option></select>
+        {few.map((c) => <Chip key={`${c.key}-${c.value ?? ''}`} onClick={() => setSheet({ focus: c.key })} onRemove={() => { const n = removeChip(filters, groupBy, c); go(n.filters, n.groupBy, questionAfterEdit(question, filters, n.filters), measure, null, params.get('o')); }}>{c.label}</Chip>)}
+        {editable.length > SHOWN && <button type="button" className="hs-btn" onClick={() => setAllChips(!allChips)}>{allChips ? 'Fewer' : `+${editable.length - SHOWN} more`}</button>}
+        {ranking && !filters.min_balls && ranking.minBalls > 1 && <Chip onClick={() => setSheet({ focus: 'min_balls' })}>{`${ranking.minBalls}+ balls`}</Chip>}
+        {ranking && members && (everySide ? <button type="button" className="hs-btn" onClick={() => setSides(null)}>Full members only</button> : <Chip onClick={() => setSides('all')} onRemove={() => setSides('all')}>full members</Chip>)}
+        <button type="button" className="hs-btn" onClick={() => setSheet({ focus: null })}>Filters</button>
+      </div>
+      {parseError && <Failed message={parseError} onRetry={final ? null : () => ask(text || nlParam || '')} />}
 
-      <Box component="form" onSubmit={(e) => { e.preventDefault(); ask(text); }}
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, border: `1.5px solid ${colors.accent}`, borderRadius: '16px', bgcolor: colors.surface1, pl: 1.5, pr: 1, py: 0.75 }}>
-        {parsing === 'ask' ? <CircularProgress size={18} sx={{ color: colors.accent }} /> : <SearchRoundedIcon sx={{ color: colors.accent }} />}
-        <Box component="input" value={text} onChange={(e) => setText(e.target.value)} aria-label="Ask a question"
-          placeholder="Ask anything about any ball"
-          sx={{ all: 'unset', flex: 1, minWidth: 0, fontSize: 15.5, py: 0.75, color: colors.textHi, '&::placeholder': { color: colors.textLo } }} />
-      </Box>
-      {/* Which format the question is about. */}
-      <Box role="tablist" aria-label="Format" sx={{ display: 'inline-flex', border: `1px solid ${colors.borderStrong}`, borderRadius: '999px', p: '2px', alignSelf: 'flex-start' }}>
-          {shownFormats.map((f) => (
-            <Box key={f} component="button" type="button" role="tab" aria-selected={f === fmt} onClick={() => setFmt(f)}
-              sx={{ all: 'unset', cursor: 'pointer', position: 'relative', '&::after': { content: '""', position: 'absolute', inset: '-8px 0' }, fontFamily: fonts.display, fontWeight: 600, fontSize: 13.5, px: 1.75, py: '5px', borderRadius: '999px',
-                bgcolor: f === fmt ? colors.accent : 'transparent', color: f === fmt ? colors.bg : colors.textLo }}>{PAGE_FORMATS[f]}</Box>
-          ))}
-        </Box>
-      {parseError && <ErrorCard message={parseError} onRetry={() => ask(text || nlParam || '')} />}
+      {empty && <div className="hs-rows">
+        {suggest.items?.length > 0 && <><h3>{suggest.label}</h3>{suggest.items.map((q) => <button key={q} type="button" className="hs-row" onClick={() => { if (suggest.format) setFmt(suggest.format); setText(q); ask(q, 'ask', suggest.format); }}><span>{q}</span><small>›</small></button>)}</>}
+        {askedList.length > 0 && <><h3>{asked?.length ? 'Recently asked' : 'Your recent'}</h3>{askedList.slice(0, 5).map((r) => <button key={r.q} type="button" className="hs-row" onClick={() => navigate({ search: r.search })}><span>{r.q}</span><small>{ago(r.at)}</small></button>)}</>}
+      </div>}
 
-      {live && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 0.75, rowGap: 1.25 }}>
-          {chips.map((c) => (
-            <Chip key={`${c.key}-${c.value ?? ''}`} onClick={() => setSheet({ open: true, focus: c.key === 'dates' ? 'dates' : c.key })}
-              onRemove={() => { const n = removeChip(filters, groupBy, c); go(n.filters, n.groupBy, questionAfterEdit(question, filters, n.filters), measure, null, params.get('o')); }}>
-              {c.label}
-            </Chip>
-          ))}
-          {ranking && !filters.min_balls && ranking.minBalls > 1 && (
-            <Chip onClick={() => setSheet({ open: true, focus: 'min_balls' })}>{`${ranking.minBalls}+ balls`}</Chip>
-          )}
-          {ranking && (
-            <Chip tone="suggest" onClick={(e) => setRankMenu(e.currentTarget)}>{`Ranked by ${lowerFirst(MEASURES[ranking.measure].label)}${ranking.order === 'asc' ? ', lowest first' : ''}`}</Chip>
-          )}
-          {ranking && members && (everySide
-            ? <Chip tone="add" onClick={() => setSides(null)}>Full members only</Chip>
-            : <Chip onClick={() => setSides('all')} onRemove={() => setSides('all')}>full members</Chip>)}
-          <Chip tone="add" onClick={() => setSheet({ open: true, focus: null })}>+ Add filter</Chip>
-          {ranking && (
-            <Menu anchorEl={rankMenu} open={Boolean(rankMenu)} onClose={() => setRankMenu(null)}>
-              {[['desc', 'Highest first'], ['asc', 'Lowest first']].map(([o, label]) => (
-                <MenuItem key={o} role="menuitemradio" aria-checked={ranking.order === o} onClick={() => rerank(ranking.measure, o)}>
-                  <Box component="span" aria-hidden sx={{ width: 22, color: colors.accent }}>{ranking.order === o ? '✓' : ''}</Box>{label}
-                </MenuItem>
-              ))}
-              <Divider />
-              {choices(runGroups, filters, persp, fmt).map((k) => (
-                <MenuItem key={k} selected={k === ranking.measure} onClick={() => rerank(k, lowerIsBetter(k, persp) ? 'asc' : 'desc')}>{MEASURES[k].label}</MenuItem>
-              ))}
-            </Menu>
-          )}
-        </Box>
-      )}
-
-      {empty && (
-        <>
-          {suggest.items?.length > 0 && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-              <Eyebrow>{suggest.label}</Eyebrow>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-                {suggest.items.map((s) => <Chip key={s} tone="suggest" onClick={() => { if (suggest.format) setFmt(suggest.format); setText(s); ask(s, 'ask', suggest.format); }}>{s}</Chip>)}
-              </Box>
-            </Box>
-          )}
-          {askedList.length > 0 && (
-            <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-              <Eyebrow>{asked?.length ? 'Recently asked' : 'Your recent'}</Eyebrow>
-              {askedList.map((r) => (
-                <Box key={r.q} component="button" type="button" onClick={() => navigate({ search: r.search })}
-                  sx={{ all: 'unset', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 1, py: 1, borderBottom: `1px solid ${colors.border}`, fontSize: 14.5 }}>
-                  <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.q}</Box>
-                  <Box component="span" sx={{ color: colors.textLo, fontSize: 12, whiteSpace: 'nowrap' }}>{ago(r.at)}</Box>
-                </Box>
-              ))}
-            </Box>
-          )}
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <Eyebrow>Or build one</Eyebrow>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-              <Chip tone="add" onClick={() => setSheet({ open: true, focus: 'batters' })}>+ Add filter</Chip>
-            </Box>
-          </Box>
-        </>
-      )}
-
-      {waiting && <AnswerSkeleton text={readingNl ? 'Reading the question…' : run.long ? 'Millions of balls in this one. Still counting…' : 'Counting every ball…'} />}
-      {live && run.status === 'error' && <ErrorCard message={run.error} onRetry={() => setRunAttempt((n) => n + 1)} />}
-      {live && answer && notes.length > 0 && (
-        <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>
-          {notes.map((n) => <Box key={n}>{n}</Box>)}
-          {notes.some((n) => /^Couldn/.test(n)) && <Box sx={{ fontSize: 12, color: colors.textLo, mt: 0.25 }}>The answer below leaves these out.</Box>}
-        </Box>
-      )}
-      {live && answer && caveat(question) && (
-        <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>{caveat(question)}</Box>
-      )}
-      {live && answer && noImpact && answer.type !== 'empty' && (
-        <Box role="note" sx={{ border: '1px solid rgba(240,180,41,0.45)', bgcolor: 'rgba(240,180,41,0.08)', borderRadius: '12px', px: 1.5, py: 1, fontSize: 13.5, color: colors.textHi }}>
-          {`${MEASURES[measure].label} needs men’s T20s since 2015, so this is ${MEASURES[answer.measure].label.toLowerCase()} instead.`}
-        </Box>
-      )}
-      {live && answer && (
-        <AnswerCard answer={answer} results={run.data} filters={filters} groupBy={groupBy} isMobile={isMobile}
-          apiQueryString={run.qs} autoGraphic={params.get('graphic') === '1'} />
-      )}
-      {matchup && run.status === 'ready' && answer?.type !== 'empty' && (
-        <Box component={Link} to={matchupHref(matchup)} onClick={() => window.scrollTo(0, 0)}
-          sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, minHeight: 48, px: 1.75, border: `1px solid ${colors.borderStrong}`, borderRadius: '14px', bgcolor: colors.surface1, color: colors.textHi, textDecoration: 'none', fontWeight: 600, fontSize: 15, '&:hover': { borderColor: colors.accent } }}>
-          <span>See this matchup in pictures</span><Box component="span" aria-hidden sx={{ color: colors.accent }}>›</Box>
-        </Box>
-      )}
-
-      {live && answer?.type === 'empty' && (filters.start_date || filters.end_date) && (
-        <Box sx={{ display: 'flex' }}>
-          <Chip tone="add" onClick={() => go({ ...filters, start_date: null, end_date: null }, groupBy, question, measure)}>
-            Try any time
-          </Chip>
-        </Box>
-      )}
-
-      {live && run.status === 'ready' && (
-        <>
-          <Box component="form" onSubmit={(e) => { e.preventDefault(); ask(follow, 'follow'); }}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1, border: `1px dashed ${colors.borderStrong}`, borderRadius: '14px', px: 1.5, py: 0.5 }}>
-            <Box component="input" value={follow} onChange={(e) => setFollow(e.target.value)} aria-label="Refine this answer"
-              placeholder={fmt === 'TEST' ? '…and with the new ball? only since 2024?' : '…and in the powerplay? only since 2024?'}
-              sx={{ all: 'unset', flex: 1, minWidth: 0, fontSize: 14.5, py: 0.9, color: colors.textHi, '&::placeholder': { color: colors.textLo } }} />
-            <Box component="button" type="submit" disabled={!follow.trim() || Boolean(parsing)}
-              sx={{ all: 'unset', cursor: 'pointer', color: follow.trim() ? colors.accent : colors.textLo, fontWeight: 600, fontSize: 14 }}>
-              {parsing === 'follow' ? <CircularProgress size={16} sx={{ color: colors.accent }} /> : 'Ask'}
-            </Box>
-          </Box>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-            {groupChipsFor(fmt).map(([label, g]) => {
-              const on = g.join(',') === groupKey;
-              return (
-                <Box key={label} component="button" type="button" onClick={() => go(filters, on ? [] : g, question, measure, null, params.get('o'))}
-                  sx={{ all: 'unset', cursor: 'pointer', border: `1px solid ${on ? colors.accent : colors.borderStrong}`, color: on ? colors.accent : colors.textMed,
-                    borderRadius: '10px', px: 1.25, minHeight: 42, display: 'inline-flex', alignItems: 'center', fontSize: 13, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>{label}</Box>
-              );
-            })}
-            <Box component="button" type="button"
-              onClick={() => (isCatchMap(groupBy) ? go({ ...filters, dismissal: [] }, [], question, measure) : go({ ...filters, dismissal: ['caught'] }, CATCH_MAP, question, measure))}
-              sx={{ all: 'unset', cursor: 'pointer', border: `1px solid ${isCatchMap(groupBy) ? colors.accent : colors.borderStrong}`, color: isCatchMap(groupBy) ? colors.accent : colors.textMed,
-                borderRadius: '10px', px: 1.25, minHeight: 42, display: 'inline-flex', alignItems: 'center', fontSize: 13, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>Where caught</Box>
-          </Box>
-        </>
-      )}
-
-      <PageFooter />
-      <FilterSheet fmt={fmt} open={sheet.open} focus={sheet.focus} onClose={() => setSheet({ open: false, focus: null })}
-        filters={filters} groupBy={groupBy} options={options} onApply={(f, g) => go(f, g, questionAfterEdit(question, filters, f), measure, null, params.get('o'))} />
-    </Box>
+      {waiting && <Wait text={readingNl ? 'Reading the question…' : run.long ? 'Millions of balls in this one. Still counting…' : 'Counting every ball…'} />}
+      {live && run.status === 'error' && <Failed message={run.error} onRetry={() => setRunAttempt((n) => n + 1)} />}
+      {live && answer && said.map((n) => <p key={n} className="hs-note" role="note">{n}{/^Couldn/.test(n) ? '. The answer leaves this out.' : ''}</p>)}
+      {live && answer?.type === 'empty' && <section className="hs-card" aria-label="Answer"><p>{answer.sentence.map((q) => q[0]).join('')}</p>{(filters.start_date || filters.end_date) && <div className="hs-acts"><button type="button" className="hs-btn" onClick={() => go({ ...filters, start_date: null, end_date: null }, groupBy, question, measure)}>Try any time</button></div>}</section>}
+      {live && answer && answer.type !== 'empty' && <div className="hs-answer" role="region" aria-label="Answer">
+        {card && !table ? <Card key={run.qs} card={{ ...card, extra: controls }} onShare={setSharing} /> : <section className="hs-card" id="answer"><div className="hs-head"><h2>{card?.title || (fmt === 'ALL' && names.length === 1 && data.length > 1 && groupBy.length === 0 ? formatsLine(names[0], data, answer.measure) : title)}</h2></div><QueryTable rows={data} groupBy={current.length ? current : runGroups} measure={answer.measure} persp={side} name={title} />{controls}</section>}
+        <form className="hs-askbox more" onSubmit={(e) => { e.preventDefault(); ask(follow, 'follow'); }}>
+          <input value={follow} onChange={(e) => setFollow(e.target.value)} aria-label="Refine this answer" placeholder={fmt === 'TEST' ? 'and with the new ball?' : 'and in the powerplay?'} />
+          <button type="submit" disabled={!follow.trim() || Boolean(parsing)}>{parsing === 'follow' ? '…' : 'Ask'}</button>
+        </form>
+        {!card?.few && <div className="hs-splits"><span>Split by</span>
+          {next.map((g) => <button key={g} type="button" onClick={() => split(g.split(','))}>{SPLIT[g] || GROUP_WORDS[g]}</button>)}
+          <select aria-label="Split by" value="" onChange={(e) => split(e.target.value === 'none' ? [] : e.target.value === 'caught' ? CATCH_MAP : e.target.value.split(','))}><option value="" disabled>more</option>{groupBy.length > 0 && <option value="none">no split</option>}<option value="line,length">line and length</option><option value="caught">where caught</option>{GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt)).map((v) => <option key={v} value={v}>{SPLIT[v] || GROUP_WORDS[v] || v}</option>)}</select>
+          {current.length > 0 && <select aria-label="And split by" value="" onChange={(e) => split([...current, e.target.value])}><option value="" disabled>and by</option>{open.map((v) => <option key={v} value={v}>{SPLIT[v] || GROUP_WORDS[v] || v}</option>)}</select>}
+        </div>}
+        {beyond.length > 0 && <div className="hs-rows hs-more">{beyond.map(([w, to]) => <Link key={to} className="hs-row" to={to} onClick={() => window.scrollTo(0, 0)}><span>{w}</span><small>›</small></Link>)}</div>}
+      </div>}
+      <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet<br />Metrics: Himanish Ganjoo’s T20 Primer</div>
+    </div>
+    {sheet && <FilterSheet fmt={fmt} look={look} focus={sheet.focus} onClose={stopFilters} filters={filters} groupBy={groupBy} options={options} onApply={(f, g) => go(f, g, questionAfterEdit(question, filters, f), measure, null, params.get('o'))} />}
+    {sharing && <ShareSheet card={sharing} name={`${title}, ${PAGE_FORMATS[fmt] === 'All' ? 'all formats' : `${PAGE_FORMATS[fmt]}s`}`} look={look} kind="query_card" link={window.location.href.split('#')[0]} onClose={stopSharing} />}
+    </div>
   );
 };
 

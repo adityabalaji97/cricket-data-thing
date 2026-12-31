@@ -2235,3 +2235,24 @@ How did it go, and who did most? Then the scorecard, open on the page. The Test 
 - **Gone:** `src/components/scorecard/`, with the written recap, top performers and the image buttons for the recap and win chance
   (every picture shares itself now). `/recap` and `/scorecard` stay.
 - **Test page:** full names and 11px text in the batting and bowling rows.
+
+### 2026-12-31: The query builder in the new look (Claude Code) (LIVE)
+
+Ask about any ball and get an answer you can trust. The logic, the API and old links stay; the page, the pictures and the claims are new.
+Both advisors reviewed it before the prototype and after.
+
+- **The usual** (`services/usual.py`, `GET /query/deliveries?...&usual=true`): what the others do under the same filters. For a player, the
+  150 with most balls in the same format, competitions and dates, year for year; for a side or a ground, the others in the same
+  competitions and years (full members against full members). None where the filter is the result itself. It arrives after the answer;
+  `scripts/warm_matchups.py` keeps the common pools ready.
+- **Pictures** (`look/queryCards.js`, `look/queryDraw.js`): one thing as lanes against the usual, two players side by side, years, a split,
+  a grid for two splits, a pitch map, areas, a ranking, catches; three splits or more are the table (`query2/QueryTable.jsx`: sort, columns,
+  download). What may be claimed is in queryCards' docstring.
+- **Rankings against one named player have a minimum** (30 balls, or 12), and Impact's minimums count only balls with Impact (`query_rank.py`).
+- **Questions as asked** (`nl2query._apply_exact`, `unanswerable`): World Cups, "outside Wankhede", "excluding powerplay", two sides, "min 15
+  innings" are applied; ball speeds, googlies, finals and "who will win" are said not to be there. Every applied filter now has a chip.
+- **A T20 link always opens in T20s.** The site remembers a visitor's last format and T20 links didn't name theirs, so one opened by someone
+  last on ODIs gave ODI figures (`linkSlug`). Links now always carry `fmt`.
+- **Filters:** a row each in one searchable list, by name or by value ("yorker" finds Length).
+- **Gone:** the six tiles, the dozen split buttons, "Make a graphic" on the page (`/graphics` stays), and the code only they used
+  (QueryResults, GraphicMaker, ChartPanel, PitchMap, NLInterpretation, RoleCards). Pitch maps' small labels are 11px everywhere.

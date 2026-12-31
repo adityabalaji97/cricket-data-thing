@@ -710,6 +710,10 @@ def _conditions_asked(q: str) -> Tuple[Dict[str, str], List[str]]:
         found["series"] = "The Ashes"
     elif re.search(r"\bborder[-\s]gavaskar\b|\bbgt\b", q):
         found["series"] = "Border-Gavaskar Trophy"
+    elif re.search(r"\bt20\s*(?:world\s*cups?|wcs?)\b", q):
+        found["series"] = "T20 World Cup"
+    elif re.search(r"\bworld\s*cups?\b|\bwcs?\b", q) and not re.search(r"\bwomen", q):
+        found["series"] = "World Cup"  # in a T20 question, that's the T20 one (below)
     second = _SECOND_NEW_BALL.search(q)
     first = re.search(r"\bnew[-\s]ball\b", _SECOND_NEW_BALL.sub("", q))
     balls = [k for k, on in (("new_ball", first), ("old_ball", re.search(r"\bold(?:er)?[-\s]ball\b", q)), ("second_new_ball", second)) if on]
@@ -1645,6 +1649,104 @@ def validate_filters(parsed: Dict[str, Any], query: str = "") -> Dict[str, Any]:
     }
 
 
+# What the feed doesn't record, whatever the question calls it: (words, what is missing, what to try).
+_NOT_HELD = (
+    (re.compile(r"\b(?:high|express|extreme|genuine|raw)\s+pace\b|\b1[2-6]\d\s*\+?\s*(?:k\b|km|kph)|\b(?:ball|bowling)\s+speeds?\b|\b\d+\s*mph\b", re.I),
+     "ball speeds", "pace or spin, or a type of bowling"),
+    (re.compile(r"\bgoogl(?:y|ies)\b|\bdoosras?\b|\bcarrom\b|\b(?:slower|knuckle)[-\s]+balls?\b|\b(?:off|leg)[-\s]?cutters?\b|\bwrong[-\s]?'?uns?\b|\breverse[-\s]swing\w*", re.I),
+     "kinds of delivery, such as googlies and slower balls", "a length or a line"),
+)
+_STAGE = re.compile(r"\b(?:(?:semi|quarter)[-\s]?finals?|finals?|knock[-\s]?outs?|play[-\s]?offs?|eliminators?|qualifiers?|group\s+stages?)\b(?!\s+(?:overs?|balls?|scores?|sessions?|days?|innings|wickets?))", re.I)
+_LEAVE_OUT = re.compile(r"\b(?:excluding|except(?:\s+(?:in|for))?|without|not\s+(?:in|counting|including)|outside(?:\s+of)?|other\s+than|leaving\s+out)\s+(?:the\s+)?", re.I)
+_LEAVE_PHASE = {"powerplay": r"power\s?play|pp\b", "middle": r"middle", "death": r"death|slog"}
+_LEAVE_LEAGUE = re.compile(r"(ipl|bbl|psl|cpl|sa20|ilt20|mlc|lpl|bpl|blast|hundred|t20\s?is?|internationals|leagues?)\b", re.I)
+_ODI_CUPS = {1999, 2003, 2011, 2015, 2019, 2023, 2027}  # years with a World Cup of 50 overs and none of 20
+_COUNTS_THEM = re.compile(r"\b(?:how\s+(?:many|often|much)|percent\w*|share|most|proportion|number)\b", re.I)
+_FUTURE = re.compile(r"\bwho(?:'s|\s+(?:is|will|would|do\s+you\s+think))\b.*\bwin\b|\bpredict\w*\b", re.I)
+_TOGETHER = re.compile(r"\b(?:\d+|two|three|four|five|both)\s*\+?\s*(?:centur\w+|hundreds|fifties|half[-\s]centur\w+|five[-\s]?fors)\b.*\bin\s+(?:an?|one|the\s+same|a\s+single)\b.*\b(?:match|innings|game)\b", re.I)
+_NOT_THERE = re.compile(r"\b(?:outside(?:\s+of)?|excluding|except(?:\s+(?:at|for))?|not\s+at|away\s+from)\s+(?:the\s+)?(\w+)", re.I)
+_LEAST_INNINGS = re.compile(r"\b(?:min(?:imum)?\.?|at\s*least)\s*(?:of\s+)?(\d+)\s*\+?\s*(?:innings|matches|games)\b|\b(\d+)\s*\+\s*(?:innings|matches|games)\b", re.I)
+_TWO_SIDES = re.compile(r"^\s*(.+?)\s+(?:v|vs|versus)\.?\s+(.+?)(?:\s+(?:in|at|since|from|by|t20\w*|odis?|tests?|world|wc|series|head|h2h|matches|20\d\d)\b.*)?\s*$", re.I)
+
+
+def unanswerable(query: str) -> Optional[str]:
+    """What to say instead, for a question no filter can answer: better than an answer to another one."""
+    if _FUTURE.search(query):
+        return "This counts what has happened. For a match to come, open its preview."
+    if _TOGETHER.search(query):
+        return "Counting how often several players do it in one match isn't possible here yet. Try who has the most."
+    for words, what, instead in _NOT_HELD:
+        if words.search(query) and _COUNTS_THEM.search(query):
+            return f"Our data doesn't have {what}. Try {instead}."
+    return None
+
+
+_NATIONS = {"eng": "England", "ind": "India", "aus": "Australia", "pak": "Pakistan", "nz": "New Zealand", "sa": "South Africa", "rsa": "South Africa", "sl": "Sri Lanka", "srilanka": "Sri Lanka",
+            "wi": "West Indies", "windies": "West Indies", "ban": "Bangladesh", "bang": "Bangladesh", "afg": "Afghanistan", "ire": "Ireland", "zim": "Zimbabwe"}
+
+
+def _side(name: str) -> Optional[str]:
+    """A side as the data names it, from its name or short form."""
+    from models import INTERNATIONAL_TEAMS_RANKED, teams_mapping
+
+    n = _normalize_text(name)
+    known = {_normalize_text(t): t for t in [*INTERNATIONAL_TEAMS_RANKED, *teams_mapping]}
+    short = {}
+    for full, ab in teams_mapping.items():
+        short.setdefault(ab.lower(), full)
+    return known.get(n) or _NATIONS.get(n) or short.get(n)
+
+
+def _apply_exact(query: str, filters: Dict[str, Any], group_by: List[str], warnings: List[str], fmt: Optional[str] = None) -> Tuple[List[str], List[str]]:
+    """Conditions the model drops or turns round, read from the question's own words. Returns (group_by, warnings)."""
+    dims = list(filters.get("dimension_filters") or [])
+    away = _NOT_THERE.search(query)
+    if away and filters.get("venue") and away.group(1).lower() in filters["venue"].lower():
+        dims.append(f"venue:ne:{filters.pop('venue')}")
+        warnings = [w for w in warnings if away.group(1).lower() not in w.lower()]
+    for words, what, _ in _NOT_HELD:
+        hit = words.search(query)
+        if hit:
+            warnings = [*(w for w in warnings if hit.group(0).lower() not in w.lower()), f"Couldn't apply: {hit.group(0)}. Our data doesn't have {what}"]
+    for m in _LEAVE_OUT.finditer(query):
+        rest = query[m.end():]
+        phase = next((k for k, w in _LEAVE_PHASE.items() if re.match(w, rest, re.I)), None)
+        league = _LEAVE_LEAGUE.match(rest)
+        if phase and fmt in (None, "T20", "ODI"):
+            spec = next(p for p in get_format(fmt or "T20").phases if p.key == phase)
+            filters.pop("over_min", None), filters.pop("over_max", None)
+            warnings = [w for w in warnings if not re.search(_LEAVE_PHASE[phase], w, re.I)]
+            if phase == "powerplay":
+                filters["over_min"] = spec.end_over + 1
+            elif phase == "death":
+                filters["over_max"] = spec.start_over - 1
+            else:
+                warnings.append("Couldn't apply: leaving out the middle overs")
+        elif league:
+            warnings = [*(w for w in warnings if league.group(1).lower() not in w.lower()), f"Couldn't apply: leaving out {league.group(1)}. Pick the competitions to keep instead"]
+            filters["leagues"] = [lg for lg in filters.get("leagues") or [] if league.group(1).lower() not in lg.lower()]
+            if not filters["leagues"]:
+                filters.pop("leagues")
+    stage = _STAGE.search(query)
+    if stage:
+        warnings = [*(w for w in warnings if stage.group(0).lower() not in w.lower()), f"Couldn't apply: {stage.group(0)}. Our data doesn't have the stage of a tournament"]
+    least = _LEAST_INNINGS.search(query)
+    if least:
+        filters["having"] = [*(h for h in filters.get("having") or [] if not h.startswith("innings_count:")), f"innings_count:gte:{least.group(1) or least.group(2)}"]
+        warnings = [w for w in warnings if not re.search(r"\d+\s*\+?\s*(?:innings|matches|games)", w)]
+    if not any(filters.get(k) for k in ("batters", "bowlers", "players", "teams", "batting_teams", "bowling_teams")):
+        both = _TWO_SIDES.match(query)
+        sides = [_side(n) for n in both.groups()] if both else []
+        if len(sides) == 2 and all(sides) and sides[0] != sides[1]:
+            filters["batting_teams"], filters["bowling_teams"] = list(sides), list(sides)
+            warnings = [w for w in warnings if not re.search(r"\bv(?:s|ersus)?\b", w)]
+            if not group_by or set(group_by) <= {"match_id", "innings", "batting_team", "bowling_team", "year"}:
+                group_by = ["match_id", "innings", "batting_team"]
+    if dims:
+        filters["dimension_filters"] = dims
+    return group_by, warnings
+
+
 def _post_process_result(query: str, result: Dict[str, Any], page_format: Optional[str] = None) -> Dict[str, Any]:
     filters = result.get("filters", {}) or {}
     group_by = result.get("group_by", []) or []
@@ -1715,6 +1817,9 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
     # Format: the question's own wins over the page's. Phases and the over cap follow it, from format_config
     # (an ODI powerplay is overs 0-9, not T20's 0-5). result["format"] tells the page to switch format.
     question_format = _question_format(q_lower, filters)
+    cup_years = {int(y) for y in re.findall(r"\b(?:19|20)\d\d\b", q_lower)}
+    if question_format is None and cup_years and cup_years <= _ODI_CUPS and re.search(r"\b(?:world\s*cups?|wcs?)\b", q_lower):
+        question_format = "ODI"
     result["format"] = question_format
     run_format = question_format or (page_format if page_format in _PAGE_FORMATS else None)
     if run_format == "ALL":  # one row a format, never added together
@@ -1747,6 +1852,8 @@ def _post_process_result(query: str, result: Dict[str, Any], page_format: Option
         result["warnings"] = [w for w in result.get("warnings") or []
                               if not (w.startswith("Couldn't apply:") and (_CONDITION_WORDS.search(w) or _PLAYED_IN.search(w.lower())
                                                                                            and any(f.startswith("country:") for f in filters.get("dimension_filters") or [])))] + unmet
+
+    group_by, result["warnings"] = _apply_exact(query, filters, group_by, list(result.get("warnings") or []), run_format if run_format in ("T20", "ODI", "TEST") else None)
 
     # Catches: where they were taken is a map, who took them a list. With a fielder named and nothing to split by, his map.
     by_fielder = any(f.startswith("fielder:") for f in filters.get("dimension_filters") or [])
@@ -2295,6 +2402,10 @@ def parse_nl_query(query: str, db: Optional[Session] = None, fmt: Optional[str] 
             },
         }
 
+    no = unanswerable(query)
+    if no:
+        return {"success": False, "error": no, "filters": {}, "group_by": [], "explanation": "", "confidence": "low", "suggestions": [], "recommended_columns": [], "recommended_chart": None,
+                "interpretation": {"summary": "", "parsed_entities": [], "suggestions": []}}
     page_format = fmt.upper() if isinstance(fmt, str) and fmt.upper() in _PAGE_FORMATS else None
     cache_query = f"{page_format or 'ALL'}|{query}"
     cached = _get_cached(cache_query)

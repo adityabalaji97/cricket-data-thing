@@ -27,6 +27,10 @@ def main() -> int:
     print(f"{compare_page.warm(db)} comparison pools in {time.time() - t:.0f}s")
     t = time.time()
     print(f"{player_page.warm(db)} player page baselines in {time.time() - t:.0f}s")
+    from services import usual
+
+    t = time.time()
+    print(f"{usual.warm(db)} pools for the query builder's usual in {time.time() - t:.0f}s")
     return 0
 
 

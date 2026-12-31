@@ -163,7 +163,7 @@ export const wheel = (wedges, label, { hand, total: whole, catches = [], scale }
    wide down leg, lengths 0-5 from short to full toss, and a left-hander's off side is on the other side. */
 const LENGTH_WORDS = ['Short', '', 'Good', 'Full', 'Yorker', 'Full toss']; const LINE_WORDS = ['Wide', 'Off', 'Stumps', 'Leg', 'Wide'];
 /** A cross for each time out, centred on x; more than five are a number. */
-export const outs = (x, y, n, room = 38) => { if (n > 5) return text(f1(x), y + 4, `${n} out`, `text-anchor="middle" ${INK}`, 12); const step = Math.min(9, room / Math.max(1, n)); return Array.from({ length: n || 0 }, (_, i) => `<path d="M${f1(x + (i - (n - 1) / 2) * step - 2.6)} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2" stroke="var(--ink)" stroke-width="1.7" stroke-linecap="round"/>`).join(''); };
+export const outs = (x, y, n, room = 38) => { if (n > 5) return text(f1(x), y + 4, `${n} out`, `text-anchor="middle" ${INK}`, 13.9); const step = Math.min(9, room / Math.max(1, n)); return Array.from({ length: n || 0 }, (_, i) => `<path d="M${f1(x + (i - (n - 1) / 2) * step - 2.6)} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2" stroke="var(--ink)" stroke-width="1.7" stroke-linecap="round"/>`).join(''); };
 export const pitch = (cell, { hand, scale, label } = {}) => {
   const top = 30; const row = 43; const edge = (y, f) => { const h = 88 + (y - top) / 258 * 62; return 214 - h + 2 * h * f; };
   const left = hand === 'LHB'; const pad = 0.007; let s = '';
@@ -174,7 +174,7 @@ export const pitch = (cell, { hand, scale, label } = {}) => {
       const at = [[y, c / 5 + pad, 1], [y, (c + 1) / 5 - pad, 1], [y + row, (c + 1) / 5 - pad, -1], [y + row, c / 5 + pad, -1]].map(([yy, f, d]) => `${f1(edge(yy, f))},${yy + d}`).join(' ');
       const x = f1((edge(y, (c + 0.5) / 5) + edge(y + row, (c + 0.5) / 5)) / 2);
       s += `<polygon points="${at}" fill="${tint(q?.tone)}"/>`
-        + (q ? text(x, y + 23, q.v, `text-anchor="middle" ${INK}`, 16) + text(x, y + 38, q.sub, `text-anchor="middle" style="fill:var(--${k > 0.15 ? 'ink' : 'med'})"`, 12.5) + outs(+x, y + 6, q.outs) : '');
+        + (q ? text(x, y + 23, q.v, `text-anchor="middle" ${INK}`, 16) + text(x, y + 38, q.sub, `text-anchor="middle" style="fill:var(--${k > 0.15 ? 'ink' : 'med'})"`, 13.9) + outs(+x, y + 6, q.outs) : '');
     }
     s += len === 1 ? text(0, y + 19, 'Back of') + text(0, y + 34, 'a length') : text(0, y + 26, LENGTH_WORDS[len]);
   }

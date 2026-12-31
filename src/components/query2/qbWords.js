@@ -11,6 +11,8 @@ export const LENGTH_WORDS = {
 export const KIND_WORDS = { 'pace bowler': 'pace', 'spin bowler': 'spin', 'mixture/unknown': 'unknown' };
 export const PHASE_WORDS = { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death overs', new_ball: 'New ball', old_ball: 'Old ball', second_new_ball: 'Second new ball' };
 export const ZONE_WORDS = { 1: 'Fine leg', 2: 'Square leg', 3: 'Midwicket', 4: 'Long on', 5: 'Long off', 6: 'Cover', 7: 'Point', 8: 'Third man' };
+export const STYLE_WORDS = { RF: 'Right-arm fast', RFM: 'Right fast-medium', RMF: 'Right medium-fast', RM: 'Right-arm medium', LF: 'Left-arm fast', LFM: 'Left fast-medium', LMF: 'Left medium-fast', LM: 'Left-arm medium',
+  OB: 'Off spin', LB: 'Leg spin', LBG: 'Leg spin, googly', SLA: 'Left-arm spin', LWS: 'Left wrist spin' };
 const SHOT = (s) => (s || '').toLowerCase().replace(/_/g, ' ');
 
 // Match conditions, and a Test's ball: dimension filters in the API ('home_away:eq:home'), one value each here.
@@ -140,6 +142,7 @@ export const valueWords = (key, v) => {
   if (key === 'length') return LENGTH_WORDS[v] || v;
   if (key === 'bowl_kind') return `v ${KIND_WORDS[v] || v}`;
   if (key === 'phase') return PHASE_WORDS[v] || v;
+  if (key === 'bowl_style') return STYLE_WORDS[v] || v;
   if (key === 'home_away') return { home: 'Home', away: 'Away', neutral: 'Neutral' }[v] || v;
   if (key === 'test_day') return `Day ${v}`;
   if (key === 'test_session') return { 1: 'First session', 2: 'Second session', 3: 'Last session' }[v] || v;
@@ -155,6 +158,11 @@ export const valueWords = (key, v) => {
   if (key === 'bat_hand') return v === 'LHB' ? 'left-handers' : 'right-handers';
   return String(v);
 };
+
+const OP = { gte: 'at least', gt: 'over', lte: 'at most', lt: 'under', eq: '', ne: 'not', in: '' };
+const OTHER = { venue: '', innings_count: 'innings', batter_ball_number: 'ball of the innings', bowler_over_number: 'over of the bowler', batting_position: 'batting at' };
+/** A condition with no control of its own, in words: 'innings_count:gte:15' is "innings at least 15". It must still be seen. */
+export const otherWords = (d) => { const [name, op, ...rest] = String(d).split(':'); const v = rest.join(':').split('|').join(' or '); return [name === 'venue' ? 'not at' : OTHER[name] || name.replace(/_/g, ' '), name === 'venue' ? '' : OP[op], name === 'venue' ? v.split(',')[0] : v].filter(Boolean).join(' '); };
 
 /**
  * The chips that state a query, in reading order: who, against whom, where, when, the ball, the situation, how it's
@@ -173,7 +181,7 @@ export const queryChips = (filters, groupBy) => {
   (f.leagues || []).forEach((v) => out.push({ key: 'leagues', value: v, label: v }));
   if (f.include_international) out.push({ key: 'include_international', label: f.top_teams ? `T20Is, top ${f.top_teams}` : 'internationals' });
   if (f.start_date || f.end_date) out.push({ key: 'dates', label: dateWords(f.start_date, f.end_date) });
-  list('bowl_kind'); list('bowl_style', (v) => `v ${v}`); list('line'); list('length'); list('shot'); list('shot_family', (v) => SHOT(v));
+  list('bowl_kind'); list('bowl_style', (v) => `v ${(STYLE_WORDS[v] || v).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`); list('line'); list('length'); list('shot'); list('shot_family', (v) => SHOT(v));
   list('wagon_zone'); list('dismissal', (v) => `out ${String(v).toLowerCase()}`);
   if (f.bat_hand) out.push({ key: 'bat_hand', label: valueWords('bat_hand', f.bat_hand) });
   // A whole innings (overs 1-20 or 1-50) says nothing: no chip.
@@ -183,6 +191,7 @@ export const queryChips = (filters, groupBy) => {
     out.push({ key: 'overs', label: b ? `overs ${a}-${b}` : `from over ${a}` });
   }
   (f.dimension_filters || []).map(conditionOf).filter(Boolean).forEach((c) => out.push({ key: c.name, value: c.value, label: CONDITIONS[c.name][c.value] }));
+  (f.dimension_filters || []).filter((d) => !conditionOf(d) && !/^(fielder|country):/.test(d)).forEach((d) => out.push({ key: 'other', value: d, label: otherWords(d) }));
   if (f.innings) out.push({ key: 'innings', label: valueWords('innings', f.innings) });
   if (f.is_chase != null && f.is_chase !== '') out.push({ key: 'is_chase', label: f.is_chase === true || f.is_chase === 'true' ? 'chasing' : 'setting a target' });
   list('match_outcome', (v) => (v === 'win' ? 'in wins' : v === 'loss' ? 'in defeats' : v === 'draw' ? 'in draws' : v));
@@ -192,6 +201,8 @@ export const queryChips = (filters, groupBy) => {
   if (f.control != null && f.control !== '') out.push({ key: 'control', label: Number(f.control) === 1 ? 'in control' : 'false shots' });
   if (isCatchMap(groupBy)) out.push({ key: 'group_by', label: 'where caught' });
   else (groupBy || []).length && out.push({ key: 'group_by', label: `by ${groupBy.map((g) => GROUP_WORDS[g] || g).join(' & ')}` });
+  (f.having || []).forEach((h) => out.push({ key: 'having', value: h, label: otherWords(h) }));
+  [['min_runs', '+ runs'], ['min_wickets', '+ wickets']].forEach(([k, w]) => f[k] && out.push({ key: k, label: `${f[k]}${w}` }));
   if (f.min_balls) out.push({ key: 'min_balls', label: `${f.min_balls}+ balls` });
   return out;
 };
@@ -210,6 +221,7 @@ export const removeChip = (filters, groupBy, chip) => {
   else if (chip.key === 'fielder') f.dimension_filters = withFielders(f, fieldersOf(f).filter((v) => v !== chip.value)).dimension_filters;
   else if (chip.key === 'country') f.dimension_filters = withCountries(f, countriesOf(f).filter((v) => v !== chip.value)).dimension_filters;
   else if (chip.key === 'country_out') f.dimension_filters = (f.dimension_filters || []).filter((x) => x !== `country:ne:${chip.value}`);
+  else if (chip.key === 'other') f.dimension_filters = (f.dimension_filters || []).filter((x) => x !== chip.value);
   else if (CONDITIONS[chip.key]) f.dimension_filters = withCondition(f, chip.key, null).dimension_filters;
   else if (Array.isArray(f[chip.key])) f[chip.key] = f[chip.key].filter((v) => v !== chip.value);
   else f[chip.key] = Array.isArray(filters[chip.key]) ? [] : null;

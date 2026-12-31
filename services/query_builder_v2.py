@@ -1018,7 +1018,7 @@ def query_legacy_grouped(where_clause, params, group_by, db, has_batter_filters=
     scope_where = where_clause  # before the dimension filters, whose columns need the dimension joins
     if dimension_filters:
         where_clause = where_clause + " AND " + " AND ".join(
-            query_dimensions.filter_sql(dimension_filters, {**ldims, **query_dimensions.FILTER_ONLY}, query_params, prefix="ldimf"))
+            query_dimensions.filter_sql(dimension_filters, {**ldims, **query_dimensions.FILTER_ONLY, "venue": query_dimensions.Dimension("m.venue", None, False)}, query_params, prefix="ldimf"))
     for name in sorted(set(group_by) & set(query_dimensions.SPARSE_DIMENSIONS)):
         where_clause = f"{where_clause} AND {ldims[name].expr} IS NOT NULL"
     dim_cte_prefix = (",\n        ".join(dim_ctes) + ",\n        ") if dim_ctes else ""
@@ -2811,7 +2811,7 @@ def query_deliveries_service(
                     if rank.get("finished"):
                         merged_data = query_rank.finished(merged_data, fmt)
                     if rank["floor"]:
-                        rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt)
+                        rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt, rank["floor"], rank["by"])
                         merged_data = query_rank.enough(merged_data, rank["by"], rank["min_balls"], group_by)
                     merged_data = query_rank.ranked(merged_data, rank["by"], rank["order"])
                 total_innings_in_query = sum(int(r.get("innings_count") or 0) for r in merged_data)
@@ -2849,7 +2849,7 @@ def query_deliveries_service(
                     if rank.get("finished"):
                         merged_data = query_rank.finished(merged_data, fmt)
                     if rank["floor"]:
-                        rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt)
+                        rank["min_balls"] = query_rank.floor_of(merged_data, group_by, fmt, rank["floor"], rank["by"])
                         merged_data = query_rank.enough(merged_data, rank["by"], rank["min_balls"], group_by)
                     merged_data = query_rank.ranked(merged_data, rank["by"], rank["order"])
                 total_count = len(merged_data)
@@ -4069,9 +4069,10 @@ def handle_grouped_query(
     if rank:
         rank_order = query_rank.order_sql(rank["by"], rank["order"], metric_sign, bool(metrics_enabled))
         if rank["floor"]:
-            rank_floor_col = f", {query_rank.floor_sql(group_by, fmt)} as rank_floor"
+            counted_by = rank["by"] if metrics_enabled else None
+            rank_floor_col = ", " + query_rank.floor_sql(group_by, fmt, rank["floor"], counted_by) + " as rank_floor"
             outs = query_rank.MIN_OUTS if rank["by"] in query_rank.PER_OUT and "match_id" not in group_by else 0
-            having_where_clause = f"WHERE {having_predicate} AND balls >= rank_floor AND wickets >= {outs}"
+            having_where_clause = f"WHERE {having_predicate} AND {query_rank.counted(counted_by)} >= rank_floor AND wickets >= {outs}"
             coverage_selects += ", q.rank_floor AS rank_floor"
         if rank.get("finished"):
             having_where_clause = f"{having_where_clause or 'WHERE TRUE'} AND {query_rank.finished_sql(fmt)}"
@@ -4558,7 +4559,7 @@ def _run_deliveries_query_uncached(
         if rank_by not in query_rank.RANKS:
             raise QueryValidationError(f"rank_by must be one of: {', '.join(query_rank.RANKS)}.")
         if group_by and query_mode == "delivery" and ball_aggregation != "cumulative":
-            named = bool(batters or bowlers or players or partnership_players or match_ids)
+            named = query_rank.named_kind(group_by, batters, bowlers, bool(players or partnership_players or match_ids))
             rank = {"by": rank_by, "order": "asc" if rank_order == "asc" else "desc",
                     "floor": query_rank.needs_floor(rank_by, min_balls, named),
                     "finished": finished and {"match_id", "batting_team"} <= set(group_by)}
@@ -4596,6 +4597,9 @@ def _run_deliveries_query_uncached(
         parsed_dimension_filters = query_dimensions.parse_filters(dimension_filters, query_dimensions.FILTER_NAMES)
     except query_dimensions.DimensionFilterError as exc:
         raise QueryValidationError(str(exc))
+    # A ground goes by several names in the data: leaving it out leaves out all of them.
+    parsed_dimension_filters = [f for name, op, values in parsed_dimension_filters for f in (
+        [(name, op, [a]) for v in values for a in {v, *get_venue_aliases(v)}] if name == "venue" and op == "ne" else [(name, op, values)])]
     from services.metric_thresholds import ThresholdError, parse as parse_thresholds
     try:
         metric_thresholds, threshold_warnings = parse_thresholds(having)

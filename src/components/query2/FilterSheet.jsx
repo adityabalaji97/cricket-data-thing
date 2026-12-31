@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Autocomplete, Box, Drawer, TextField } from '@mui/material';
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import { colors, fonts } from '../../theme/hindsightDark';
-import { CATCH_MAP, CONDITION_FORMATS, COUNTRIES, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, ZONE_WORDS, cleanDates, conditionValue, countriesOf, datePresetOf, datePresets, fieldersOf, isCatchMap, phaseOf, seriesIn, valueWords, withCondition, withCountries, withFielders, withPhase } from './qbWords';
+import { createPortal } from 'react-dom';
+import { Autocomplete, createFilterOptions } from '@mui/material';
+import { useSheet } from '../look/useSheet';
+import { CATCH_MAP, CONDITION_FORMATS, COUNTRIES, GROUP_WORDS, KIND_WORDS, LENGTH_WORDS, LINE_WORDS, STYLE_WORDS, ZONE_WORDS, cleanDates, conditionValue, countriesOf, datePresetOf, datePresets, fieldersOf, isCatchMap, phaseOf, queryChips, seriesIn, valueWords, withCondition, withCountries, withFielders, withPhase } from './qbWords';
 
-// "Add filter" (QUERY_BUILDER_PLAN.md Q3): every filter the query builder has, in five plain groups, with a search
-// box. Tapping a filter opens its control in place; "Show results" applies them all and runs the query.
+// Every filter the query builder has, a row each in five plain groups with what it is set to, and a search. A row opens
+// its control in place; "Show results" applies them all and runs the query.
 
 const multi = (key, label, optionsKey, words) => ({ key, label, type: 'multi', optionsKey, words });
 const GROUPS = [
@@ -57,16 +57,16 @@ const GROUPS = [
       choices: [['', 'Either'], ['pink ball', 'Pink ball'], ['red ball', 'Red ball']],
       help: 'Pink-ball Tests are the day-night ones.' },
     multi('bowl_kind', 'Pace or spin', 'bowl_kind_options', (v) => KIND_WORDS[v] || v),
-    multi('bowl_style', 'Bowling type', 'bowl_style_options'),
+    multi('bowl_style', 'Bowling type', 'bowl_style_options', (v) => STYLE_WORDS[v] || v),
     multi('line', 'Line', 'line_options', (v) => LINE_WORDS[v] || v), multi('length', 'Length', 'length_options', (v) => LENGTH_WORDS[v] || v),
     multi('shot_family', 'Shot', 'shot_family_options'), { key: 'control', label: 'Control', type: 'choice', choices: [['', 'All balls'], ['1', 'In control'], ['0', 'False shots']] },
     multi('wagon_zone', 'Scoring zone', 'wagon_zone_all', (v) => ZONE_WORDS[v] || `Zone ${v}`),
     { key: 'bat_hand', label: 'Batting hand', type: 'choice', choices: [['', 'Both'], ['RHB', 'Right'], ['LHB', 'Left']] },
     multi('dismissal', 'How out', 'dismissal_all', (v) => ({ caught: 'Caught', bowled: 'Bowled', 'leg before wicket': 'LBW', 'run out': 'Run out', stumped: 'Stumped', 'hit wicket': 'Hit wicket' }[v] || v)),
     multi('crease_combo', 'Batting pair', 'crease_combo_all', (v) => valueWords('crease_combo', v))]],
-  ['Show', [{ key: 'catch_map', label: 'Catch map', type: 'catchmap' }, { key: 'group_by', label: 'Group by', type: 'groupby' }, { key: 'min_balls', label: 'Minimum balls', type: 'number' }]],
+  ['Show', [{ key: 'catch_map', label: 'Catch map', type: 'catchmap' }, { key: 'group_by', label: 'Split by', type: 'groupby' }, { key: 'min_balls', label: 'Minimum balls', type: 'number' }]],
 ];
-const GROUPABLE = ['year', 'season', 'phase', 'bowl_kind', 'bowl_style', 'line', 'length', 'wagon_zone', 'shot', 'venue', 'country', 'batter', 'bowler',
+export const GROUPABLE = ['year', 'season', 'phase', 'bowl_kind', 'bowl_style', 'line', 'length', 'wagon_zone', 'shot', 'venue', 'country', 'batter', 'bowler',
   'batting_team', 'bowling_team', 'competition', 'innings', 'bat_hand', 'dismissal', 'partnership', 'match_id',
   'home_away', 'in_sena', 'against_sena', 'opponent_strength', 'series', 'wickets_down_bucket', 'required_rate', 'lead', 'test_day', 'test_session', 'ball_colour',
   'crease_combo', 'batting_position', 'fielder'];
@@ -75,16 +75,17 @@ const FIXED = { wagon_zone_all: [1, 2, 3, 4, 5, 6, 7, 8], dismissal_all: ['caugh
   crease_combo_all: ['RHB_RHB', 'LHB_RHB', 'LHB_LHB'] };
 
 const Choice = ({ choices, value, onChange }) => (
-  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-    {choices.map(([v, l]) => {
-      const on = value !== undefined && String(value ?? '') === v;
-      return (
-        <Box key={v} component="button" type="button" onClick={() => onChange(v)}
-          sx={{ all: 'unset', cursor: 'pointer', border: `1px solid ${on ? colors.accent : colors.borderStrong}`, color: on ? colors.accent : colors.textMed,
-            borderRadius: '999px', px: 1.5, py: 0.5, fontSize: 13.5, '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>{l}</Box>
-      );
-    })}
-  </Box>
+  <div className="hs-chips wrap">
+    {choices.map(([v, l]) => <button key={v} type="button" className="hs-btn" aria-pressed={value !== undefined && String(value ?? '') === v} onClick={() => onChange(v)}>{l}</button>)}
+  </div>
+);
+const near = createFilterOptions({ limit: 40, ignoreAccents: true }); // thousands of players: a screenful is plenty
+/** A search over a long list; the list opens outside the sheet, so it carries the look itself. */
+const Pick = ({ many = true, label, options, value, words = (v) => String(v), onChange, look }) => (
+  <Autocomplete multiple={many} options={options} value={value} getOptionLabel={(v) => words(v)} onChange={(_, v) => onChange(v)} filterOptions={near} filterSelectedOptions noOptionsText="Nothing by that name"
+    slotProps={{ paper: { className: 'hs hs-list', 'data-look': look }, popper: { sx: { zIndex: 1500 } } }}
+    renderTags={(list, props) => list.map((v, i) => { const { key, onDelete } = props({ index: i }); return <span key={key} className="hs-chip"><span>{words(v)}</span><button type="button" aria-label={`Remove ${words(v)}`} onClick={onDelete}>×</button></span>; })}
+    renderInput={(p) => <div ref={p.InputProps.ref} className="hs-picker">{p.InputProps.startAdornment}<input {...p.inputProps} aria-label={label} placeholder={value?.length ? '' : label} /></div>} />
 );
 
 // Presets first, and the date fields only under "Pick dates": tapping a phone's date field sets today (Q7).
@@ -98,152 +99,65 @@ const Dates = ({ draft, set }) => {
     set({ start_date: datePresets().find(([l]) => l === v)[1], end_date: null });
   };
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+    <>
       <Choice choices={choices} value={picking ? 'custom' : preset} onChange={pick} />
-      {picking && (
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          {[['start_date', 'From'], ['end_date', 'To']].map(([k, l]) => (
-            <TextField key={k} type="date" size="small" label={l} InputLabelProps={{ shrink: true }} value={draft[k] || ''}
-              onChange={(e) => set({ [k]: e.target.value || null })} sx={{ flex: 1 }} />
-          ))}
-        </Box>
-      )}
-    </Box>
+      {picking && <div className="hs-pick">{[['start_date', 'From'], ['end_date', 'To']].map(([k, l]) => <label key={k}>{l}<input type="date" value={draft[k] || ''} onChange={(e) => set({ [k]: e.target.value || null })} /></label>)}</div>}
+    </>
   );
 };
 
-const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy }) => {
-  const opts = FIXED[item.optionsKey] || (options?.[item.optionsKey] || []).filter((v) => v !== '-' && v !== '');
-  const words = item.words || ((v) => (item.key === 'shot_family' ? options?.shot_family_definitions?.[v]?.label || v : String(v)));
-  if (item.type === 'multi') {
-    return (
-      <Autocomplete multiple size="small" options={opts} value={draft[item.key] || []} getOptionLabel={(v) => words(v)}
-        onChange={(_, v) => set({ [item.key]: v })} renderInput={(p) => <TextField {...p} placeholder={`Any ${item.label.toLowerCase()}`} />} />
-    );
-  }
-  if (item.type === 'single') {
-    return (
-      <Autocomplete size="small" options={opts} value={draft[item.key] || null} onChange={(_, v) => set({ [item.key]: v })}
-        renderInput={(p) => <TextField {...p} placeholder={`Any ${item.label.toLowerCase()}`} />} />
-    );
-  }
+const Control = ({ fmt, item, draft, set, options, groupBy, setGroupBy, look }) => {
+  const opts = (FIXED[item.optionsKey] || options?.[item.optionsKey] || []).filter((v) => v !== '-' && v !== '').sort((a, b) => /unknown/i.test(a) - /unknown/i.test(b));
+  const words = item.words || ((v) => (item.key === 'shot_family' ? options?.shot_family_definitions?.[v]?.label || v : String(v))); const any = `Any ${item.label.toLowerCase()}`;
+  if (item.type === 'multi' && opts.length && opts.length <= 9) return (
+    <div className="hs-chips wrap">{opts.map((v) => { const on = (draft[item.key] || []).map(String).includes(String(v)); return <button key={v} type="button" className="hs-btn" aria-pressed={on} onClick={() => set({ [item.key]: on ? draft[item.key].filter((x) => String(x) !== String(v)) : [...(draft[item.key] || []), v] })}>{words(v)}</button>; })}</div>);
+  if (item.type === 'multi') return <Pick look={look} label={any} options={opts} value={draft[item.key] || []} words={words} onChange={(v) => set({ [item.key]: v })} />;
+  if (item.type === 'single') return <Pick look={look} many={false} label={any} options={opts} value={draft[item.key] || null} onChange={(v) => set({ [item.key]: v })} />;
   if (item.type === 'dates') return <Dates draft={draft} set={set} />;
-  if (item.type === 'toggle') {
-    return <Choice choices={[['false', 'Leagues only'], ['true', 'Include internationals']]} value={String(Boolean(draft.include_international))}
-      onChange={(v) => set({ include_international: v === 'true' })} />;
-  }
-  if (item.type === 'choice') {
-    return <Choice choices={(['TEST', 'ALL'].includes(fmt) && item.testChoices) || item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
-  }
-  if (item.type === 'fielder') {
-    return (
-      <>
-        <Autocomplete multiple size="small" options={options?.fielders || []} value={fieldersOf(draft)} onChange={(_, v) => set(withFielders(draft, v))}
-          renderInput={(p) => <TextField {...p} placeholder="Any fielder" />} />
-        <Box sx={{ fontSize: 12.5, color: colors.textLo, mt: 0.5 }}>Who took the catch. About four matches in five name the fielder.</Box>
-      </>
-    );
-  }
-  if (item.type === 'country') {
-    return <Autocomplete multiple size="small" options={COUNTRIES} value={countriesOf(draft)} onChange={(_, v) => set(withCountries(draft, v))}
-      renderInput={(p) => <TextField {...p} placeholder="Anywhere" />} />;
-  }
-  if (item.type === 'catchmap') {
-    const on = isCatchMap(groupBy);
-    return (
-      <>
-        <Choice choices={[['', 'Off'], ['on', 'Draw every catch']]} value={on ? 'on' : ''}
-          onChange={(v) => { setGroupBy(v ? CATCH_MAP : []); set({ dismissal: v ? ['caught'] : [] }); }} />
-        <Box sx={{ fontSize: 12.5, color: colors.textLo, mt: 0.75 }}>Where the catches were taken, under all the filters above.</Box>
-      </>
-    );
-  }
+  if (item.type === 'toggle') return <Choice choices={[['false', 'Leagues only'], ['true', 'Include internationals']]} value={String(Boolean(draft.include_international))} onChange={(v) => set({ include_international: v === 'true' })} />;
+  if (item.type === 'choice') return <Choice choices={(['TEST', 'ALL'].includes(fmt) && item.testChoices) || item.choices} value={draft[item.key]} onChange={(v) => set({ [item.key]: v === '' ? null : v })} />;
+  if (item.type === 'fielder') return <><Pick look={look} label="Any fielder" options={options?.fielders || []} value={fieldersOf(draft)} onChange={(v) => set(withFielders(draft, v))} /><p>Who took the catch. About four matches in five name the fielder.</p></>;
+  if (item.type === 'country') return <Pick look={look} label="Anywhere" options={COUNTRIES} value={countriesOf(draft)} onChange={(v) => set(withCountries(draft, v))} />;
+  if (item.type === 'catchmap') return <Choice choices={[['', 'Off'], ['on', 'Draw every catch']]} value={isCatchMap(groupBy) ? 'on' : ''} onChange={(v) => { setGroupBy(v ? CATCH_MAP : []); set({ dismissal: v ? ['caught'] : [] }); }} />;
   if (item.type === 'phase') return <Choice choices={item.choices} value={phaseOf(draft, fmt) ?? undefined} onChange={(v) => set(withPhase(draft, fmt, v))} />;
-  if (item.type === 'condition') {
-    return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        <Choice choices={item.choices === 'series' ? [['', 'Any'], ...seriesIn(fmt).map((v) => [v, v])] : item.choices} value={conditionValue(draft, item.key)} onChange={(v) => set(withCondition(draft, item.key, v))} />
-        <Box sx={{ fontSize: 12.5, color: colors.textLo }}>{item.help}</Box>
-      </Box>
-    );
-  }
-  if (item.type === 'number') {
-    return <TextField type="number" size="small" value={draft.min_balls || ''} placeholder="e.g. 60" onChange={(e) => set({ min_balls: e.target.value ? Number(e.target.value) : null })} />;
-  }
-  return (
-    <Autocomplete multiple size="small" options={GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt))} value={isCatchMap(groupBy) ? [] : groupBy} getOptionLabel={(v) => GROUP_WORDS[v] || v}
-      onChange={(_, v) => setGroupBy(v)} renderInput={(p) => <TextField {...p} placeholder="No grouping: one total" />} />
-  );
+  if (item.type === 'condition') return <><Choice choices={item.choices === 'series' ? [['', 'Any'], ...seriesIn(fmt).map((v) => [v, v])] : item.choices} value={conditionValue(draft, item.key)} onChange={(v) => set(withCondition(draft, item.key, v))} /><p>{item.help}</p></>;
+  if (item.type === 'number') return <input className="hs-find" type="number" inputMode="numeric" min="0" aria-label={item.label} value={draft.min_balls || ''} placeholder="e.g. 60" onChange={(e) => set({ min_balls: e.target.value ? Number(e.target.value) : null })} />;
+  return <Pick look={look} label="No split: one total" options={GROUPABLE.filter((v) => (CONDITION_FORMATS[v] || [fmt]).includes(fmt))} value={isCatchMap(groupBy) ? [] : groupBy} words={(v) => GROUP_WORDS[v] || v} onChange={setGroupBy} />;
 };
 
-const FilterSheet = ({ fmt, open, onClose, filters, groupBy, options, focus, onApply }) => {
-  const [draft, setDraft] = useState(filters);
-  const [gb, setGb] = useState(groupBy);
-  const [openKey, setOpenKey] = useState(null);
-  const [search, setSearch] = useState('');
-  useEffect(() => {
-    if (open) { setDraft(filters); setGb(groupBy); setOpenKey(focus || null); setSearch(''); }
-  }, [open, filters, groupBy, focus]);
+const FilterSheet = ({ fmt, onClose, filters, groupBy, options, focus, onApply, look }) => {
+  const [draft, setDraft] = useState(filters); const [gb, setGb] = useState(groupBy); const [openKey, setOpenKey] = useState(focus || null); const [search, setSearch] = useState(''); const { sheet, close } = useSheet(onClose);
+  useEffect(() => { if (focus) sheet.current?.querySelector('[aria-expanded=true]')?.scrollIntoView?.({ block: 'center' }); }, [focus, sheet]);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const groups = useMemo(() => {
-    const s = search.trim().toLowerCase();
-    const shown = GROUPS.map(([g, items]) => [g, items.filter((i) => (i.formats || CONDITION_FORMATS[i.key] || [fmt]).includes(fmt))]);
-    if (!s) return shown;
-    return shown.map(([g, items]) => [g, items.filter((i) => `${i.label} ${g}`.toLowerCase().includes(s))]).filter(([, items]) => items.length);
-  }, [search, fmt]);
-  const isSet = (i) => {
-    if (i.key === 'dates') return Boolean(draft.start_date || draft.end_date);
-    if (i.key === 'group_by') return gb.length > 0 && !isCatchMap(gb);
-    if (i.type === 'fielder') return fieldersOf(draft).length > 0;
-    if (i.type === 'country') return countriesOf(draft).length > 0;
-    if (i.type === 'catchmap') return isCatchMap(gb);
-    if (i.type === 'phase') return draft.over_min != null || draft.over_max != null;
-    if (i.type === 'condition') return conditionValue(draft, i.key) != null;
-    const v = draft[i.key];
-    return Array.isArray(v) ? v.length > 0 : v != null && v !== '' && v !== false;
-  };
-
-  return (
-    <Drawer anchor="bottom" open={open} onClose={onClose}
-      PaperProps={{ sx: { bgcolor: colors.surface2, color: colors.textHi, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxWidth: 560, mx: 'auto',
-        maxHeight: '88vh', px: 2, pt: 1.25, pb: 'calc(14px + env(safe-area-inset-bottom, 0px))' } }}>
-      <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: colors.borderStrong, alignSelf: 'center', mb: 1.25 }} />
-      <Box sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 20, mb: 1 }}>Filters</Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, border: `1px solid ${colors.borderStrong}`, borderRadius: '12px', px: 1.25, py: 0.75, mb: 1 }}>
-        <SearchRoundedIcon fontSize="small" sx={{ color: colors.textLo }} />
-        <Box component="input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search filters: “yorker”, “chasing”…" aria-label="Search filters"
-          sx={{ all: 'unset', flex: 1, fontSize: 14, color: colors.textHi, '&::placeholder': { color: colors.textLo } }} />
-      </Box>
-      <Box sx={{ overflowY: 'auto', flex: 1, pb: 1 }}>
-        {groups.map(([g, items]) => (
-          <Box key={g} sx={{ mt: 1.25 }}>
-            <Box sx={{ fontFamily: fonts.mono, fontSize: 10.5,   color: colors.textLo, mb: 0.75 }}>{g}</Box>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-              {items.map((i) => (
-                <Box key={i.key} component="button" type="button" onClick={() => setOpenKey(openKey === i.key ? null : i.key)}
-                  sx={{ all: 'unset', cursor: 'pointer', borderRadius: '999px', px: 1.5, py: 0.5, fontSize: 13.5,
-                    border: `1px solid ${openKey === i.key || isSet(i) ? colors.accent : colors.borderStrong}`,
-                    color: isSet(i) ? colors.accent : colors.textHi, bgcolor: openKey === i.key ? 'rgba(182,242,74,0.08)' : 'transparent',
-                    '&:focus-visible': { outline: `2px solid ${colors.accent}` } }}>
-                  {i.label}{isSet(i) ? ' •' : ''}
-                </Box>
-              ))}
-            </Box>
-            {items.some((i) => i.key === openKey) && (
-              <Box sx={{ mt: 1 }}>
-                <Control fmt={fmt} item={items.find((i) => i.key === openKey)} draft={draft} set={set} options={options} groupBy={gb} setGroupBy={setGb} />
-              </Box>
-            )}
-          </Box>
+    const s = search.trim().toLowerCase(); const shown = GROUPS.map(([g, items]) => [g, items.filter((i) => (i.formats || CONDITION_FORMATS[i.key] || [fmt]).includes(fmt))]);
+    // By a filter's name, or by anything it can be set to: "yorker" finds Length.
+    const can = (i) => [i.label, ...(Array.isArray(i.choices) ? i.choices.map((c) => c[1]) : []), ...(['batters', 'bowlers', 'venues'].includes(i.optionsKey) ? [] : (FIXED[i.optionsKey] || options?.[i.optionsKey] || []).map((v) => (i.words ? i.words(v) : String(v)))), ...(i.key === 'series' ? seriesIn(fmt) : []), ...(i.key === 'country' ? COUNTRIES : []), ...(i.key === 'group_by' ? GROUPABLE.map((v) => GROUP_WORDS[v] || v) : [])].join(' ').toLowerCase().includes(s);
+    return s ? shown.map(([g, items]) => [g, items.filter((i) => can(i) || g.toLowerCase().includes(s))]).filter(([, items]) => items.length) : shown;
+  }, [search, fmt, options]);
+  const chips = queryChips(draft, gb);
+  /** What a filter is set to, in words. */
+  const now = (i) => chips.filter((c) => c.key === i.key || (i.key === 'catch_map' && isCatchMap(gb) && c.key === 'group_by')).filter((c) => !(i.key === 'group_by' && isCatchMap(gb))).map((c) => c.label).join(', ');
+  const [first] = useState(() => GROUPS.flatMap(([, items]) => items).filter((i) => now(i))); // what was set when the sheet opened, so nothing moves while it is used
+  return createPortal(
+    <div className="hs hs-over" data-look={look} role="dialog" aria-modal="true" aria-label="Filters">
+      <div className="hs-sheet hs-slot hs-filters" ref={sheet}>
+        <div className="hs-head"><h2>Filters</h2><button type="button" className="hs-x" aria-label="Close" ref={close} onClick={onClose}>×</button></div>
+        <input className="hs-find" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a filter: yorker, chasing" aria-label="Find a filter" />
+        {[...(search.trim() || !first.length ? [] : [[`Set (${first.length})`, first]]), ...groups.map(([g, items]) => [g, search.trim() ? items : items.filter((i) => !first.includes(i))]).filter(([, items]) => items.length)].map(([g, items]) => (
+          <section key={g}><h3>{g}</h3>
+            {items.map((i) => { const on = openKey === i.key; const said = now(i); return (
+              <div key={i.key}>
+                <button type="button" className="hs-row" aria-expanded={on} onClick={() => setOpenKey(on ? null : i.key)}><span>{i.label}</span><small className={said ? 'set' : ''}>{said || 'any'}</small></button>
+                {on && <div className="hs-control"><Control fmt={fmt} item={i} draft={draft} set={set} options={options} groupBy={gb} setGroupBy={setGb} look={look} /></div>}
+              </div>); })}
+          </section>
         ))}
-      </Box>
-      <Box component="button" type="button" onClick={() => { onApply(cleanDates(draft), gb); onClose(); }}
-        sx={{ all: 'unset', cursor: 'pointer', textAlign: 'center', bgcolor: colors.accent, color: colors.bg, borderRadius: '999px', py: 1, fontWeight: 700,
-          fontSize: 15, mt: 1, '&:focus-visible': { outline: `2px solid ${colors.textHi}`, outlineOffset: 2 } }}>
-        Show results
-      </Box>
-    </Drawer>
-  );
+        {!groups.length && <p>No filter by that name.</p>}
+        <div className="hs-apply"><button type="button" className="hs-btn" onClick={() => { setDraft(Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, k in KEEP ? KEEP[k] : Array.isArray(v) ? [] : null]))); setGb([]); }}>Clear all</button><button type="button" className="hs-btn on" onClick={() => { onApply(cleanDates(draft), gb); onClose(); }}>Show results</button></div>
+      </div>
+    </div>, document.body);
 };
+const KEEP = { limit: 1000, offset: 0, include_international: false, show_summary_rows: false, query_mode: 'delivery' };
 
 export default FilterSheet;
