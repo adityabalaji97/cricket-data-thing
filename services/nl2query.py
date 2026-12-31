@@ -1734,9 +1734,12 @@ def _apply_exact(query: str, filters: Dict[str, Any], group_by: List[str], warni
     if least:
         filters["having"] = [*(h for h in filters.get("having") or [] if not h.startswith("innings_count:")), f"innings_count:gte:{least.group(1) or least.group(2)}"]
         warnings = [w for w in warnings if not re.search(r"\d+\s*\+?\s*(?:innings|matches|games)", w)]
+    both = _TWO_SIDES.match(query)
+    sides = [_side(n) for n in both.groups()] if both else []
+    if len(sides) == 2 and all(sides) and set(sides) <= {*(filters.get("batting_teams") or []), *(filters.get("bowling_teams") or []), *(filters.get("teams") or [])}:
+        # The model set the two sides itself, and may still say it couldn't.
+        warnings = [w for w in warnings if not re.search(r"\bv(?:s|ersus)?\b", w)]
     if not any(filters.get(k) for k in ("batters", "bowlers", "players", "teams", "batting_teams", "bowling_teams")):
-        both = _TWO_SIDES.match(query)
-        sides = [_side(n) for n in both.groups()] if both else []
         if len(sides) == 2 and all(sides) and sides[0] != sides[1]:
             filters["batting_teams"], filters["bowling_teams"] = list(sides), list(sides)
             warnings = [w for w in warnings if not re.search(r"\bv(?:s|ersus)?\b", w)]
