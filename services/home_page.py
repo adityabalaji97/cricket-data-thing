@@ -5,6 +5,7 @@ The picture is the first of these there is (cricket review, 31 Dec 2026):
   story   a T20 we hold that ended in the last STORY_DAYS days, won from 25% or less, or with a winner whose own balls added 40 points of win
           chance. It leads for one day (IST) and never again; app_meta 'home_led' remembers which have.
   match   the next match: the biggest of those still to start today, else of the next day that has any, within AHEAD_DAYS
+          A big one today (BIG or more, and CLEAR above the story's own match) goes before a story, which then keeps its day for later.
   game    the biggest recent game we hold
 
 Never a player's numbers with no match behind them: a visitor can't tell why that player is there.
@@ -32,16 +33,18 @@ from services.big_games import _BOARD_LEAGUES, FULL_MEMBERS, drama, stature
 
 logger = logging.getLogger(__name__)
 
-VERSION = "h1"
+VERSION = "h2"
 STORY_DAYS = 3
 STORY_STATURE = 35
 FELL_TO = 0.25        # the winners' lowest chance
+BIG, CLEAR = 60, 25     # points of services/big_games.stature
 ADDED = 0.40          # or the win chance one winner's own balls added
 AHEAD_DAYS = 3
 ROWS_AHEAD = 60       # hours of matches listed
 NEXT = 4
 FRESH_DAYS = 7
 AT_LEAST, AT_MOST = 3, 5
+PLAYS_FOR = {"T20": 4, "ODI": 9}  # hours a match that has started is still shown
 SOON = 2
 KEEP_SECONDS = 120
 IST = timedelta(hours=5, minutes=30)
@@ -83,7 +86,7 @@ def pick_story(games: List[Dict[str, Any]], today: date, led: Dict[str, str]) ->
 
 def pick_match(fixtures: List[Dict[str, Any]], now: datetime) -> Optional[Dict[str, Any]]:
     """The biggest match still to start on the first day that has any; of equals, the next to start."""
-    ahead = [f for f in fixtures if f.get("start_utc") and not f.get("is_live") and datetime.fromisoformat(f["start_utc"]) > now]
+    ahead = [f for f in fixtures if f.get("start_utc") and not f.get("is_live") and datetime.fromisoformat(f["start_utc"]) > now and size(f)]
     ahead = [f for f in ahead if (day_of(f["start_utc"]) - (now + IST).date()).days <= AHEAD_DAYS]
     if not ahead:
         return None
@@ -91,19 +94,39 @@ def pick_match(fixtures: List[Dict[str, Any]], now: datetime) -> Optional[Dict[s
     return min((f for f in ahead if day_of(f["start_utc"]) == first), key=lambda f: (-size(f), f["start_utc"]))
 
 
+def goes_first(match: Optional[Dict[str, Any]], story: Dict[str, Any], now: datetime) -> bool:
+    """A big match later today is what people came for; a small league's comeback can wait a day."""
+    return bool(match) and day_of(match["start_utc"]) == (now + IST).date() and size(match) >= max(BIG, story["stature"] + CLEAR)
+
+
+def being_played(f: Dict[str, Any], now: datetime) -> bool:
+    """Said by the scoreboard, or by the clock: its list of matches can be an hour old."""
+    if f.get("is_live"):
+        return True
+    begun = f.get("start_utc") and datetime.fromisoformat(f["start_utc"])
+    return bool(begun) and begun <= now < begun + timedelta(hours=PLAYS_FOR.get(f.get("format"), 9))
+
+
 def next_rows(fixtures: List[Dict[str, Any]], now: datetime, lead_id: Optional[str]) -> List[Dict[str, Any]]:
-    """The other matches: Tests being played, then those to start soon."""
-    live = [f for f in fixtures if f.get("is_live") and f.get("format") == "TEST"]
+    """The other matches: those being played, then those to start soon."""
+    live = [{**f, "is_live": True} for f in fixtures if being_played(f, now)]
+    live.sort(key=lambda f: -size(f))
     soon = [f for f in fixtures if f.get("start_utc") and not f.get("is_live") and now < datetime.fromisoformat(f["start_utc"]) <= now + timedelta(hours=ROWS_AHEAD)]
     soon.sort(key=lambda f: f["start_utc"])
-    return [f for f in live + soon if str(f.get("match_id")) != lead_id][:NEXT]
+    return [f for f in live[:2] + soon if str(f.get("match_id")) != lead_id][:NEXT]
+
+
+def worth(game: Dict[str, Any], today: date) -> int:
+    return game["stature"] + drama(game) - 10 * (today - date.fromisoformat(game["ended"])).days
 
 
 def recent_rows(games: List[Dict[str, Any]], today: date, lead_id: Optional[str]) -> List[Dict[str, Any]]:
-    """The newest games with a scorecard: up to AT_MOST from the last week, and never fewer than AT_LEAST."""
-    games = [g for g in games if g["match_id"] != lead_id and not NO_RESULT.search(g.get("result_text") or "")]
-    fresh = [g for g in games if (today - date.fromisoformat(g["date"])).days <= FRESH_DAYS]
-    return (fresh if len(fresh) >= AT_LEAST else games[:AT_LEAST])[:AT_MOST]
+    """The biggest games of the last week that have a scorecard, newest first; never fewer than AT_LEAST while there are any."""
+    games = [g for g in games if g["match_id"] != lead_id and g["stature"] and not NO_RESULT.search(g.get("result_text") or "")]
+    newest = sorted(games, key=lambda g: g["ended"], reverse=True)
+    fresh = [g for g in newest if (today - date.fromisoformat(g["ended"])).days <= FRESH_DAYS]
+    best = sorted(fresh, key=lambda g: -worth(g, today))[:AT_MOST] if len(fresh) >= AT_LEAST else newest[:AT_LEAST]
+    return sorted(best, key=lambda g: g["ended"], reverse=True)
 
 
 def results_to_come(board: List[Dict[str, Any]], today: date, held: set) -> List[Dict[str, Any]]:
@@ -111,11 +134,11 @@ def results_to_come(board: List[Dict[str, Any]], today: date, held: set) -> List
     found = []
     for g in board:
         said = g.get("result_text") or ""
-        worth = stature(g["format"], g["team1"], g["team2"], g.get("league"))
+        points = stature(g["format"], g["team1"], g["team2"], g.get("league"))
         age = (today - date.fromisoformat(g["ended"])).days
-        if g["match_id"] in held or not worth or not g.get("winner") or age > FRESH_DAYS or NO_RESULT.search(said):
+        if g["match_id"] in held or not points or not g.get("winner") or age > FRESH_DAYS or NO_RESULT.search(said):
             continue
-        found.append((worth + drama(g) - 10 * age, g))
+        found.append((points + drama(g) - 10 * age, g))
     best = [g for _, g in sorted(found, key=lambda q: -q[0])[:SOON]]
     return [{k: g[k] for k in ("match_id", "format", "league", "ended", "team1", "team2", "winner", "result_text")} for g in sorted(best, key=lambda g: g["ended"], reverse=True)]
 
@@ -127,21 +150,29 @@ def _games(db, today: date) -> List[Dict[str, Any]]:
     from services.match_browse import browse
     from services.match_page import get_page as match_page
 
-    found = browse(db, competition="main", limit=30, date_from=(today - timedelta(days=45)).isoformat(), date_to=today.isoformat())["matches"]
+    span = {"date_from": (today - timedelta(days=45)).isoformat(), "date_to": today.isoformat()}
+    seen: Dict[str, Dict[str, Any]] = {}  # internationals asked for by name: in June the T20 Blast alone would fill the list
+    for competition, limit in (("main", 30), ("T20I", 20), ("ODI", 8), ("Test", 6)):
+        for m in browse(db, competition=competition, limit=limit, **span)["matches"]:
+            seen.setdefault(str(m["match_id"]), m)
+    found = sorted(seen.values(), key=lambda m: str(m["date"]), reverse=True)
+    last_day = dict(db.execute(text("SELECT p_match, MAX(day) FROM tests.delivery_details WHERE p_match = ANY(:ids) GROUP BY 1"),
+                               {"ids": [i for i, m in seen.items() if m["format"] == "TEST"]}).fetchall())
     out = []
     for i, m in enumerate(found):
         g = {k: m.get(k) for k in ("match_id", "date", "format", "competition_display", "venue", "team1", "team2", "team1_full", "team2_full", "winner", "result_text", "innings_scores", "chance")}
         g.update(match_id=str(m["match_id"]), date=str(m["date"])[:10], low=None, share=None, best=None, target=None)
+        g["ended"] = min(today, date.fromisoformat(g["date"]) + timedelta(days=(last_day.get(g["match_id"]) or 5) - 1 if m["format"] == "TEST" else 0)).isoformat()
         g["stature"] = stature(m["format"], m["team1"], m["team2"], m["competition_display"])
         recent = (today - date.fromisoformat(g["date"])).days <= FRESH_DAYS + 1
         if m["format"] == "T20" and m.get("winner") and (recent or i < 2 * AT_MOST):
             page = match_page(db, g["match_id"]) or {}
             target = page.get("target") or {}
             if target.get("revised"):
-                g["target"] = {"runs": target["runs"], "balls": target["balls"]}  # no line and no bars: the longer bar may have lost
-            elif page.get("line") and g["chance"]:
+                g["target"], g["chance"] = {"runs": target["runs"], "balls": target["balls"]}, None  # no bars either: the longer one may have lost
+            if page.get("line"):
                 ours = [r for r in page["ranked"] if r["team"] == page["winner"]]
-                g["low"] = g["chance"]["low"]
+                g["low"] = g["chance"]["low"] if g["chance"] else None  # a rain game isn't a story
                 if ours and ours[0]["v"] > 0:
                     g["share"], g["best"] = ours[0]["v"], {"name": ours[0]["n"], "share": ours[0]["v"]}
         out.append(g)
@@ -200,7 +231,7 @@ def row_of(fixture: Dict[str, Any], page: Optional[Dict[str, Any]]) -> Dict[str,
     row.update(where=ground.get("where"), country=ground.get("country"))
     if row["format"] == "TEST":
         if ground.get("games") and ground.get("where") == "here":
-            row["tests"] = [ground["games"], ground.get("drawn") or 0]
+            row["tests"] = [ground["games"], ground.get("drawn") or 0, int(page["window"]["start_date"][:4])]
     elif ground.get("totals"):
         row["range"] = {k: ground["totals"][k] for k in ("lo", "mid", "hi")}
     step = (page or {}).get("stronger")
@@ -252,21 +283,22 @@ def build(db, now: datetime, wait: bool = False) -> Dict[str, Any]:
     building, ours = found is None, found or []
     lead: Optional[Dict[str, Any]] = None
     led = led_before(db)
+    match = pick_match(fixtures, now)
     story = pick_story(ours, today, led)
+    if story and goes_first(match, story, now):
+        story = None
     page = match_page(db, story["match_id"]) if story else None
     if story and page:
         lead = {"kind": "story", "match_id": story["match_id"], "competition": story["competition_display"], "low": story["low"], "page": page}
         if story["match_id"] not in led:
             remember(led, story["match_id"], today)
-    match = None if lead or found is None else pick_match(fixtures, now)
-    if match:
+    if match and not lead and found is not None:  # until the games are read, a story may be on its way
         preview = _preview(db, match, wait)
         building = building or preview is None
         lead = {"kind": "match", "match_id": str(match.get("match_id")), "fixture": row_of(match, preview), "page": picture_page(preview) if preview else None}
     if not lead and ours:
-        best = max((g for g in ours if not NO_RESULT.search(g["result_text"] or "")), default=None,
-                   key=lambda g: g["stature"] + drama(g) - 10 * (today - date.fromisoformat(g["date"])).days)
-        page = match_page(db, best["match_id"]) if best and best["format"] != "TEST" else None
+        best = max((g for g in ours if g["format"] != "TEST" and not NO_RESULT.search(g["result_text"] or "")), default=None, key=lambda g: worth(g, today))
+        page = match_page(db, best["match_id"]) if best else None
         if page:
             lead = {"kind": "game", "match_id": best["match_id"], "competition": best["competition_display"], "low": best["low"], "page": page}
     lead_id = lead and lead["match_id"]

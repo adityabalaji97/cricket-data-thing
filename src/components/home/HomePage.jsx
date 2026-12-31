@@ -67,7 +67,7 @@ const Lead = ({ lead }) => {
 
 const Fixture = ({ f }) => (
   <Link to={previewHref(f)} onClick={() => track('landing_open', { what: 'next' })}>
-    <small><span>{compOf(f)}, {place(f.venue)}</span><span>{f.is_live ? `Day ${f.day || 1}${f.stumps ? ', stumps' : ''}` : whenOf(f.start_utc)}</span></small>
+    <small><span>{compOf(f)}, {place(f.venue)}</span><span>{f.is_live ? (f.format === 'TEST' ? `Day ${f.day || 1}${f.stumps ? ', stumps' : ', in play'}` : 'In play') : whenOf(f.start_utc)}</span></small>
     <div className={f.range ? 'ho-two' : ''}><p>{f.team1} v {f.team2}</p>{f.range && <div className="hs-pic" dangerouslySetInnerHTML={{ __html: rangeBar(f.range, f.format === 'ODI') }} />}</div>
     {rowSays(f).map((t) => <p key={t} className="ho-say">{t}</p>)}
   </Link>

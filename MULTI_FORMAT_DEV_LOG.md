@@ -2268,10 +2268,10 @@ for the picture only (rankings, team table, who did most, par). Cautions and ran
 ### 2026-12-31: The home page and the site's two bars in the new look (Claude Code) (NOT LIVE)
 Four parts: the ask box, the day's picture, the next matches, the recent games. Both advisors reviewed it before the prototype and twice after.
 - **One call** (`GET /home-page`, `services/home_page.py`; its docstring has the rules): a comeback or one player's win from the last three days
-  leads for one day (`app_meta.home_led` remembers); else the biggest match still to start on the next day that has one; else the biggest recent
+  leads for one day (`app_meta.home_led` remembers), unless a much bigger match is still to start today; else the biggest match still to start on the next day that has one; else the biggest recent
   game. Never a player's numbers without a match behind them: the owner couldn't tell why that player was there.
 - **Rows:** a ground's usual first innings, never who will win; "well ahead" only between full members 150+ rating points apart. Recent games name
-  the winners' best by win chance added. A rain-cut chase shows its target and no line or bars. Results we don't hold yet are plain lines at the end.
+  the winners' best by win chance added. The five biggest of the week, newest first. A rain-cut chase shows its target and no line or bars. A match being played shows no score. Results we don't hold yet are plain lines at the end.
 - `scripts/warm_pages.py` builds the home page and its previews first after the nightly load. A preview not built yet: `building`, and the page asks again.
 - **The bars** (`nav/SiteBar.jsx`) replace the header, the bottom bar and the Explore drawer on every page. They take the page's look; the light or dark
   switch is there and gone from each page (`useLook` is one shared store). Search and More open over the page. Pages still dark only

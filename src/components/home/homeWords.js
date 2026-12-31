@@ -22,7 +22,7 @@ export const leadOf = (lead, now = new Date()) => {
   if (!lead) return null;
   if (lead.kind === 'match') {
     const f = lead.fixture; const p = lead.page; const names = (p ? sidesOf(p) : [f.team1, f.team2]).join(' v '); const e = p && previewCards(p).find((c) => c.id === 'expect');
-    const said = !e || e.title === 'What to expect' ? '' : f.format === 'TEST' ? e.title.split(';')[0].replace(/^(Pace|Spin) /, lowerFirst) : /^\d/.test(e.title) ? `usually ${e.title.split(', ')[0]}` : e.title;
+    const said = !e || e.title === 'What to expect' ? '' : f.format === 'TEST' ? e.title.split(';')[0].replace(/^(Pace|Spin) /, lowerFirst) : /^\d/.test(e.title) ? `usually ${p.ground.totals.lo} to ${p.ground.totals.hi} batting first` : e.title;
     return { over: `${compOf(f)}, ${lowerFirst(whenOf(f.start_utc, now)).replace(/^(mon|tue|wed|thu|fri|sat|sun)/, (w) => w[0].toUpperCase() + w.slice(1))} at ${place(f.venue)}`, title: said ? `${names}: ${said}` : names, svg: e?.svg, keys: e?.keys, note: f.format === 'TEST' ? '' : e?.note, sample: e?.sample, waiting: !p, to: previewHref(f), go: 'Open the preview' };
   }
   const d = lead.page; const c = matchCards(d).find((q) => q.id === 'went'); const league = !['T20I', 'ODI', 'Test'].includes(lead.competition); const won = d.winner && sideWord(plain(d.winner), league); const best = d.ranked.find((r) => r.team === d.winner);
@@ -38,10 +38,10 @@ export const rangeBar = (r, odi) => {
 
 /** What a match's row says under its sides. */
 export const rowSays = (f) => {
-  if (f.is_live) return [[f.team1_score && `${f.team1} ${f.team1_score}`, f.team2_score && `${f.team2} ${f.team2_score}`].filter(Boolean).join(', ')].filter(Boolean);
+  if (f.is_live) return !f.stumps ? [] : [[f.team1_score && `${f.team1} ${f.team1_score}`, f.team2_score && `${f.team2} ${f.team2_score}`].filter(Boolean).join(', ')].filter(Boolean);
   return [f.ahead && `${f.ahead} are well ahead: such sides win about 3 in 4`,
     f.range && f.where !== 'here' && `Few games here: the range is ${f.where === 'country' ? `${{ ODI: 'ODIs' }[f.format] || 'T20Is'} in ${f.country}` : f.where === 'sides' ? 'these sides’ games' : f.league ? `the whole ${f.league}` : `all ${f.format === 'ODI' ? 'ODIs' : 'T20Is'}`}`,
-    f.tests && `${f.tests[0]} ${f.tests[0] === 1 ? 'Test' : 'Tests'} here since 2016, ${f.tests[1]} drawn`].filter(Boolean);
+    f.tests && `${f.tests[0]} ${f.tests[0] === 1 ? 'Test' : 'Tests'} here since ${f.tests[2]}, ${f.tests[1]} drawn`].filter(Boolean);
 };
 
 /** "Won by 4 wickets": the winner is in bold beside it. After rain, the target too. */

@@ -47,8 +47,8 @@ test('what the rows may say', () => {
   expect(rowSays(fixture())).toEqual([]);
   expect(rowSays(fixture({ where: 'all' }))).toEqual(['Few games here: the range is the whole BBL']);
   expect(rowSays(fixture({ format: 'ODI', league: null, where: 'country', country: 'India', ahead: 'India' }))).toEqual(['India are well ahead: such sides win about 3 in 4', 'Few games here: the range is ODIs in India']);
-  expect(rowSays(fixture({ format: 'TEST', league: null, range: null, tests: [10, 1] }))).toEqual(['10 Tests here since 2016, 1 drawn']);
-  expect(rowSays(fixture({ format: 'TEST', is_live: true, team1_score: '247', team2_score: null }))).toEqual(['Adelaide Strikers 247']);
+  expect(rowSays(fixture({ format: 'TEST', league: null, range: null, tests: [10, 1, 2017] }))).toEqual(['10 Tests here since 2017, 1 drawn']);
+  expect(rowSays(fixture({ format: 'TEST', is_live: true, stumps: true, team1_score: '247', team2_score: null }))).toEqual(['Adelaide Strikers 247']); expect(rowSays(fixture({ is_live: true, team1_score: '247' }))).toEqual([]); // no scores while it is on
   expect(resultOf(game)).toBe('Won by 6 wickets, target 131 from 16 overs'); expect(resultOf({ result_text: 'Match drawn' })).toBe('Match drawn'); expect(resultOf({ result_text: 'Match tied (India won the Super Over)' })).toBe('Match tied (India won the Super Over)');
   expect(beat({ team1: 'South Africa', team2: 'England', winner: 'England', result_text: 'England won by an innings and 3 runs' })).toBe('England beat South Africa by an innings and 3 runs');
   expect(rangeBar({ lo: 90, mid: 100, hi: 300 })).not.toMatch(/NaN|-\d/);
