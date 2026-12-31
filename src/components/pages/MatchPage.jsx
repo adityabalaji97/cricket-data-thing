@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import Card, { LookSwitch } from '../look/Card';
+import Card from '../look/Card';
 import FitSheet from '../look/FitSheet';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
@@ -28,7 +28,7 @@ const OneDayPage = lazyWithRetry(() => import('./OneDayPage'));
 const TestPage = ({ d }) => {
   const [role, setRole] = useState(null); // batting or bowling, in a player's sheet
   const { matchId } = useParams(); const { search } = useLocation(); const navigate = useNavigate();
-  const [look, flip] = useLook(); const [sharing, setSharing] = useState(null);
+  const [look] = useLook(); const [sharing, setSharing] = useState(null);
   const q = useMemo(() => new URLSearchParams(search), [search]);
   const open = useCallback((k, v) => { const n = new URLSearchParams(); if (v) n.set(k, v); navigate({ search: v ? `?${n}` : '' }); }, [navigate]);
   const close = useCallback(() => open(), [open]);
@@ -49,7 +49,7 @@ const TestPage = ({ d }) => {
       <div className="hs-page">
         <div className="hs-top">
           <h1>{d.result || standing(d)}</h1>
-          <div><LookSwitch look={look} flip={flip} /><ShareButton variant="icon" kind="scorecard" title={`${title} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} /></div>
+          <div><ShareButton variant="icon" kind="scorecard" title={`${title} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} /></div>
         </div>
         <div className="hs-ask"><Link to={`/team?team=${encodeURIComponent(d.team1)}&format=TEST`}>{d.team1}</Link> v <Link to={`/team?team=${encodeURIComponent(d.team2)}&format=TEST`}>{d.team2}</Link>, <Link to={`/venue?venue=${encodeURIComponent(d.venue)}&fmt=mens-test`}>{d.venue.split(',')[0]}</Link>, <span style={{ whiteSpace: 'nowrap' }}>{day(d.date)}</span>{d.event && <small>{[/world test championship/i.test(d.event) ? 'World Test Championship' : d.event === 'Test' ? null : d.event, d.state?.day && `day ${d.state.day}`, d.target && `target ${d.target}`, d.toss && `${d.toss[0]} won the toss and ${d.toss[1] === 'bat' ? 'batted' : 'bowled'}`].filter(Boolean).join('; ')}</small>}</div>
         <Stack>{cards.map((c) => <Card key={`${matchId}${c.id}`} card={c} onShare={setSharing} />)}</Stack>

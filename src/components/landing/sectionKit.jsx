@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { colors as dark, fonts } from '../../theme/hindsightDark';
 
 // The landing page's section pieces (kicker, header, chip and mono styles), shared with /connect so that page doesn't
-// import the whole landing page (landing plan L6). Tokens as LandingPage names them.
+// import the whole landing page (landing plan L6). Used by /connect and the games page.
 const C = {
   bg: dark.bg,
   surface: dark.surface1,

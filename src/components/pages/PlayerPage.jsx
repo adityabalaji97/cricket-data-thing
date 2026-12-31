@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
 import { matchupHref } from '../../utils/matchupLinks';
 import { readRecentEntities, rememberEntity } from '../../utils/recentEntities';
-import Card, { Icon, LookSwitch } from '../look/Card';
+import Card, { Icon } from '../look/Card';
 import { MOVED, PARTS, playerCards } from '../look/playerCards';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
@@ -53,7 +53,7 @@ const Auctions = ({ player }) => {
 };
 
 const Player = ({ ask }) => {
-  const { hash } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook(); const [finding, setFinding] = useState(null); const [sharing, setSharing] = useState(null); const [at, setAt] = useState('worth');
+  const { hash } = useLocation(); const navigate = useNavigate(); const [look] = useLook(); const [finding, setFinding] = useState(null); const [sharing, setSharing] = useState(null); const [at, setAt] = useState('worth');
   const { fmt } = ask.win; const query = apiQuery(ask); const { status, data } = usePageData('/player-page', query); const last = useRef(null); if (data) last.current = data;
   const known = data || (last.current?.format === fmt ? last.current : null); const name = data?.name || last.current?.name || ask.name; // the heading keeps its words while a filter loads
   const cards = useMemo(() => (data ? playerCards(data) : []), [data]); const parts = PARTS.filter(([p]) => cards.some((c) => c.part === p));
@@ -88,7 +88,6 @@ const Player = ({ ask }) => {
           <h1>{name}</h1>
           <div>
             <button type="button" className="hs-icon" aria-label="Another player" onClick={() => setFinding('go')}><Icon d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L21 21" /></button>
-            <LookSwitch look={look} flip={flip} />
             <ShareButton variant="icon" kind="player" title={`${name} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>
@@ -126,12 +125,12 @@ const Player = ({ ask }) => {
 };
 
 const Which = () => {
-  const navigate = useNavigate(); const [look, flip] = useLook(); const [finding, setFinding] = useState(false); const stop = useCallback(() => setFinding(false), []);
+  const navigate = useNavigate(); const [look] = useLook(); const [finding, setFinding] = useState(false); const stop = useCallback(() => setFinding(false), []);
   const lately = readRecentEntities().filter((e) => e.type === 'player').map((e) => e.name); const some = lately.length ? lately : ['Virat Kohli', 'Jasprit Bumrah', 'Travis Head', 'Rashid Khan', 'Joe Root'];
   useEffect(() => { document.title = 'Players · Hindsight'; }, []);
   return (
     <div className="hs" data-look={look}><div className="hs-page">
-      <div className="hs-top"><h1>Which player?</h1><div><LookSwitch look={look} flip={flip} /></div></div>
+      <div className="hs-top"><h1>Which player?</h1></div>
       <div className="hs-rows">
         <button type="button" className="hs-row" onClick={() => setFinding(true)}><span>Find a player</span><small>search</small></button>
         <h3>{lately.length ? 'Your last few' : 'Try'}</h3>{some.map((n) => <Link key={n} className="hs-row" to={`/player?name=${encodeURIComponent(n)}`}><span>{n}</span></Link>)}

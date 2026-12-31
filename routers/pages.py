@@ -57,6 +57,16 @@ def lineup_lab_data(request: Request, comp: str = "ipl", db: Session = Depends(g
     return Response(content=raw, media_type="application/json", headers=headers)
 
 
+@router.get("/home-page")
+def home_page(response: Response, db: Session = Depends(get_session)):
+    """The home page: the day's picture, the next matches and the recent games (services/home_page.py). `building`: ask again shortly."""
+    from services.home_page import get_page
+
+    page = get_page(db)
+    response.headers["Cache-Control"] = "no-store" if page["building"] else "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+    return page
+
+
 @router.get("/player-page")
 def player_page(
     response: Response,

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import config from '../../config';
 import { rememberEntity } from '../../utils/recentEntities';
 import ShareButton from '../ui/ShareButton';
-import Card, { LookSwitch } from '../look/Card';
+import Card from '../look/Card';
 import { groundCards } from '../look/groundCards';
 import ShareSheet from '../look/ShareSheet';
 import When from '../look/When';
@@ -76,7 +76,7 @@ const NextHere = ({ venue, test }) => {
 const VenuePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [look, flip] = useLook();
+  const [look] = useLook();
   const venue = new URLSearchParams(location.search).get('venue');
   const win = useMemo(() => readWindow(location.search, WITH_TESTS), [location.search]);
   const [picking, setPicking] = useState(false);
@@ -105,7 +105,6 @@ const VenuePage = () => {
         <div className="hs-top">
           <h1>{name}</h1>
           <div>
-            <LookSwitch look={look} flip={flip} />
             <ShareButton variant="icon" kind="venue" title={`${venue} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>

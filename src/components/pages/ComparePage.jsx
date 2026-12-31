@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { matchupHref } from '../../utils/matchupLinks';
 import { playerHref } from '../common/PlayerLink';
-import Card, { LookSwitch } from '../look/Card';
+import Card from '../look/Card';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
 import WhoSheet from '../look/WhoSheet';
@@ -28,7 +28,7 @@ export const compareHref = (q) => { const p = new URLSearchParams(); ['a', 'b', 
 const Word = ({ label, value, options, onChange }) => <select className="hs-word" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>;
 
 const ComparePage = () => {
-  const { search } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook(); const [sharing, setSharing] = useState(null); const [who, setWho] = useState(null);
+  const { search } = useLocation(); const navigate = useNavigate(); const [look] = useLook(); const [sharing, setSharing] = useState(null); const [who, setWho] = useState(null);
   const q = useMemo(() => { const p = new URLSearchParams(search); const o = {}; ['a', 'b', 'format', 'role', 'in', 'since', 'tab', 'bat', 'bowl'].forEach((k) => { if (p.get(k)) o[k] = p.get(k); }); o.format = ['ODI', 'TEST'].includes(o.format) ? o.format : 'T20'; return o; }, [search]);
   const { a, b, format } = q; const t20 = format === 'T20'; const start = t20 ? String(new Date().getFullYear() - 2) : '2015'; /* as default_since on the server */ const asked = ['bat', 'bowl'].includes(q.role) ? q.role : null; const since = q.since || start; const where = format === 'TEST' ? 'all' : q.in || 'strong'; const both = Boolean(a && b);
   const { status, data: d } = usePageData(both ? '/compare-page' : null, both ? new URLSearchParams({ a, b, format, ...(asked ? { role: asked } : {}), scope: where, since }).toString() : '');
@@ -52,7 +52,6 @@ const ComparePage = () => {
             {both || a || b ? <><button type="button" className="p1" aria-label={`${A || 'First player'}. Change`} onClick={() => setWho('a')}>{A || 'Someone'}</button> or <button type="button" className="p2" aria-label={`${B || 'Second player'}. Change`} onClick={() => setWho('b')}>{B || 'someone else'}</button>?</> : title}
           </h1>
           <div>
-            <LookSwitch look={look} flip={flip} />
             {both && <ShareButton variant="icon" kind="compare" title={`${title} On Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />}
           </div>
         </div>

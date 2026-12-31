@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import Card, { Icon, LookSwitch } from '../look/Card';
+import Card, { Icon } from '../look/Card';
 import ShareSheet from '../look/ShareSheet';
 import Stack from '../look/Stack';
 import WhoSheet from '../look/WhoSheet';
@@ -21,7 +21,7 @@ export const compOf = (search) => {
 };
 
 const FieldingPage = () => {
-  const { search } = useLocation(); const navigate = useNavigate(); const [look, flip] = useLook(); const [sharing, setSharing] = useState(null); const [finding, setFinding] = useState(false);
+  const { search } = useLocation(); const navigate = useNavigate(); const [look] = useLook(); const [sharing, setSharing] = useState(null); const [finding, setFinding] = useState(false);
   const comp = compOf(search); const word = COMPS.find((c) => c[0] === comp)[1]; const fmt = ['ODI', 'TEST'].includes(comp) ? comp : 'T20';
   const { status, data } = usePageData('/fielding/boards', `in=${encodeURIComponent(comp)}`); const ready = status === 'ready' && data.in === comp;
   const chosen = new URLSearchParams(search).get('player'); const open = chosen || (ready ? data.catches[0]?.player : null);
@@ -39,7 +39,6 @@ const FieldingPage = () => {
           <h1>Who are the best catchers in {word}?</h1>
           <div>
             <button type="button" className="hs-icon" aria-label="Find any fielder" onClick={() => setFinding(true)}><Icon d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16.2 16.2L21 21" /></button>
-            <LookSwitch look={look} flip={flip} />
             <ShareButton variant="icon" kind="fielding" title={`The best catchers in ${word} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />
           </div>
         </div>

@@ -7,6 +7,7 @@ builds, for the default window (recent, T20), the pages most likely to be opened
 * venues: every ground with a men's T20 in the last --days, the IPL's grounds, and the grounds of fixtures in the
   next --hours (under the fixture's own spelling too, as the preview's "next here" link and the venue list differ);
 * Test pages: the grounds and sides of the Tests being played or coming up, then every other Test side;
+* the home page and the previews of the matches on it, first;
 * teams: every side with a men's T20 in the last --days, the IPL sides, and the sides in the next --hours' fixtures.
 
 One page at a time (services/page_builds.py), stopping at --max-minutes so the nightly run stays bounded.
@@ -104,6 +105,13 @@ def main() -> int:
         except Exception as exc:
             db.rollback()
             log.warning("comebacks %s: %r", comp, exc)
+
+    try:  # the home page, with the previews of the matches on it
+        from services.home_page import get_page as home_page
+        home_page(db, wait=True)
+    except Exception as exc:
+        db.rollback()
+        log.warning("home page: %r", exc)
 
     t0 = time.time()
     built = failed = 0

@@ -5,7 +5,7 @@ import { fetchUpcomingMatches, localStart } from '../../data/iplSchedule';
 import { ASK_KEYS, IPL_SIDES, apiQuery, bySquads, canSquads, matchupHref, readAsk } from '../../utils/matchupLinks';
 import { TEAM_ABBREVIATIONS } from '../../utils/teamAbbreviations';
 import { playerHref } from '../common/PlayerLink';
-import Card, { Icon, LookSwitch } from '../look/Card';
+import Card, { Icon } from '../look/Card';
 import ShareSheet from '../look/ShareSheet';
 import SideSheet from '../look/SideSheet';
 import Stack from '../look/Stack';
@@ -60,7 +60,7 @@ const Opening = () => {
 
 const MatchupsPage = () => {
   const { search } = useLocation(); const navigate = useNavigate();
-  const [look, flip] = useLook();
+  const [look] = useLook();
   const [sharing, setSharing] = useState(null); const [side, setSide] = useState(null); const [choices, setChoices] = useState(null);
   const ask = useMemo(() => readAsk(search), [search]);
   const asked = Boolean(ask.bat || ask.bat_team || ask.bowl || ask.bowl_team); // a hand or a kind of bowling needs somebody opposite
@@ -109,7 +109,6 @@ const MatchupsPage = () => {
           </h1>
           <div>
             {ask.bat_team && ask.bowl_team && <button type="button" className="hs-icon" aria-label={`Swap: ${d.bowl_short} bat, ${d.bat_short} bowl`} onClick={() => to({ bat_team: ask.bowl_team, bowl_team: ask.bat_team, bat: ask.bowl || null, bowl: ask.bat || null, bat_hand: null, bowl_type: null })}><Icon d="M7 4v15m0 0l-4-4m4 4l4-4M17 20V5m0 0l-4 4m4-4l4 4" /></button>}
-            <LookSwitch look={look} flip={flip} />
             {asked && <ShareButton variant="icon" kind="matchup" title={`${title} on Hindsight`} sx={{ color: 'var(--ink) !important', width: 44, height: 44, display: 'grid !important', placeItems: 'center' }} />}
           </div>
         </div>
