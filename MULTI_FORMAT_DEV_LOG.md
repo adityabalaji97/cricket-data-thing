@@ -2256,3 +2256,11 @@ Both advisors reviewed it before the prototype and after.
 - **Filters:** a row each in one searchable list, by name or by value ("yorker" finds Length).
 - **Gone:** the six tiles, the dozen split buttons, "Make a graphic" on the page (`/graphics` stays), and the code only they used
   (QueryResults, GraphicMaker, ChartPanel, PitchMap, NLInterpretation, RoleCards). Pitch maps' small labels are 11px everywhere.
+
+### 2026-12-31: Shared pictures without the big headline (Claude Code) (LIVE)
+Owner's request: the summary headline took a quarter of every shared picture and repeated its first rows. Now (`look/ShareSheet.jsx`) the
+definition is the heading, a card's `what` (or its title) is one small second line where it adds something, and `pic` is a closer-set drawing
+for the picture only (rankings, team table, who did most, par). Cautions and ranks the headlines carried moved to that second line.
+- **A shared answer is headed by the query in words** (`qbWords.definition`), never by the question as typed: filters may have changed since,
+  and a typed opinion would become our headline. "Best" isn't said: WPA over all T20s ignores the strength of the opposition.
+- An open share picture picks up the "usual" figures when they arrive; "thin line: luck" shows only where the line is drawn.

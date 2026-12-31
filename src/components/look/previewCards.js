@@ -77,7 +77,7 @@ const dayCard = (d, today) => {
       svg: svg(`0 0 380 ${over ? 356 : 288}`, rows + (over ? split(310, q.day === 5 ? 'How it ended' : 'By the close', [{ n: q.won, word: 'had a winner', c: 'r2', o: 1 }, { n: q.drawn, word: 'drawn', c: 'ring', o: 0.75 }, { n: on, word: 'went on', c: 'r2', o: 0.32 }]) : ''), `${title}. ${spin ? 'Spin' : 'Pace'} takes ${of(q.spin)}% of the wickets`) };
   });
   const start = Math.max(0, list.findIndex((q) => q.day === now));
-  return { id: 'day', part: 'expect', title: views[start].title, sample: views[start].sample, views, start, about: { what: 'The bar is the middle half of those days, the thin line the middle eight in ten. Days cut short by rain or by the end of a match are counted.' } };
+  return { id: 'day', part: 'expect', what: 'What usually happens', title: views[start].title, sample: views[start].sample, views, start, about: { what: 'The bar is the middle half of those days, the thin line the middle eight in ten. Days cut short by rain or by the end of a match are counted.' } };
 };
 /** How Tests ended for sides placed as the one batting is after stumps, or was last night while play is on (GET /fixtures/{id}/test-day). */
 const standCard = (stand) => {
@@ -100,7 +100,7 @@ const redBall = (d, names, keys, { today, stand } = {}) => {
     pic += record(y + 15, s === g.host ? `${word(s)} at home` : `${word(s)} in ${where}`, g.records[s], colour(s)); y += g.records[s].n ? 66 : 28;
     if (s === g.host && g.last_ten) { pic += lately(y + 6, `${word(s)}’s last ten`, g.last_ten, colour(s)); y += 26; }
   });
-  const top = pic && { id: 'expect', part: 'expect', title: [wickets, away].filter(Boolean).join('; '), svg: svg(`0 0 380 ${y}`, pic, [wickets, away].join('. ')), sample: g.where === 'here' ? `${plural(g.games, 'Test')} here and ${g.there} in ${where}, ${years}` : `${plural(g.where === 'country' ? g.there : g.games, 'Test')} ${spot}, ${years}` };
+  const top = pic && { id: 'expect', part: 'expect', what: 'What usually happens', title: [wickets, away].filter(Boolean).join('; '), svg: svg(`0 0 380 ${y}`, pic, [wickets, away].join('. ')), sample: g.where === 'here' ? `${plural(g.games, 'Test')} here and ${g.there} in ${where}, ${years}` : `${plural(g.where === 'country' ? g.there : g.games, 'Test')} ${spot}, ${years}` };
   const sides = g.batting.length > 0 && { id: 'sides', part: 'sides', title: `Who bats better in ${where}?`, keys, note: 'runs a wicket', sample: `Tests in ${where}, ${years}`,
     svg: lanes(g.batting.map((q) => ({ n: `v ${q.kind}`, a: q.a, b: q.b })), { format: (v) => v.toFixed(0), label: g.batting.map((q) => `v ${q.kind}: ${names[0]} ${q.a}, ${names[1]} ${q.b}`).join('; ') }) };
   const inn = g.innings.length > 0 && { id: 'innings', part: 'ground', title: 'What do sides make?', keys: g.where === 'here' ? [{ name: 'the middle half', mark: 'past' }] : [{ name: `the middle half ${spot}`, mark: 'past' }, ...(g.here ? [{ name: `the ${g.here} at ${place(d.venue)}`, mark: 'bar' }] : [])],
@@ -127,7 +127,7 @@ const whiteBall = (d, names, keys) => {
   }
   if (d.stronger != null) { pic += head(y + 15, 'The sides') + steps(y + 34, d.stronger, names); y += 66; }
   const why = d.stronger == null ? '' : d.league ? ' The sides are never more than slightly apart in a league, where ratings have not picked winners.' : ' The sides are judged on their ratings.';
-  const top = pic && { id: 'expect', part: 'expect', title: title ? title[0].toUpperCase() + title.slice(1) : 'What to expect', svg: svg(`0 0 380 ${y}`, pic, `${title}. Chasing sides won ${g.chases?.won ?? 0} of ${g.chases?.n ?? 0}`), sample,
+  const top = pic && { id: 'expect', part: 'expect', what: 'What usually happens', title: title ? title[0].toUpperCase() + title.slice(1) : 'What to expect', svg: svg(`0 0 380 ${y}`, pic, `${title}. Chasing sides won ${g.chases?.won ?? 0} of ${g.chases?.n ?? 0}`), sample,
     keys: g.totals && [{ name: `middle half ${spot}`, mark: 'past' }, ...(g.dots.length ? [{ name: `the ${g.dots.length} at ${ground}`, mark: 'ink' }] : [])], note: g.scoring ? `in ${g.scoring} scoring` : '',
     about: g.totals && { what: `The bar is the middle half of first innings, the thin line the middle eight in ten.${g.scoring ? ` Earlier seasons are moved up or down to ${g.scoring} scoring.` : ''}${g.short ? ` ${g.short === 1 ? 'One first innings cut short is' : `${g.short} first innings cut short are`} left out.` : ''}${why}` } };
   const paint = (x, m) => x.replace(/var\(--(good|bad|a|b)\)/g, (all, k) => (m[k] ? `var(--${m[k]})` : all)); // the ground page's drawings, in this page's colours

@@ -210,6 +210,17 @@ export const queryChips = (filters, groupBy) => {
 /** The query in one line of words: the follow-up box sends it as the context of a refinement. */
 export const queryInWords = (filters, groupBy) => queryChips(filters, groupBy).map((c) => c.label).join(', ');
 
+const PEOPLE_WORDS = { batter: 'Batters', bowler: 'Bowlers', venue: 'Grounds', batting_team: 'Sides', bowling_team: 'Sides', partnership: 'Partnerships', fielder: 'Fielders', competition: 'Competitions', country: 'Countries' };
+const NARROWS = ['batters', 'bowlers', 'players', 'batting_teams', 'bowling_teams', 'teams', 'venue', 'leagues', 'country'];
+/** What a shared picture is of: the query in words. Never the question as typed: the filters may have changed since, and it may be an opinion or name
+ * a measure we didn't use (cricket review, 31 Dec 2026). format: "T20s"; by: the measure of a ranking, first: "lowest" where that isn't the usual end. */
+export const definition = (filters, groupBy, { format, by, first } = {}) => {
+  const ranked = by && (groupBy || []).find((g) => PEOPLE_WORDS[g]); const chips = queryChips(filters, ranked ? groupBy.filter((g) => g !== ranked) : groupBy); const words = chips.map((c) => c.label).join(', ');
+  const any = ranked && /^T20/.test(format) && !filters.include_international && !chips.some((c) => NARROWS.includes(c.key)); // every side there is, not only the strong ones
+  const what = [any && `all ${format}`, words, !any && !(/^T20/.test(format) && chips.some((c) => c.key === 'leagues')) && format].filter(Boolean).join(', '); // a T20 league needs no "T20s"
+  const line = [ranked && `${PEOPLE_WORDS[ranked]} by ${by}${first ? `, ${first} first` : ''}`, what].filter(Boolean).join(': '); return line && line[0].toUpperCase() + line.slice(1);
+};
+
 /** Clear a chip from the query. */
 export const removeChip = (filters, groupBy, chip) => {
   const f = { ...filters };

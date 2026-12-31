@@ -28,16 +28,16 @@ const ramp = ([from, to], y, x) => {
 };
 
 /** Values by year, standing on `base`. rows: [{n, v, sure}]; sure=false fades a bar that rests on little. */
-export const columns = (rows, { format = (v) => v, base = 0, label } = {}) => {
+export const columns = (rows, { format = (v) => v, base = 0, label, tall = 178 } = {}) => {
   const values = rows.map((r) => r.v);
   const lo = Math.min(base, ...values); const hi = Math.max(base, ...values);
-  const Y = (v) => 150 - (v - lo) / ((hi - lo) || 1) * 122;
+  const foot = tall - 28; const Y = (v) => foot - (v - lo) / ((hi - lo) || 1) * (foot - 28);
   const w = 372 / rows.length; const bw = Math.min(46, w - 6); const many = rows.length > 9;
-  return svg('0 0 380 178', `<line x1="4" x2="376" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--ring)"/>${rows.map((r, i) => {
+  return svg(`0 0 380 ${tall}`, `<line x1="4" x2="376" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--ring)"/>${rows.map((r, i) => {
     const y = Y(r.v); const x = 4 + i * w + w / 2;
     return `<rect x="${f1(x - bw / 2)}" width="${f1(bw)}" y="${f1(y)}" height="${f1(Math.max(2, Y(base) - y))}" rx="3" fill="var(--good)" opacity="${r.sure === false ? 0.4 : 1}"/>`
       + text(f1(x), f1(y - 6), format(r.v), `text-anchor="middle" ${INK}`, many ? 12.5 : 14)
-      + (many && i % 2 ? '' : text(f1(x), 174, many ? `’${String(r.n).slice(2)}` : r.n, 'text-anchor="middle"', 13));
+      + (many && i % 2 ? '' : text(f1(x), tall - 4, many ? `’${String(r.n).slice(2)}` : r.n, 'text-anchor="middle"', 13));
   }).join('')}`, label);
 };
 

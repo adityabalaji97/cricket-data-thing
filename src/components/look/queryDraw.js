@@ -39,12 +39,12 @@ export const years = (points, { show, low, label } = {}) => {
   return svg('0 0 380 236', `<line x1="0" x2="380" y1="${B + 6}" y2="${B + 6}" stroke="var(--ring)"/><path d="${path('m')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="3 4" opacity=".8"/><path d="${path('v')}" fill="none" stroke="var(--r2)" stroke-width="2.6" stroke-linejoin="round"/>${points.map((p, i) => `<circle cx="${f1(X(i))}" cy="${f1(Y(p.v))}" r="${f1(3.4 + 4.6 * Math.sqrt(p.b / most))}" fill="var(--r2)" stroke="var(--card)" stroke-width="2"/>`).join('')}${points.map((p, i) => (said.has(i) ? text(f1(clamp(X(i), 14, 366)), f1(Y(p.v) + (p.m != null && Y(p.m) < Y(p.v) ? 22 : -12)), show(p.v), `${mid} font-weight="600" style="fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:5px"`, 14.5) : '')).join('')}${points.map((p, i) => ((points.length - 1 - i) % every ? '' : text(f1(X(i)), B + 24, points.length > 6 ? `’${String(p.x).slice(-2)}` : p.x, mid, S))).join('')}`, label);
 };
 
-/** A ranking: a bar each, and a thin line for how far luck could move a rate. rows: [{rank, n, sub, v, e, t}]. */
-export const ladder = (rows, { signed, label } = {}) => {
-  const M = Math.max(...rows.map((r) => Math.abs(r.v) + (signed ? 0 : 0)), 1e-9); const H = 50; const neg = signed && rows.some((r) => r.v < 0); const from = 24; const wide = 332; const zero = neg ? from + wide / 2 : from; const k = (neg ? wide / 2 : wide) / M;
+/** A ranking: a bar each, and a thin line for how far luck could move a rate. rows: [{rank, n, sub, v, e, t}]; tight: closer rows, for a shared picture. */
+export const ladder = (rows, { signed, label, tight } = {}) => {
+  const M = Math.max(...rows.map((r) => Math.abs(r.v) + (signed ? 0 : 0)), 1e-9); const H = tight ? 41 : 50; const edge = tight ? 380 : 362; const neg = signed && rows.some((r) => r.v < 0); const from = 24; const wide = tight ? 356 : 332; const zero = neg ? from + wide / 2 : from; const k = (neg ? wide / 2 : wide) / M;
   return svg(`0 0 380 ${rows.length * H}`, rows.map((r, i) => {
-    const y = i * H; const w = Math.max(3, Math.abs(r.v) * k); const x = r.v >= 0 ? zero : zero - w; const lo = clamp(zero + (r.v - r.e) * k, from, 362); const hi = clamp(zero + (r.v + r.e) * k, from, 362);
-    return text(16, y + 19, r.rank, end, S) + `<text x="${from}" y="${y + 19}" font-size="15" ${INK}>${esc(r.n)}<tspan dx="7" font-size="${S}" font-weight="400" style="fill:var(--med)">${esc(r.sub)}</tspan></text>` + text(362, y + 19, r.t, `${end} ${INK} `, 16) + `<rect x="${f1(x)}" y="${y + 28}" width="${f1(w)}" height="8" rx="3" fill="var(--${r.v < 0 ? 'lo' : 'r2'})"/>${r.e ? `<path d="M${f1(lo)} ${y + 32}H${f1(hi)}" stroke="var(--ink)" stroke-width="1.6" opacity=".75"/>` : ''}` + (r.go === false ? '' : go(y + 14));
+    const y = i * H; const w = Math.max(3, Math.abs(r.v) * k); const x = r.v >= 0 ? zero : zero - w; const lo = clamp(zero + (r.v - r.e) * k, from, edge); const hi = clamp(zero + (r.v + r.e) * k, from, edge);
+    return text(16, y + 19, r.rank, end, S) + `<text x="${from}" y="${y + 19}" font-size="15" ${INK}>${esc(r.n)}<tspan dx="7" font-size="${S}" font-weight="400" style="fill:var(--med)">${esc(r.sub)}</tspan></text>` + text(edge, y + 19, r.t, `${end} ${INK} `, 16) + `<rect x="${f1(x)}" y="${y + (tight ? 25 : 28)}" width="${f1(w)}" height="8" rx="3" fill="var(--${r.v < 0 ? 'lo' : 'r2'})"/>${r.e ? `<path d="M${f1(lo)} ${y + (tight ? 29 : 32)}H${f1(hi)}" stroke="var(--ink)" stroke-width="1.6" opacity=".75"/>` : ''}` + (r.go === false ? '' : go(y + 14));
   }).join(''), label);
 };
 

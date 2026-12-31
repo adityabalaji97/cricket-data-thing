@@ -38,12 +38,12 @@ export const matchupCards = (d, go = () => {}) => {
   const av = [o.av == null ? '–' : o.av.toFixed(1), 'average']; const sr = [Math.round(o.sr), 'strike rate']; const plain = [[num(o.r), 'runs'], [num(o.b), 'balls'], [num(o.w), 'out']];
   const rates = test ? [av, [o.bw == null ? '–' : Math.round(o.bw), 'balls per out'], sr] : [sr, av, [o.bw == null ? '–' : Math.round(o.bw), 'balls per out']];
   const worth = [[sign(o.im), 'Impact'], [sign(o.raa), 'RAA'], [sign(o.waa, 1), 'WAA'], [sign(o.wpa, 1), 'wins added']]; const book = [plain[0], plain[1], sr, plain[2]];
-  const against = () => { // the headline of the shared picture: his figure, and what it is read against
+  const against = (short) => { // the headline of the shared picture: his figure, and what it is read against
     const [k, name, f] = test ? ['av', 'average', (v) => v.toFixed(1)] : ['sr', 'strike rate', (v) => Math.round(v)]; const q = d.b?.[k] != null ? [d.b[k], bName] : d.a?.[k] != null ? [d.a[k], aName] : null;
-    return !enough || o[k] == null || !q ? who : `${who}: ${name} ${f(o[k])}. ${cap(q[1])}: ${f(q[0])}`;
+    if (short) return o[k] == null || !q ? '' : `${cap(name)} ${f(o[k])}; ${q[1]}: ${f(q[0])}`; return !enough || o[k] == null || !q ? who : `${who}: ${name} ${f(o[k])}. ${cap(q[1])}: ${f(q[0])}`;
   };
   const extras = [`${num(o.f)} ${o.f === 1 ? 'four' : 'fours'}, ${num(o.s)} ${o.s === 1 ? 'six' : 'sixes'}`, d.ro && o.w ? 'run-outs count' : d.bowl ? '' : 'run-outs not counted', d.rated_from && rated ? `Impact from ${d.rated_from}` : ''];
-  add({ id: 'matchup', title: 'What it adds up to', claim: against(), svg: figures(!enough ? plain : rated ? worth : rates, !enough ? [] : rated ? book : plain, who), note: enough ? extras.filter(Boolean).join('; ') : 'too few to judge',
+  add({ id: 'matchup', what: enough ? against(true) : '', title: 'What it adds up to', claim: against(), svg: figures(!enough ? plain : rated ? worth : rates, !enough ? [] : rated ? book : plain, who), note: enough ? extras.filter(Boolean).join('; ') : 'too few to judge',
     about: rated && enough ? { what: 'From the batting side, against an average batter in the same state of the game: RAA is the extra runs, WAA the wickets saved, and Impact, in runs, counts what both were worth to the total.' } : null });
   if (!enough) return cards.map((k) => ({ ...k, who }));
 
