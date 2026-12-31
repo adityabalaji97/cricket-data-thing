@@ -23,8 +23,9 @@ const paceSpinClaim = (rows) => {
 
 const DRAW = {
   par: (p) => ({
-    title: 'Par', figure: p.value,
+    title: 'Par', what: `Par batting first: about ${p.value}`, figure: p.value,
     svg: p.series?.length > 1 ? columns(p.series.map((s) => ({ n: s.year, v: s.value, sure: s.n >= 5 })), { base: Math.min(...p.series.map((s) => s.value)) - 30, label: `Par by season: ${p.series.map((s) => `${s.year} ${s.value}`).join(', ')}` }) : '',
+    pic: p.series?.length > 1 ? columns(p.series.map((s) => ({ n: s.year, v: s.value, sure: s.n >= 5 })), { base: Math.min(...p.series.map((s) => s.value)) - 30, tall: 320 }) : '',
     note: 'full first innings, by season',
   }),
   boundary_zones: (p) => {

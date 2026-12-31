@@ -4,8 +4,10 @@ import { track } from '../../utils/analytics';
 import { cardPng } from './picture';
 import { useSheet } from './useSheet';
 
-/** One card as a picture to post: the phone's share sheet where it takes images, otherwise a download, otherwise the picture to hold. */
+/** One card as a picture to post, headed by what it is (`name`, and `what` it shows where the name doesn't say: the card's title unless it sets its
+    own), never by a summary of it: the picture says that, and gets the room (31 Dec 2026): the phone's share sheet where it takes images, otherwise a download, otherwise the picture to hold. */
 const ShareSheet = ({ card, name, look, link, onClose, kind = 'venue_card' }) => {
+  const what = card.what ?? card.title; const note = card.note && name.toLowerCase().includes(String(card.note).toLowerCase()) ? '' : card.note; // not said twice
   const [wide, setWide] = useState(false);
   const [say, setSay] = useState(null);
   const [made, setMade] = useState(null);
@@ -34,11 +36,11 @@ const ShareSheet = ({ card, name, look, link, onClose, kind = 'venue_card' }) =>
         {made ? <img className="hs-made" src={made} alt={card.claim} /> : (
           <div className={`hs-box${wide ? ' wide' : ''}`}>
             <div className="hs-sc">
-              <i>{name}</i>
-              <h2>{card.claim}</h2>
+              <h2>{name}</h2>
+              {what && <i>{what}</i>}
               {card.score && <div className="hs-score"><b>{card.score[0]}</b><span>{card.score[1]}</span></div>}
-              <div className="hs-pic" dangerouslySetInnerHTML={{ __html: card.svg }} />
-              {card.keys ? <div className="hs-keys">{card.keys.map((w) => <span key={w.name || w} className={w.mark}>{w.name || w}</span>)}<em>{card.note}</em></div> : <p>{card.note}</p>}
+              <div className="hs-pic" dangerouslySetInnerHTML={{ __html: card.pic || card.svg }} />
+              {card.keys ? <div className="hs-keys">{card.keys.map((w) => <span key={w.name || w} className={w.mark}>{w.name || w}</span>)}<em>{note}</em></div> : note && <p>{note}</p>}
               <footer><b>hindsightcricket.com</b><span>{card.sample}<br />Data: Ganjoo &amp; TechRadar, Cricsheet</span></footer>
             </div>
           </div>

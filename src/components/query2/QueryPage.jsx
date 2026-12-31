@@ -17,7 +17,7 @@ import FilterSheet, { GROUPABLE } from './FilterSheet';
 import QueryTable from './QueryTable';
 import { ASKABLE, MEASURES, fmtValue, measureAsked, metricOf, perspectiveOf, shapeAnswer } from './answerShape';
 import { askedOrder, caveat, choices, FULL_MEMBERS, fullMembers, speedMark, wantsFinished, dropFloor, forMeasure, forSide, hasImpact, isRanking, lowerIsBetter, PRIMER, rankFor, usualMeasure } from './rankBy';
-import { CATCH_MAP, CONDITION_FORMATS, GROUP_WORDS, datePresetOf, datePresets, followLabel, forFielding, isCatchMap, forFormat, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
+import { CATCH_MAP, CONDITION_FORMATS, GROUP_WORDS, datePresetOf, definition, datePresets, followLabel, forFielding, isCatchMap, forFormat, queryChips, queryInWords, questionAfterEdit, removeChip } from './qbWords';
 
 // The query builder in the new look. The question is the way in: ask in plain words, or set it by the words and chips under the box. The answer is
 // a line and one picture (look/queryCards.js), with every row and column a touch away. What the others do under the same filters (services/usual.py)
@@ -391,7 +391,7 @@ const QueryPage = () => {
       <div className="hs-credit">Data: Himanish Ganjoo &amp; TechRadar, Cricsheet<br />Metrics: Himanish Ganjoo’s T20 Primer</div>
     </div>
     {sheet && <FilterSheet fmt={fmt} look={look} focus={sheet.focus} onClose={stopFilters} filters={filters} groupBy={groupBy} options={options} onApply={(f, g) => go(f, g, questionAfterEdit(question, filters, f), measure, null, params.get('o'))} />}
-    {sharing && <ShareSheet card={sharing} name={`${title}, ${PAGE_FORMATS[fmt] === 'All' ? 'all formats' : `${PAGE_FORMATS[fmt]}s`}`} look={look} kind="query_card" link={window.location.href.split('#')[0]} onClose={stopSharing} />}
+    {sharing && <ShareSheet card={card || sharing} name={definition(filters, groupBy, { format: PAGE_FORMATS[fmt] === 'All' ? 'all formats' : `${PAGE_FORMATS[fmt]}s`, by: ranking && MEASURES[ranking.measure].label.replace(/^[A-Z](?=[a-z])/, (w) => w.toLowerCase()), first: ranking && (rank.order === 'asc') !== Boolean(lowerIsBetter(ranking.measure, persp)) ? { asc: 'lowest', desc: 'highest' }[rank.order] : null })} look={look} kind="query_card" link={window.location.href.split('#')[0]} onClose={stopSharing} />}
     </div>
   );
 };

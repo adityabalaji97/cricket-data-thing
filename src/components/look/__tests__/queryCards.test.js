@@ -1,5 +1,5 @@
 import { shapeAnswer, perspectiveOf } from '../../query2/answerShape';
-import { queryChips, removeChip } from '../../query2/qbWords';
+import { definition, queryChips, removeChip } from '../../query2/qbWords';
 import { parseUrlParams } from '../../../utils/urlParamParser';
 import { queryCard } from '../queryCards';
 import REAL from './queryFixtures.json';
@@ -31,4 +31,11 @@ test('a condition with no control of its own is still a chip, and can be taken o
   const f = { dimension_filters: ['venue:ne:Wankhede Stadium, Mumbai'], having: ['innings_count:gte:15'] }; const chips = queryChips(f, []);
   expect(chips.map((c) => c.label)).toEqual(['not at Wankhede Stadium', 'innings at least 15']);
   expect(removeChip(f, [], chips[0]).filters.dimension_filters).toEqual([]); expect(removeChip(f, [], chips[1]).filters.having).toEqual([]);
+});
+
+test('a shared picture is headed by what it is', () => {
+  const f = parseUrlParams('?start_date=2024-01-01'); const say = (g, more) => definition(g, ['bowler'], { format: 'T20s', by: 'WPA', ...more });
+  expect(say(f)).toBe('Bowlers by WPA: all T20s, since 2024'); expect(say(f, { first: 'lowest' })).toBe('Bowlers by WPA, lowest first: all T20s, since 2024'); expect(say(parseUrlParams('?leagues=IPL&start_date=2024-01-01'))).toBe('Bowlers by WPA: IPL, since 2024'); expect(say(f, { format: 'all formats' })).toBe('Bowlers by WPA: since 2024, all formats');
+  expect(definition(parseUrlParams('?batters=Virat+Kohli&bowl_kind=spin+bowler'), [], { format: 'T20s' })).toBe('Virat Kohli, v spin, T20s');
+  expect(draw('rate').what).toMatch(/could be level with the first$/); expect(draw('rate').pic).toContain('Sunil Narine'); expect(draw('rate').note).toContain('thin line'); expect(draw('rank').note).not.toContain('thin line');
 });
