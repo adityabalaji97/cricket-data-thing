@@ -35,6 +35,8 @@ def test_a_least_number_of_innings():
 def test_two_sides():
     f, g, _ = read("Eng vs ind 2024 T20 WC", {}, group_by=["match_id", "innings", "batting_team", "bowling_team"], warnings=["Couldn't apply: Eng vs ind"])
     assert f["batting_teams"] == f["bowling_teams"] == ["England", "India"] and g == ["match_id", "innings", "batting_team"]
+    # The model set them itself, and still said it couldn't.
+    assert not read("Eng vs ind 2024 T20 WC", {"batting_teams": ["England", "India"], "bowling_teams": ["England", "India"]}, warnings=["Couldn't apply: Eng vs ind"])[2]
     f, _, _ = read("Pakistan vs srilanka", {}, group_by=["match_id"])
     assert f["batting_teams"] == ["Pakistan", "Sri Lanka"]
     assert "batting_teams" not in read("Jurel vs Buttler strike rate", {"batters": ["Dhruv Jurel", "Jos Buttler"]})[0]
