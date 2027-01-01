@@ -347,7 +347,7 @@ def _batters(a: str = Query(..., min_length=2, max_length=80), b: Optional[str] 
 
 
 @router.get("/sides-page")
-def sides_page(response: Response, who=Depends(_batters), since: Optional[int] = Query(default=None, ge=2014, le=2100, description="First year, for two batters"),
+def sides_page(response: Response, who=Depends(_batters), since: Optional[int] = Query(default=None, ge=2014, le=2100, description="First year: of both sides for two batters, of 'then' for one"),
                split: Optional[int] = Query(default=None, ge=2015, le=2100, description="First year of 'now', for one"), db: Session = Depends(get_session)):
     """One batter then and now, or two batters, each against the field of the same balls (services/sides_page.py)."""
     from services.compare_page import default_since
@@ -356,7 +356,7 @@ def sides_page(response: Response, who=Depends(_batters), since: Optional[int] =
 
     a, b, fmt, scope = who
     try:
-        page = get_page(db, a, b, fmt, scope, since or default_since(fmt), split)
+        page = get_page(db, a, b, fmt, scope, since or (default_since(fmt) if b else None), split)
     except PageBuilding:
         raise HTTPException(status_code=503, detail="Working this comparison out; try again in a few seconds", headers=BUSY)
     response.headers["Cache-Control"] = CACHE

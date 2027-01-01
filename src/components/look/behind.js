@@ -5,7 +5,7 @@ import { clearly, cuts, familiar, rowsPic, worth } from './rows';
 
 /**
  * Behind a row: a set of filters, both sides, and what is inside it. A node is each side's [balls, runs, outs, squares, the field's runs on the same balls, the
- * field's outs, the field's own balls counted as the player's, the field's squares]; the field's results are null where it is thin. A side with under 6 balls is only
+ * field's outs, the field's own balls counted as the player's, the field's squares, and in Tests and ODIs for the row opened, [the player's false shots, the field's on the same shots] in a hundred]; the field's results are null where it is thin. A side with under 6 balls is only
  * [1 or 0, the field's balls], and never says more (the tracking licence).
  *
  * What may be shown (cricket review, 1 Jan 2027): everything from 6 balls up, with its balls and outs, against what the field does with the same balls. Rows go by
@@ -21,7 +21,7 @@ const NEXT = { kind: ['length', 'shot', 'zone', 'type'], type: ['length', 'line'
 
 export const trailWord = ([k, v], format) => (k === 'shot' ? shotsIn(format) : WORDS[k])?.[v] || v;
 export const keyOf = (path) => path.map((p) => p.join('=')).sort().join('|');
-const tot = (v) => (v?.length > 2 ? { b: v[0], r: v[1], w: v[2], ss: v[3], er: v[4], ew: v[5], field: v[4] != null, all: v[6], es: v[7] } : { b: 0, few: !!v?.[0], r: 0, w: 0, all: v?.[1] || 0 });
+const tot = (v) => (v?.length > 2 ? { b: v[0], r: v[1], w: v[2], ss: v[3], er: v[4], ew: v[5], field: v[4] != null, all: v[6], es: v[7], miss: v[8] } : { b: 0, few: !!v?.[0], r: 0, w: 0, all: v?.[1] || 0 });
 const withPhase = (path, phase) => (phase ? [...path, ['phase', phase]] : path);
 
 /** The parts of an innings as a switch: [{code, name, balls: [each side]}], all first. None when the trail began at one. */
