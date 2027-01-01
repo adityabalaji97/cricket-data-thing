@@ -75,7 +75,7 @@ const Player = ({ ask }) => {
 
   const like = data?.like || []; const words = { bat: 'Batting', bowl: 'Bowling' }; const role = known?.role || ask.role; const shownSince = data && !data.end ? `${data.since}`.slice(0, 4) : '';
   const wider = data?.me && (data.scope !== data.asked.scope || data.since !== data.asked.since); const why = wider && `Too few balls ${data.asked.scope === 'strong' && data.scope === 'all' ? 'against strong sides' : `since ${`${data.asked.since}`.slice(0, 4)}`}, ${data.scope === data.asked.scope ? `so this goes back to ${shownSince}` : `so this is every game since ${shownSince}`}.`;
-  const filled = (c) => (c.id !== 'worth' ? c : { ...c, extra: <>
+  const filled = (c) => (c.id === 'years' && data.role === 'bat' ? { ...c, extra: <Link className="hs-row" to={compareHref({ a: name, b: name, format: fmt, in: ask.scope === 'all' && fmt !== 'TEST' ? 'all' : '' })}><span>Then and now: what’s changed</span><small>›</small></Link> } : c.id !== 'worth' ? c : { ...c, extra: <>
     {c.says.map((s) => <p key={s.w} className={`hs-say ${s.c}`}><b>{s.w}</b> {s.text}</p>)}
     {like.length > 0 && <div className="hs-chips"><span>{data.twins ? 'Plays like' : 'Closest'}</span>{like.map((l) => <Link key={l.name} className="hs-btn" to={other(l.name)}>{l.name}</Link>)}</div>}
     {c.second && <button type="button" className="hs-row" onClick={() => to({ role: c.second.role })}><span>{c.second.text}</span><small>›</small></button>}

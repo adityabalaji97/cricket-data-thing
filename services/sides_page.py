@@ -1,0 +1,428 @@
+"""
+Two sides of the same question (GET /sides-page, /sides-behind): one batter in two spells of years, or two batters over the same years.
+
+Everything is set against "the field": the year's 150 busiest batters who bat the same way round, on the same balls. For a result (runs, outs) that is the
+same year, country (Tests) and part of the innings, against pace or against spin; for a share (of lengths, lines, shots, areas), the same year and country
+against the same type of bowler. Where the field faced under 300 such balls the country goes, then the part of the innings. The field's counts are kept in
+field_cells (scripts/build_field_cells.py); a batter who is in the field is taken out of his own.
+
+A node is a set of filters, "kind=pace|length=GOOD_LENGTH": for each side [balls, runs, outs, squares, the field's runs and outs on the same balls, the
+field's balls counted as the side's, the field's squares], the field's results null where it is thin. With under 6 balls a side is [1 or 0, the field's
+balls] and nothing more (services/tracking_guard.py). What the page says about them is worked out in src/components/look/rows.js.
+"""
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from datetime import date
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+from sqlalchemy import text
+
+from services.compare_page import _OUT, PHASE, Where, names_of, scope_of
+from services.matchup_page import TYPES
+from services.query_dimensions import COUNTRY
+from services.shot_families import FAMILIES
+from services.tracking_guard import MIN_GROUP_BALLS
+
+VERSION = "s4"
+FIRST = {"T20": 2015, "ODI": 2015, "TEST": 2014}   # line, length and shot are tagged from here
+POOL = 150
+ENOUGH, YEAR_ENOUGH = 300, 50                      # balls the field needs: in one place, and over a whole year
+PHASES = {"T20": ("powerplay", "middle", "death"), "ODI": ("powerplay", "middle", "death"), "TEST": ("new", "old")}
+DIMS = ("kind", "type", "phase", "length", "line", "shot", "zone")
+BASE = ("y", "place", "phase", "kind", "type")
+COLS = (*BASE, "length", "line", "shot", "zone")
+HOW = {"lbw": "LBW", "leg before wicket": "LBW", "run out": "Run out", "caught": "Caught", "bowled": "Bowled", "stumped": "Stumped"}
+
+
+# -- the counts -----------------------------------------------------------------------------------------------------------
+
+def columns(fmt: str) -> Dict[str, str]:
+    """Each cut of a ball as SQL over delivery_details dd."""
+    types = " ".join(f"WHEN dd.bowl_style IN ({', '.join(repr(s) for s in names)}) THEN '{k}'" for k, (_, names) in TYPES.items() if names)
+    fam = {k: names for k, (_, names) in FAMILIES.items()}
+    if fmt != "T20":  # a push and a block weren't told apart before 2018
+        fam["DEFENCE"] = fam["DEFENCE"] + fam.pop("WORK_PUSH")
+    shots = " ".join(f"WHEN dd.shot IN ({', '.join(repr(s) for s in names)}) THEN '{k}'" for k, names in fam.items())
+    return {"y": "dd.year::int", "place": f"COALESCE({COUNTRY}, '')" if fmt == "TEST" else "COALESCE(dd.competition, '')" if fmt == "T20" else "''", "phase": PHASE[fmt],
+            "kind": "SPLIT_PART(LOWER(dd.bowl_kind), ' ', 1)", "type": f"CASE {types} END", "length": "dd.length",
+            "line": "CASE WHEN dd.line IN ('WIDE_OUTSIDE_OFFSTUMP', 'OUTSIDE_OFFSTUMP') THEN 'OFF' WHEN dd.line = 'ON_THE_STUMPS' THEN 'STUMPS' WHEN dd.line IN ('DOWN_LEG', 'WIDE_DOWN_LEG') THEN 'LEG' END",
+            "shot": f"CASE {shots} END", "zone": "CASE WHEN dd.wagon_zone BETWEEN 1 AND 8 THEN CASE WHEN dd.bat_hand = 'LHB' THEN 9 - dd.wagon_zone::int ELSE dd.wagon_zone::int END END"}
+
+
+SUMS = f"COUNT(*)::int AS b, SUM(COALESCE(dd.batruns, 0))::int AS r, SUM({_OUT}::int)::int AS w, SUM(COALESCE(dd.batruns, 0) ^ 2)::int AS ss"
+FACED = "COALESCE(dd.wide, 0) = 0 AND SPLIT_PART(LOWER(dd.bowl_kind), ' ', 1) IN ('pace', 'spin')"
+
+
+def _q(db, fmt: str, sql: str, /, **p) -> List[Any]:
+    from database import format_tables
+
+    with format_tables(db, fmt):
+        return db.execute(text(sql), p).fetchall()
+
+
+def where_of(fmt: str, scope: str, start: int, end: int) -> Where:
+    """scope: 'strong', 'all' or a T20 competition."""
+    return scope_of(fmt, scope, start, f"{end}-12-31").add(FACED)
+
+
+def faced(db, fmt: str, scope: str, pids: Sequence[int], start: int, end: int, path: Optional[Dict[str, str]] = None, by: Sequence[str] = COLS) -> List[Tuple]:
+    """One batter's balls within a path, counted by COLS, or by the first of them: [(*by, b, r, w, ss)]."""
+    c, w = {**columns(fmt), **({} if fmt == "TEST" else {"place": "''"})}, where_of(fmt, scope, start, end).add("dd.p_bat = ANY(:me)", me=list(pids))
+    for k, v in (path or {}).items():
+        w = w.add(f"{c[k]} = :v_{k}", **{f"v_{k}": int(v) if k == "zone" else v})
+    return [tuple(q) for q in _q(db, fmt, f"SELECT {', '.join(f'{c[k]} AS {k}' for k in by)}, {SUMS} FROM delivery_details dd WHERE {w.sql} GROUP BY {', '.join(str(i + 1) for i in range(len(by)))}", **w.params)]
+
+
+def kept(scope: str) -> Tuple[str, Optional[str]]:
+    """Where a scope's field is kept: which counts, and the competition to pick out of them."""
+    return (scope, None) if scope in ("strong", "all") else ("all" if scope == "T20I" else "strong", scope)  # 'strong' T20Is are the top sides' only
+
+
+# -- a side against the field --------------------------------------------------------------------------------------------
+
+class Sides:
+    """Two sides and the field around them, within a path. sides: [(pids, first year, last year)], of one batter or of two; hands: each side's."""
+
+    def __init__(self, db, fmt: str, scope: str, sides: Sequence[Tuple[Sequence[int], int, int]], hands: Sequence[str], path: Sequence[Tuple[str, str]] = ()):
+        self.db, self.fmt, self.hands, self.path = db, fmt, list(hands), dict(path)
+        self.keep, self.comp = ("strong", None) if fmt == "TEST" else kept(scope)  # every Test is kept as one
+        self.start, self.end = min(s[1] for s in sides), max(s[2] for s in sides)
+        people = {tuple(s[0]): h for s, h in zip(sides, hands)}
+        full = {p: faced(db, fmt, scope, p, self.start, self.end, self.path) for p in people}
+        # Every ball by place and type of bowling too: what the sides met, which the field is made to have met.
+        whole = full if not self.path else {p: faced(db, fmt, scope, p, self.start, self.end, None, BASE) for p in people}
+        part = lambda rows, a, z: [q for q in rows if a <= q[0] <= z]  # noqa: E731
+        self.rows = [part(full[tuple(p)], a, z) for p, a, z in sides]
+        self.met = [part(whole[tuple(p)], a, z) for p, a, z in sides]
+        # A batter who is in the field himself is taken out of his own, in the years he is: so his figures are the same whoever he is set beside.
+        inside = defaultdict(set)
+        for y, pid in db.execute(text("SELECT y, pid FROM field_pool WHERE fmt = :f AND scope = :s AND pid = ANY(:p) AND y BETWEEN :a AND :z"), {"f": fmt, "s": self.keep, "p": [i for p in people for i in p], "a": self.start, "z": self.end}):
+            inside[pid].add(y)
+        years = {p: set().union(*(inside[i] for i in p)) for p in people}
+        self.who = [tuple(s[0]) for s in sides]
+        self.out_of_field = {p: [q for q in full[p] if q[0] in years[p]] for p in people}
+        self.out_of_whole = {p: [q for q in whole[p] if q[0] in years[p]] for p in people}
+        self._lean: Optional[List[Any]] = None
+
+    def field(self, sets: Sequence[Sequence[str]], whole: bool = False) -> List[Dict[Tuple[str, ...], List[Tuple]]]:
+        """Each side's field: those who bat the way he does, but for himself."""
+        of = {h: self._field(sets, whole, h) for h in dict.fromkeys(self.hands)}
+        mine = {p: self._without(of[h], (self.out_of_whole if whole else self.out_of_field)[p]) for p, h in zip(self.who, self.hands)}
+        return [mine[p] for p in self.who]
+
+    def _without(self, field: Dict[Tuple[str, ...], Dict[Tuple, Tuple]], rows: List[Tuple]) -> Dict[Tuple[str, ...], List[Tuple]]:
+        ix = {c: COLS.index(c) for c in COLS}
+        out = {}
+        for s, cells in field.items():
+            his: Dict[Tuple, List[int]] = defaultdict(lambda: [0, 0, 0, 0])
+            for q in rows:
+                at = his[(*q[:len(BASE)], *(q[ix[c]] for c in s))]
+                for i in range(4):
+                    at[i] += q[-4 + i]
+            left = ((k, [max(0, v[i] - his[k][i]) for i in range(4)] if k in his else v) for k, v in cells.items())
+            out[s] = [(*k, *v) for k, v in left if v[0]]
+        return out
+
+    def _field(self, sets: Sequence[Sequence[str]], whole: bool, hand: str) -> Dict[Tuple[str, ...], Dict[Tuple, Tuple]]:
+        """The field's counts within the path (or of every ball), split by year, place, phase, kind and type (BASE), and by each of sets, which name further cuts: {set: [(*BASE, *cuts, b, r, w, ss)]}."""
+        cuts = list(dict.fromkeys(c for s in sets for c in s))
+        base, path = BASE, {} if whole else self.path
+        where = ["fmt = :f", "scope = :s", "hand = :h", "y BETWEEN :a AND :z", *(["place = :comp"] if self.comp else []), *(f"{k} = :v_{k}" for k in path)]
+        params = {"f": self.fmt, "s": self.keep, "h": hand, "a": self.start, "z": self.end, **({"comp": self.comp} if self.comp else {}), **{f"v_{k}": int(v) if k == "zone" else v for k, v in path.items()}}
+        place = {} if self.fmt == "TEST" else {"place": "''::text"}  # a T20's competition is kept to choose by, not to match on
+        cols = ", ".join(f"{place.get(c, c)} AS {c}" for c in (*base, *cuts))
+        got = tuple(c for c in base if c not in place)
+        sql = f"SELECT GROUPING({', '.join(cuts) or 'y'}) AS g, {cols}, SUM(b)::int, SUM(r)::int, SUM(w)::int, SUM(ss)::int FROM field_cells WHERE {' AND '.join(where)} GROUP BY GROUPING SETS ({', '.join('(' + ', '.join((*got, *s)) + ')' for s in sets)})"
+        of = {sum(1 << (len(cuts) - 1 - i) for i, c in enumerate(cuts) if c not in s): tuple(s) for s in sets}
+        out: Dict[Tuple[str, ...], Dict[Tuple, Tuple]] = {tuple(s): {} for s in sets}
+        nb = len(base)
+        for q in self.db.execute(text(sql), params):
+            s = of[int(q[0])]
+            at = [1 + nb + cuts.index(c) for c in s]
+            out[s][(*q[1:1 + nb], *(q[i] for i in at))] = tuple(q[1 + nb + len(cuts):])
+        return out
+
+    def lean(self) -> List[Any]:
+        """For each side, a weight for a ball of the field's by (year, place, type), so that the field meets the same bowlers in the same places; and one by (year, type) for where the field is thin."""
+        if self._lean is None:
+            self._lean = []
+            for rows, field in zip(self.met, self.field([()], whole=True)):
+                fine, wide = defaultdict(int), defaultdict(int)
+                for y, place, _, kind, kt, b, *_ in field[()]:
+                    fine[(y, place, kt or kind)] += b
+                    wide[(y, kt or kind)] += b
+                mine, a, z = defaultdict(int), {}, defaultdict(float)
+                for q in rows:
+                    mine[(q[0], q[1], q[4] or q[3])] += q[-4]
+                for (y, place, t), n in mine.items():
+                    if fine[(y, place, t)] >= ENOUGH:
+                        a[(y, place, t)] = n / fine[(y, place, t)]
+                    elif wide[(y, t)]:
+                        z[(y, t)] += n / wide[(y, t)]
+                self._lean.append((a, dict(z)))
+        return self._lean
+
+    def side(self, i: int, rows: List[Tuple], cell: List[Tuple]) -> List[Any]:
+        """One side of a node, from its own rows and its field's for the same filters."""
+        a, wide = self.lean()[i]
+        share = round(sum(q[-4] * (a.get((q[0], q[1], q[4] or q[3]), 0) + wide.get((q[0], q[4] or q[3]), 0)) for q in cell), 1)
+        b = sum(q[-4] for q in rows)
+        if b < MIN_GROUP_BALLS:
+            return [int(b > 0), share]
+        grids: List[Dict[Tuple, List[int]]] = [{}, {}, {}]
+        for y, place, phase, kind, _, *n in cell:
+            for g, k in zip(grids, ((y, place, phase, kind), (y, place, kind), (y, kind))):
+                at = g.setdefault(k, [0, 0, 0, 0])
+                for x in range(4):
+                    at[x] += n[-4 + x]
+        r, w, ss = (sum(q[x] for q in rows) for x in (-3, -2, -1))
+        got, er, ew, es, years = 0, 0.0, 0.0, 0.0, set()
+        for q in rows:
+            y, place, phase, kind, n = q[0], q[1], q[2], q[3], q[-4]
+            years.add((y, kind))
+            for g, k, least in zip(grids, ((y, place, phase, kind), (y, place, kind), (y, kind)), (ENOUGH, ENOUGH, YEAR_ENOUGH)):
+                f = g.get(k)
+                if f and f[0] >= least:
+                    got += n
+                    er, ew, es = er + n * f[1] / f[0], ew + n * f[2] / f[0], es + n * f[3] / f[0]
+                    break
+        good = got >= 0.8 * b and sum(grids[2].get(k, [0])[0] for k in years) >= ENOUGH
+        up = b / got if good else 0
+        return [b, r, w, ss, *((round(er * up, 1), round(ew * up, 2)) if good else (None, None)), share, round(es * up) if good else None]
+
+    def nodes(self, sets: Sequence[Sequence[str]]) -> Dict[str, List[List[Any]]]:
+        """Every node inside the path, by each of sets, over all and in each part of the innings."""
+        here = self.path
+        ix = {c: COLS.index(c) for c in COLS}
+        extra = {s: tuple(c for c in s if c not in BASE) for s in map(tuple, sets)}
+        field = self.field(list(dict.fromkeys(extra.values())))
+        out: Dict[str, List[List[Any]]] = {}
+        for s in sets:
+            by: Dict[Tuple, Tuple[List[List[Tuple]], List[List[Tuple]]]] = defaultdict(lambda: ([[], []], [[], []]))
+            for i, rows in enumerate(self.rows):
+                for q in rows:
+                    v = tuple(q[ix[c]] for c in s)
+                    if all(x is not None for x in v):
+                        by[v][0][i].append(q)
+            at = [BASE.index(c) if c in BASE else len(BASE) + extra[tuple(s)].index(c) for c in s]
+            for i, its in enumerate(field):
+                for q in its[extra[tuple(s)]]:
+                    v = tuple(q[x] for x in at)
+                    if all(x is not None for x in v):
+                        by[v][1][i].append(q)
+            for v, (mine, cells) in by.items():
+                key = {**{k: x for k, x in here.items() if not (k == "kind" and "type" in s)}, **dict(zip(s, v))}
+                for ph in ("", *(PHASES[self.fmt] if "phase" not in key else ())):
+                    m = [[q for q in rows if q[2] == ph] for rows in mine] if ph else mine
+                    if not any(m):
+                        continue
+                    node = [self.side(i, m[i], [q for q in cells[i] if q[2] == ph] if ph else cells[i]) for i in (0, 1)]
+                    out["|".join(sorted(f"{k}={x}" for k, x in {**key, **({"phase": ph} if ph else {})}.items()))] = node
+        return out
+
+
+# -- the page -------------------------------------------------------------------------------------------------------------
+
+def more_of(s: Sides, nodes: Dict[str, Any], bar: float) -> List[List[List[Any]]]:
+    """What each side is given more often than other batters are by the same type of bowler: [[type, length, line, [balls, usual], [balls, usual]]], most extra balls first.
+    Full tosses are left out: they are mistakes, not plans."""
+    ix = {c: COLS.index(c) for c in COLS}
+    of = []
+    for its in s.field([("length", "line")]):
+        grids: List[Dict[Tuple, Dict[Any, int]]] = [defaultdict(lambda: defaultdict(int)) for _ in range(3)]
+        for y, place, phase, _, t, length, line, b, *_ in its[("length", "line")]:
+            if t and length and line:
+                for g, k in zip(grids, ((y, place, phase, t), (y, phase, t), (y, t))):
+                    g[k][(length, line)] += b
+        of.append((grids, [{k: sum(v.values()) for k, v in g.items()} for g in grids]))
+    due, got = [defaultdict(float), defaultdict(float)], [defaultdict(int), defaultdict(int)]
+    for i, own in enumerate(s.rows):
+        met = defaultdict(int)
+        for q in own:
+            t, length, line = q[ix["type"]], q[ix["length"]], q[ix["line"]]
+            if t and length and line:
+                met[(q[0], q[1], q[2], t)] += q[len(COLS)]
+                got[i][(t, length, line)] += q[len(COLS)]
+        for (y, place, phase, t), n in met.items():
+            for g, total, k in zip(*of[i], ((y, place, phase, t), (y, phase, t), (y, t))):
+                if total.get(k, 0) >= ENOUGH:
+                    for cut, b in g[k].items():
+                        due[i][(t, *cut)] += n * b / total[k]
+                    break
+    out = []
+    for i in (0, 1):
+        top = [(k, n) for k, n in got[i].items() if k[1] != "FULL_TOSS" and n >= MIN_GROUP_BALLS and due[i][k] and n >= 1.15 * due[i][k] and (n - due[i][k]) / math.sqrt(due[i][k]) / 1.5 >= bar]
+        top.sort(key=lambda q: due[i][q[0]] - q[1])
+        out.append([[*k, *([got[j][k] if got[j][k] >= MIN_GROUP_BALLS else int(got[j][k] > 0), round(due[j][k], 1)] for j in (0, 1))] for k, _ in top[:5]])
+    return out
+
+
+def known(db, fmt: str, scope: str, pids: Sequence[int], spans: Sequence[Tuple[int, int]]) -> Dict[str, Any]:
+    """The rest of what changed, for one batter: times out by way and where the catches went in each spell, and his places in the order."""
+    w = where_of(fmt, scope, min(a for a, _ in spans), max(z for _, z in spans))
+    got = _q(db, fmt, f"""SELECT dd.year::int, SPLIT_PART(LOWER(dd.bowl_kind), ' ', 1), LOWER(dd.dismissal), dd.wagon_x::int, dd.wagon_y::int FROM delivery_details dd
+        WHERE {w.sql} AND dd.p_bat = ANY(:me) AND {_OUT}""", **w.params, me=list(pids))
+    ways, caught = [defaultdict(int) for _ in spans], [[] for _ in spans]
+    for y, kind, how, x, wy in got:
+        for i, (a, z) in enumerate(spans):
+            if a <= y <= z:
+                ways[i][HOW.get(how, "Other")] += 1
+                if how == "caught" and x and wy:
+                    caught[i].append([kind, x, wy])
+    return {"ways": [dict(q) for q in ways], "caught": caught}
+
+
+def places(db, fmt: str, scope: str, pids: Sequence[int], spans: Sequence[Tuple[int, int]]) -> List[Dict[str, int]]:
+    """Innings by place in the order, from who faced a ball first."""
+    w = where_of(fmt, scope, min(a for a, _ in spans), max(z for _, z in spans))
+    rows = _q(db, fmt, f"""WITH mine AS (SELECT DISTINCT dd.p_match AS m, dd.inns AS i, dd.year::int AS y FROM delivery_details dd WHERE {w.sql} AND dd.p_bat = ANY(:me)),
+        seen AS (SELECT a.p_match AS m, a.inns AS i, a.p_bat AS pid, MIN(a.over * 100 + a.ball) AS at FROM delivery_details a JOIN mine ON mine.m = a.p_match AND mine.i = a.inns GROUP BY 1, 2, 3),
+        r AS (SELECT m, i, pid, RANK() OVER (PARTITION BY m, i ORDER BY at, pid) AS n FROM seen)
+        SELECT mine.y, CASE WHEN r.n <= 2 THEN 'open' WHEN r.n <= 4 THEN '3 or 4' ELSE '5 or lower' END, COUNT(*) FROM r JOIN mine USING (m, i) WHERE r.pid = ANY(:me) GROUP BY 1, 2""", **w.params, me=list(pids))
+    out = [defaultdict(int) for _ in spans]
+    for y, k, n in rows:
+        for i, (a, z) in enumerate(spans):
+            if a <= y <= z:
+                out[i][k] += int(n)
+    return [dict(q) for q in out]
+
+
+def career(s: Sides, i: int, rows: List[Tuple]) -> Dict[str, Any]:
+    """Year by year against pace and spin: {year: [[kind, balls, runs, outs, squares, the field's runs, outs and squares]]}."""
+    grid = defaultdict(list)
+    for q in s.field([()])[i][()]:
+        grid[(q[0], q[3])].append(q)
+    mine = defaultdict(list)
+    for q in rows:
+        mine[(q[0], q[3])].append(q)
+    out: Dict[str, Any] = defaultdict(list)
+    for (y, kind), own in sorted(mine.items()):
+        b, r, w, ss, er, ew, _, es = (s.side(i, own, grid[(y, kind)]) + [None] * 8)[:8]
+        if ss is not None and er is not None:
+            out[str(y)].append([kind, b, r, w, ss, er, ew, es])
+    return dict(out)
+
+
+PAGE_SETS = ((), ("kind",), ("type",), ("phase",), ("kind", "length"), ("kind", "line"), ("kind", "shot"), ("zone",), ("kind", "zone"), ("type", "length", "line"))
+
+
+def way(rows: Iterable[Sequence[Any]]) -> str:
+    """The way a batter stands, from [(hand, …, balls)]."""
+    n = defaultdict(int)
+    for q in rows:
+        n[q[0]] += q[-1]
+    return max(n, key=n.get) if n and max(n, key=n.get) in ("RHB", "LHB") else "RHB"
+
+
+def default_split(years: Sequence[int]) -> Optional[int]:
+    """Where one batter is cut when nobody says: his last three years played in, against everything before."""
+    return max(years) - 2 if years and min(years) < max(years) - 2 else None
+
+
+def build(db, a: str, b: Optional[str], fmt: str, scope: str, since: Optional[int], split: Optional[int]) -> Dict[str, Any]:
+    """b: another batter, over the years from since; left out, a is set against himself either side of split (the first year of "now")."""
+    from services.query_builder_v2 import _player_ids
+
+    names = [a, *([b] if b else [])]
+    ids = [_player_ids([n], db) or [-1] for n in names]
+    shown = [names_of(db, i[:1]).get(i[0]) or n for i, n in zip(ids, names)]
+    last = date.today().year
+    first = max(since or 0, FIRST[fmt])
+    out: Dict[str, Any] = {"version": VERSION, "format": fmt, "scope": scope, "names": shown}
+    who = [_q(db, fmt, f"SELECT dd.bat_hand, dd.year::int, COUNT(*) FROM delivery_details dd WHERE {w.sql} AND dd.p_bat = ANY(:me) GROUP BY 1, 2", **w.params, me=i) for i in ids for w in [where_of(fmt, scope, first, last)]]
+    years = [sorted({y for _, y, _ in q}) for q in who]
+    if not all(years):
+        return {**out, "missing": [n for n, y in zip(shown, years) if not y]}
+    hands = [way(q) for q in who]
+    if b:
+        spans = [(first, last)] * 2
+        sides = [(ids[0], first, last), (ids[1], first, last)]
+    else:
+        cut = split if split and years[0][0] < split <= years[0][-1] else default_split(years[0])
+        out["career"] = [years[0][0], years[0][-1]]
+        if not cut:
+            return {**out, "short": True}  # nothing before to set him against
+        spans = [(years[0][0], cut - 1), (cut, years[0][-1])]
+        sides = [(ids[0], *q) for q in spans]
+    s = Sides(db, fmt, scope, sides, hands if b else hands * 2)
+    nodes = s.nodes(PAGE_SETS)
+    more = more_of(s, nodes, 2 if fmt == "ODI" else 1)
+    wanted = {"|".join(sorted((f"type={t}", f"length={length}", f"line={line}"))) for side in more for t, length, line, *_ in side}
+    nodes = {k: v for k, v in nodes.items() if k.count("=") < 3 or k in wanted}
+    rest = [known(db, fmt, scope, i, spans) for i in ids]
+    outs = db.execute(text(f"SELECT hand, y, way, SUM(n)::int FROM field_outs WHERE fmt = :f AND scope = :s {'AND place = :c' if s.comp else ''} AND y BETWEEN :a AND :z GROUP BY 1, 2, 3"),
+                      {"f": fmt, "s": s.keep, "a": s.start, "z": s.end, **({"c": s.comp} if s.comp else {})}).fetchall()
+    own = [defaultdict(int), defaultdict(int)]
+    for i, rows in enumerate(s.rows):
+        for q in rows:
+            own[i][q[0]] += q[len(COLS) + 2]
+    usual = []
+    for i in (0, 1):  # the field's ways out, a year counting by how often the side was out in it
+        total, t = defaultdict(int), defaultdict(float)
+        his = [q[1:] for q in outs if q[0] == s.hands[i]]
+        for y, _, n in his:
+            total[y] += n
+        for y, how, n in his:
+            if own[i].get(y):
+                t[how] += own[i][y] * n / total[y]
+        usual.append({k: round(v, 1) for k, v in t.items()})
+    if b:
+        ways, caught = [q["ways"][i] for i, q in enumerate(rest)], [q["caught"][i] for i, q in enumerate(rest)]
+        years_of = [career(s, i, rows) for i, rows in enumerate(s.rows)]
+    else:
+        ways, caught = rest[0]["ways"], rest[0]["caught"]
+        years_of = [career(s, 0, s.rows[0] + s.rows[1])]
+        out["order"] = places(db, fmt, scope, ids[0], spans)
+    return {**out, "hands": s.hands, "sides": [list(q) for q in spans], "years": years_of, "nodes": nodes, "more": more, "ways": ways, "usual_ways": usual, "caught": caught}
+
+
+def parse_path(path: str) -> List[Tuple[str, str]]:
+    """'kind=pace|length=GOOD_LENGTH' as pairs; ValueError for anything that isn't one of the cuts and its values."""
+    shots = set(FAMILIES)
+    ok = {"kind": {"pace", "spin"}, "type": {k for k, (_, n) in TYPES.items() if n}, "phase": {p for v in PHASES.values() for p in v}, "length": {"FULL", "GOOD_LENGTH", "SHORT_OF_A_GOOD_LENGTH", "SHORT", "YORKER", "FULL_TOSS"},
+          "line": {"OFF", "STUMPS", "LEG"}, "shot": shots, "zone": {str(z) for z in range(1, 9)}}
+    out = [tuple(p.split("=", 1)) for p in path.split("|") if p]
+    if not out or len(out) > 5 or len({q[0] for q in out}) < len(out) or any(len(q) != 2 or q[1] not in ok.get(q[0], ()) for q in out):
+        raise ValueError("not a path")
+    return out  # type: ignore[return-value]
+
+
+def behind_sets(path: Iterable[Tuple[str, str]]) -> List[Tuple[str, ...]]:
+    """What a path can be cut by next: three filters deep, and one more for a bowler, a length and a line. The part of the innings comes on top."""
+    have = {k for k, _ in path}
+    deep = have - {"phase"}
+    spot = {"length", "line"} <= deep and deep & {"kind", "type"} and len(deep) == 3
+    if len(deep) >= 3 and not spot:
+        return [()]
+    return [(), *((k,) for k in DIMS if k not in have and k != "phase" and not (k == "kind" and "type" in have))]
+
+
+def build_behind(db, a: str, b: Optional[str], fmt: str, scope: str, spans: Sequence[Sequence[int]], path: str) -> Dict[str, Any]:
+    """The nodes behind a row: the path itself and everything one cut further, over all and in each part of the innings."""
+    from services.query_builder_v2 import _player_ids
+
+    ids = [_player_ids([n], db) or [-1] for n in (a, *([b] if b else []))]
+    sides = [(ids[i if b else 0], *spans[i]) for i in (0, 1)]
+    w = where_of(fmt, scope, min(q[0] for q in spans), max(q[1] for q in spans))
+    hands = [way(_q(db, fmt, f"SELECT dd.bat_hand, COUNT(*) FROM delivery_details dd WHERE {w.sql} AND dd.p_bat = ANY(:me) GROUP BY 1", **w.params, me=i)) for i in ids]
+    pairs = parse_path(path)
+    s = Sides(db, fmt, scope, sides, hands if b else hands * 2, pairs)
+    return {"version": VERSION, "path": path, "nodes": s.nodes(behind_sets(pairs))}
+
+
+def get_page(db, a: str, b: Optional[str] = None, fmt: str = "T20", scope: str = "strong", since: Optional[int] = None, split: Optional[int] = None) -> Dict[str, Any]:
+    from services.page_builds import get_or_build
+
+    key = {"kind": "sides_page", "v": VERSION, "a": a.strip(), "b": (b or "").strip(), "fmt": fmt, "scope": "all" if fmt == "TEST" else scope, "since": since if b else None, "split": None if b else split}
+    return get_or_build(db, key, lambda s: build(s, key["a"], key["b"] or None, fmt, key["scope"], key["since"], key["split"]), patience=12)
+
+
+def get_behind(db, a: str, b: Optional[str], fmt: str, scope: str, spans: Sequence[Sequence[int]], path: str) -> Dict[str, Any]:
+    from services.query_cache import cached_run
+
+    path = "|".join(sorted(path.split("|")))
+    scope = "all" if fmt == "TEST" else scope
+    key = {"kind": "sides_behind", "v": VERSION, "a": a.strip(), "b": (b or "").strip(), "fmt": fmt, "scope": scope, "spans": [list(q) for q in spans], "path": path}
+    return cached_run(db, key, lambda: build_behind(db, key["a"], key["b"] or None, fmt, scope, spans, path))

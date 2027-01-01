@@ -187,6 +187,11 @@ jobs:
       - name: Build partnership stands for new matches
         run: python scripts/build_partnership_stands.py
 
+      # What "the field" did, by kind of ball, for the Compare page: this year and last (migration 053).
+      - name: The field's counts
+        continue-on-error: true
+        run: python scripts/build_field_cells.py
+
       # New data: bump the data version so every cached query result (query_cache, migration
       # 009) is stale from now on, and drop results cached against older versions.
       - name: Invalidate the query cache
