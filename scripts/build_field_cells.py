@@ -41,7 +41,7 @@ def one(db, fmt: str, scope: str, y: int, dry: bool) -> int:
             db.execute(text(f"DELETE FROM public.{t} WHERE fmt = :f AND scope = :s AND y = :y"), {"f": fmt, "s": scope, "y": y})
         db.execute(text("INSERT INTO public.field_pool (fmt, scope, y, pid) SELECT :f, :s, :y, UNNEST(CAST(:pids AS bigint[]))"), {"f": fmt, "s": scope, "y": y, "pids": pids})
         cols = [k for k in COLS if k != "y"]
-        n = db.execute(text(f"""INSERT INTO public.field_cells (fmt, scope, y, hand, {', '.join(cols)}, b, r, w, ss)
+        n = db.execute(text(f"""INSERT INTO public.field_cells (fmt, scope, y, hand, {', '.join(cols)}, b, r, w, ss, f, n)
             SELECT :f, :s, :y, dd.bat_hand, {', '.join(c[k] for k in cols)}, {SUMS} FROM delivery_details dd
             WHERE {w.sql} AND dd.bat_hand IN ('RHB', 'LHB') AND dd.p_bat = ANY(:pids) GROUP BY {', '.join(str(i) for i in range(4, 5 + len(cols)))}"""), {**p, "pids": pids}).rowcount
         db.execute(text(f"""INSERT INTO public.field_outs (fmt, scope, y, hand, place, way, n)

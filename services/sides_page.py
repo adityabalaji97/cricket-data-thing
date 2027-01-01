@@ -7,7 +7,8 @@ against the same type of bowler. Where the field faced under 300 such balls the 
 field_cells (scripts/build_field_cells.py); a batter who is in the field is taken out of his own.
 
 A node is a set of filters, "kind=pace|length=GOOD_LENGTH": for each side [balls, runs, outs, squares, the field's runs and outs on the same balls, the
-field's balls counted as the side's, the field's squares], the field's results null where it is thin. With under 6 balls a side is [1 or 0, the field's
+field's balls counted as the side's, the field's squares], the field's results null where it is thin; behind a row, in Tests and ODIs, the path's own ends with
+[his false shots, the field's playing the same shots], in a hundred. With under 6 balls a side is [1 or 0, the field's
 balls] and nothing more (services/tracking_guard.py). What the page says about them is worked out in src/components/look/rows.js.
 """
 from __future__ import annotations
@@ -25,9 +26,10 @@ from services.query_dimensions import COUNTRY
 from services.shot_families import FAMILIES
 from services.tracking_guard import MIN_GROUP_BALLS
 
-VERSION = "s5"
+VERSION = "s6"
 FIRST = {"T20": 2015, "ODI": 2015, "TEST": 2014}   # line, length and shot are tagged from here
 POOL = 150
+CONTROL = 30                                       # balls with control marked, to speak of false shots
 ENOUGH, YEAR_ENOUGH = 300, 50                      # balls the field needs: in one place, and over a whole year
 PHASES = {"T20": ("powerplay", "middle", "death"), "ODI": ("powerplay", "middle", "death"), "TEST": ("new", "old")}
 DIMS = ("kind", "type", "phase", "length", "line", "shot", "zone")
@@ -51,7 +53,8 @@ def columns(fmt: str) -> Dict[str, str]:
             "shot": f"CASE {shots} END", "zone": "CASE WHEN dd.wagon_zone BETWEEN 1 AND 8 THEN CASE WHEN dd.bat_hand = 'LHB' THEN 9 - dd.wagon_zone::int ELSE dd.wagon_zone::int END END"}
 
 
-SUMS = f"COUNT(*)::int AS b, SUM(COALESCE(dd.batruns, 0))::int AS r, SUM({_OUT}::int)::int AS w, SUM(COALESCE(dd.batruns, 0) ^ 2)::int AS ss"
+SUMS = f"COUNT(*)::int AS b, SUM(COALESCE(dd.batruns, 0))::int AS r, SUM({_OUT}::int)::int AS w, SUM(COALESCE(dd.batruns, 0) ^ 2)::int AS ss, (COUNT(dd.control) - COALESCE(SUM(dd.control), 0))::int AS f, COUNT(dd.control)::int AS n"
+B, R, W, SS, F, N = -6, -5, -4, -3, -2, -1          # where each count is, from the end of a row: balls, runs, outs, squares, false shots, balls with control marked
 FACED = "COALESCE(dd.wide, 0) = 0 AND SPLIT_PART(LOWER(dd.bowl_kind), ' ', 1) IN ('pace', 'spin')"
 
 
@@ -68,7 +71,7 @@ def where_of(fmt: str, scope: str, start: int, end: int) -> Where:
 
 
 def faced(db, fmt: str, scope: str, pids: Sequence[int], start: int, end: int, path: Optional[Dict[str, str]] = None, by: Sequence[str] = COLS) -> List[Tuple]:
-    """One batter's balls within a path, counted by COLS, or by the first of them: [(*by, b, r, w, ss)]."""
+    """One batter's balls within a path, counted by COLS, or by the first of them: [(*by, b, r, w, ss, f, n)]."""
     c, w = {**columns(fmt), **({} if fmt == "TEST" else {"place": "''"})}, where_of(fmt, scope, start, end).add("dd.p_bat = ANY(:me)", me=list(pids))
     for k, v in (path or {}).items():
         w = w.add(f"{c[k]} = :v_{k}", **{f"v_{k}": int(v) if k == "zone" else v})
@@ -116,17 +119,17 @@ class Sides:
         ix = {c: COLS.index(c) for c in COLS}
         out = {}
         for s, cells in field.items():
-            his: Dict[Tuple, List[int]] = defaultdict(lambda: [0, 0, 0, 0])
+            his: Dict[Tuple, List[int]] = defaultdict(lambda: [0] * 6)
             for q in rows:
                 at = his[(*q[:len(BASE)], *(q[ix[c]] for c in s))]
-                for i in range(4):
-                    at[i] += q[-4 + i]
-            left = ((k, [max(0, v[i] - his[k][i]) for i in range(4)] if k in his else v) for k, v in cells.items())
+                for i in range(6):
+                    at[i] += q[B + i]
+            left = ((k, [max(0, v[i] - his[k][i]) for i in range(6)] if k in his else v) for k, v in cells.items())
             out[s] = [(*k, *v) for k, v in left if v[0]]
         return out
 
     def _field(self, sets: Sequence[Sequence[str]], whole: bool, hand: str) -> Dict[Tuple[str, ...], Dict[Tuple, Tuple]]:
-        """The field's counts within the path (or of every ball), split by year, place, phase, kind and type (BASE), and by each of sets, which name further cuts: {set: [(*BASE, *cuts, b, r, w, ss)]}."""
+        """The field's counts within the path (or of every ball), split by year, place, phase, kind and type (BASE), and by each of sets, which name further cuts: {set: [(*BASE, *cuts, b, r, w, ss, f, n)]}."""
         cuts = list(dict.fromkeys(c for s in sets for c in s))
         base, path = BASE, {} if whole else self.path
         where = ["fmt = :f", "scope = :s", "hand = :h", "y BETWEEN :a AND :z", *(["place = :comp"] if self.comp else []), *(f"{k} = :v_{k}" for k in path)]
@@ -134,7 +137,7 @@ class Sides:
         place = {} if self.fmt == "TEST" else {"place": "''::text"}  # a T20's competition is kept to choose by, not to match on
         cols = ", ".join(f"{place.get(c, c)} AS {c}" for c in (*base, *cuts))
         got = tuple(c for c in base if c not in place)
-        sql = f"SELECT GROUPING({', '.join(cuts) or 'y'}) AS g, {cols}, SUM(b)::int, SUM(r)::int, SUM(w)::int, SUM(ss)::int FROM field_cells WHERE {' AND '.join(where)} GROUP BY GROUPING SETS ({', '.join('(' + ', '.join((*got, *s)) + ')' for s in sets)})"
+        sql = f"SELECT GROUPING({', '.join(cuts) or 'y'}) AS g, {cols}, SUM(b)::int, SUM(r)::int, SUM(w)::int, SUM(ss)::int, SUM(f)::int, SUM(n)::int FROM field_cells WHERE {' AND '.join(where)} GROUP BY GROUPING SETS ({', '.join('(' + ', '.join((*got, *s)) + ')' for s in sets)})"
         of = {sum(1 << (len(cuts) - 1 - i) for i, c in enumerate(cuts) if c not in s): tuple(s) for s in sets}
         out: Dict[Tuple[str, ...], Dict[Tuple, Tuple]] = {tuple(s): {} for s in sets}
         nb = len(base)
@@ -155,7 +158,7 @@ class Sides:
                     wide[(y, kt or kind)] += b
                 mine, a, z = defaultdict(int), {}, defaultdict(float)
                 for q in rows:
-                    mine[(q[0], q[1], q[4] or q[3])] += q[-4]
+                    mine[(q[0], q[1], q[4] or q[3])] += q[B]
                 for (y, place, t), n in mine.items():
                     if fine[(y, place, t)] >= ENOUGH:
                         a[(y, place, t)] = n / fine[(y, place, t)]
@@ -167,8 +170,8 @@ class Sides:
     def side(self, i: int, rows: List[Tuple], cell: List[Tuple]) -> List[Any]:
         """One side of a node, from its own rows and its field's for the same filters."""
         a, wide = self.lean()[i]
-        share = round(sum(q[-4] * (a.get((q[0], q[1], q[4] or q[3]), 0) + wide.get((q[0], q[4] or q[3]), 0)) for q in cell), 1)
-        b = sum(q[-4] for q in rows)
+        share = round(sum(q[B] * (a.get((q[0], q[1], q[4] or q[3]), 0) + wide.get((q[0], q[4] or q[3]), 0)) for q in cell), 1)
+        b = sum(q[B] for q in rows)
         if b < MIN_GROUP_BALLS:
             return [int(b > 0), share]
         grids: List[Dict[Tuple, List[int]]] = [{}, {}, {}]
@@ -176,11 +179,11 @@ class Sides:
             for g, k in zip(grids, ((y, place, phase, kind), (y, place, kind), (y, kind))):
                 at = g.setdefault(k, [0, 0, 0, 0])
                 for x in range(4):
-                    at[x] += n[-4 + x]
-        r, w, ss = (sum(q[x] for q in rows) for x in (-3, -2, -1))
+                    at[x] += n[B + x]
+        r, w, ss = (sum(q[x] for q in rows) for x in (R, W, SS))
         got, er, ew, es, years = 0, 0.0, 0.0, 0.0, set()
         for q in rows:
-            y, place, phase, kind, n = q[0], q[1], q[2], q[3], q[-4]
+            y, place, phase, kind, n = q[0], q[1], q[2], q[3], q[B]
             years.add((y, kind))
             for g, k, least in zip(grids, ((y, place, phase, kind), (y, place, kind), (y, kind)), (ENOUGH, ENOUGH, YEAR_ENOUGH)):
                 f = g.get(k)
@@ -192,12 +195,29 @@ class Sides:
         up = b / got if good else 0
         return [b, r, w, ss, *((round(er * up, 1), round(ew * up, 2)) if good else (None, None)), share, round(es * up) if good else None]
 
-    def nodes(self, sets: Sequence[Sequence[str]]) -> Dict[str, List[List[Any]]]:
-        """Every node inside the path, by each of sets, over all and in each part of the innings."""
+    def misses(self, rows: List[Tuple], cell: List[Tuple]) -> Optional[List[float]]:
+        """False shots as a share of balls, and what the field's would be playing the same shots in the same year: [his, the field's]. A batter who leaves more plays
+        fewer, so the shots have to match. cell: the field's rows by shot."""
+        shot = COLS.index("shot")
+        grid: Dict[Tuple, List[int]] = defaultdict(lambda: [0, 0])
+        for q in cell:
+            at = grid[(q[0], q[3], q[len(BASE)])]
+            at[0], at[1] = at[0] + q[F], at[1] + q[N]
+        known, got, due = sum(q[N] for q in rows), 0, 0.0
+        for q in rows:
+            f, n = grid.get((q[0], q[3], q[shot]), (0, 0))
+            if n >= CONTROL:
+                got, due = got + q[N], due + q[N] * f / n
+        if known < CONTROL or got < 0.8 * known:
+            return None
+        return [round(100 * sum(q[F] for q in rows) / known, 1), round(100 * due / got, 1)]
+
+    def nodes(self, sets: Sequence[Sequence[str]], control: bool = False) -> Dict[str, List[List[Any]]]:
+        """Every node inside the path, by each of sets, over all and in each part of the innings. control: the path's own nodes end with its false shots (misses), or null."""
         here = self.path
         ix = {c: COLS.index(c) for c in COLS}
         extra = {s: tuple(c for c in s if c not in BASE) for s in map(tuple, sets)}
-        field = self.field(list(dict.fromkeys(extra.values())))
+        field = self.field(list(dict.fromkeys([*extra.values(), *([("shot",)] if control else [])])))
         out: Dict[str, List[List[Any]]] = {}
         for s in sets:
             by: Dict[Tuple, Tuple[List[List[Tuple]], List[List[Tuple]]]] = defaultdict(lambda: ([[], []], [[], []]))
@@ -219,6 +239,10 @@ class Sides:
                     if not any(m):
                         continue
                     node = [self.side(i, m[i], [q for q in cells[i] if q[2] == ph] if ph else cells[i]) for i in (0, 1)]
+                    if control and not s:
+                        for i in (0, 1):
+                            if len(node[i]) > 2:
+                                node[i].append(self.misses(m[i], [q for q in field[i][("shot",)] if not ph or q[2] == ph]))
                     out["|".join(sorted(f"{k}={x}" for k, x in {**key, **({"phase": ph} if ph else {})}.items()))] = node
         return out
 
@@ -414,7 +438,7 @@ def build_behind(db, a: str, b: Optional[str], fmt: str, scope: str, spans: Sequ
     hands = [way(_q(db, fmt, f"SELECT dd.bat_hand, COUNT(*) FROM delivery_details dd WHERE {w.sql} AND dd.p_bat = ANY(:me) GROUP BY 1", **w.params, me=i)) for i in ids]
     pairs = parse_path(path)
     s = Sides(db, fmt, scope, sides, hands if b else hands * 2, pairs)
-    return {"version": VERSION, "path": path, "nodes": s.nodes(behind_sets(pairs))}
+    return {"version": VERSION, "path": path, "nodes": s.nodes(behind_sets(pairs), control=fmt != "T20")}  # T20s' marking of control changed over the years
 
 
 def get_page(db, a: str, b: Optional[str] = None, fmt: str = "T20", scope: str = "strong", since: Optional[int] = None, split: Optional[int] = None) -> Dict[str, Any]:

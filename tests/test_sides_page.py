@@ -4,8 +4,8 @@ import pytest
 from services import sides_page as sp
 
 
-def ball(y=2024, place="India", phase="old", kind="pace", type="rap", length="GOOD_LENGTH", line="OFF", shot="DRIVE", zone=6, b=10, r=5, w=0, ss=9):
-    return (y, place, phase, kind, type, length, line, shot, zone, b, r, w, ss)
+def ball(y=2024, place="India", phase="old", kind="pace", type="rap", length="GOOD_LENGTH", line="OFF", shot="DRIVE", zone=6, b=10, r=5, w=0, ss=9, f=0, n=0):
+    return (y, place, phase, kind, type, length, line, shot, zone, b, r, w, ss, f, n)
 
 
 class Nothing:
@@ -21,7 +21,7 @@ def sides(monkeypatch, mine, field, hands=("RHB", "RHB"), who=((1,), (1,)), span
     """mine: {pids: rows}; field: {hand: rows}, both by COLS."""
     def faced(db, f, scope, pids, a, z, path=None, by=sp.COLS):
         rows = [q for q in mine[tuple(pids)] if a <= q[0] <= z and all(str(q[sp.COLS.index(k)]) == v for k, v in (path or {}).items())]
-        return rows if by == sp.COLS else [(*q[:5], *q[-4:]) for q in rows]
+        return rows if by == sp.COLS else [(*q[:5], *q[-6:]) for q in rows]
 
     def raw(self, sets, whole, hand):
         out = {}
@@ -29,9 +29,9 @@ def sides(monkeypatch, mine, field, hands=("RHB", "RHB"), who=((1,), (1,)), span
             cells = {}
             for q in field[hand]:
                 if whole or all(str(q[sp.COLS.index(k)]) == v for k, v in self.path.items()):
-                    at = cells.setdefault((*q[:5], *(q[sp.COLS.index(c)] for c in s)), [0, 0, 0, 0])
-                    for i in range(4):
-                        at[i] += q[-4 + i]
+                    at = cells.setdefault((*q[:5], *(q[sp.COLS.index(c)] for c in s)), [0] * 6)
+                    for i in range(6):
+                        at[i] += q[-6 + i]
             out[tuple(s)] = {k: tuple(v) for k, v in cells.items()}
         return out
     monkeypatch.setattr(sp, "faced", faced)
@@ -138,3 +138,18 @@ def test_the_asked_for_years_are_part_of_what_is_kept(monkeypatch):
     sp.get_page(None, "A", None, "TEST", "all", 2020, 2024)
     sp.get_page(None, "A", None, "TEST", "all", None, 2024)
     assert keys[0] != keys[1] and keys[0]["since"] == 2020
+
+
+def test_false_shots_are_set_against_the_same_shots(monkeypatch):
+    # He leaves half of what he gets, and nobody misses a leave. Against everyone's every ball he would look safer than he is.
+    mine = {(1,): [q for y in (2021, 2024) for q in (ball(y=y, shot="LEAVE", b=100, f=0, n=100), ball(y=y, b=100, f=20, n=100))]}
+    field = {"RHB": [q for y in (2021, 2024) for q in (ball(y=y, shot="LEAVE", b=100, f=0, n=100), ball(y=y, b=900, f=180, n=900))]}
+    nodes = sides(monkeypatch, mine, field).nodes([()], control=True)
+    assert nodes[""][0][8] == [10.0, 10.0]
+    assert nodes["phase=old"][1][8] == [10.0, 10.0]
+
+
+def test_false_shots_need_enough_balls(monkeypatch):
+    mine = {(1,): [ball(y=2021, b=20, f=5, n=20), ball(y=2024, b=40, f=8, n=40)]}
+    nodes = sides(monkeypatch, mine, {"RHB": [ball(y=y, b=1000, f=100, n=1000) for y in (2021, 2024)]}).nodes([()], control=True)
+    assert nodes[""][0][8] is None and nodes[""][1][8] == [20.0, 10.0]

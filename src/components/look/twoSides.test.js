@@ -51,6 +51,11 @@ describe('the page', () => {
   });
 });
 
+it('shows false shots behind a row where there are any', () => {
+  const page = pageOf(answer); const [then, now] = page.sides; const path = readPath('kind=pace'); const svg = (nodes) => inside(page, then, now, nodes, path, '').parts.find((p) => p.id === 'known').svg; expect(svg(page.nodes)).not.toContain('False shots');
+  const more = { ...page.nodes, 'kind=pace': [[...page.nodes['kind=pace'][0], [11.1, 17.2]], [...page.nodes['kind=pace'][1], null]] }; expect(svg(more)).toContain('False shots'); expect(svg(more)).toMatch(/11%<tspan[^>]*> v 17%/);
+});
+
 it('finds the year a batter changed only when it stands out', () => {
   const year = (avg) => ({ cells: [['pace', '', [1000, avg * 20, 20, 0, 0, 0, 0, avg * 60], [1000, 600, 20, 0, 0, 0, 0, 1800]]] }); const page = (list) => ({ format: 'TEST', years: Object.fromEntries(list.map((a, i) => [String(2014 + i), year(a)])) });
   expect(turn(page([80, 80, 80, 30, 30, 30])).year).toBe('2017'); expect(turn(page([40, 38, 42, 39, 41, 40]))).toBeNull();

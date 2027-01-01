@@ -2300,3 +2300,6 @@ The owner wanted to set a player against himself ("is Smith really in decline?")
   **Order of release:** migration, `--all`, server, site. Without the tables `/sides-page` fails.
 - Checked against the reviewed prototype: 5,892 figures in ten comparisons and three formats, none different in balls, runs or outs.
 - Not done: bowlers then and now; matchups that widen; ways out don't open.
+- **Same day, after the first look at Smith year by year (LIVE):** "Before starts in" did nothing for one batter (the year was dropped on the server); fixed. False shots are back, one line in the
+  table behind a row, Tests and ODIs only, against the field playing the same shots in the same year (`Sides.misses`; migration 054 adds `f` and `n` to `field_cells`, then `--all`). They carry the
+  finding averages miss: his results against pace fell around 2020, his control (13% to 20%, others 18% and 19%) only from 2024.
