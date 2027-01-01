@@ -341,6 +341,46 @@ def compare_page(
     return page
 
 
+def _batters(a: str = Query(..., min_length=2, max_length=80), b: Optional[str] = Query(default=None, min_length=2, max_length=80, description="Another batter; left out, a against himself"),
+             format: Literal["T20", "ODI", "TEST"] = Query(default="T20"), scope: str = Query(default="strong", max_length=60, description="'strong' sides, 'all', or a T20 competition")):
+    return a, b, format, scope if format == "T20" or scope == "all" else "strong"
+
+
+@router.get("/sides-page")
+def sides_page(response: Response, who=Depends(_batters), since: Optional[int] = Query(default=None, ge=2014, le=2100, description="First year, for two batters"),
+               split: Optional[int] = Query(default=None, ge=2015, le=2100, description="First year of 'now', for one"), db: Session = Depends(get_session)):
+    """One batter then and now, or two batters, each against the field of the same balls (services/sides_page.py)."""
+    from services.compare_page import default_since
+    from services.page_builds import PageBuilding
+    from services.sides_page import get_page
+
+    a, b, fmt, scope = who
+    try:
+        page = get_page(db, a, b, fmt, scope, since or default_since(fmt), split)
+    except PageBuilding:
+        raise HTTPException(status_code=503, detail="Working this comparison out; try again in a few seconds", headers=BUSY)
+    response.headers["Cache-Control"] = CACHE
+    return page
+
+
+@router.get("/sides-behind")
+def sides_behind(response: Response, who=Depends(_batters), path: str = Query(..., max_length=160, description="'kind=pace|length=GOOD_LENGTH'"), years: str = Query(..., pattern=r"^\d{4}-\d{4}(,\d{4}-\d{4})?$", description="'2014-2019,2020-2026': each side's years"),
+                 db: Session = Depends(get_session)):
+    """What is behind a row of that page: the balls within a set of filters, and each way of cutting them further."""
+    from services.sides_page import get_behind, parse_path
+
+    a, b, fmt, scope = who
+    spans = [[int(y) for y in q.split("-")] for q in years.split(",")]
+    try:
+        parse_path(path)
+        if any(not 2014 <= y <= 2100 for q in spans for y in q) or any(q[0] > q[1] for q in spans) or (not b and len(spans) != 2):
+            raise ValueError("years")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="No such balls")
+    response.headers["Cache-Control"] = CACHE
+    return get_behind(db, a, b, fmt, scope, spans * (2 if len(spans) == 1 else 1), path)
+
+
 @router.get("/matchup-options")
 def matchup_options(response: Response, side: Literal["bat", "bowl", "more"] = Query(...), ask=Depends(_ask), db: Session = Depends(get_session)):
     """What can be chosen for one side of a matchup, with the balls each choice leaves."""

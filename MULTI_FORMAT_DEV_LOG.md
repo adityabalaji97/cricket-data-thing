@@ -2280,3 +2280,23 @@ Four parts: the ask box, the day's picture, the next matches, the recent games. 
 - A player's share over 100% of one swing is no longer printed on scorecards ("+105%" reads as a mistake); the name stays.
 - **Gone:** LandingPage, the innings carousel, the lookup questions, the day's-post slot, the ratings card. `/recent-matches/big` and
   `/landing/featured-innings` stay up but the site no longer calls them.
+
+### 2027-01-01: Compare: a batter then and now, or two, and what is behind every row (Claude Code) (not live yet)
+The owner wanted to set a player against himself ("is Smith really in decline?"), then to tap any row for what is behind it, turn by turn. Prototype, two advisors' reviews, then this.
+- **`/compare` for batting** is now `look/TwoSides.jsx` over `GET /sides-page`: the same name twice is then and now (`split`, the first year of "now"; `from`), two names are two batters
+  (`since`). Five cards: year by year, overall, balls faced (type, length, line, shot, given more), scoring areas, how out. Two batters keep Impact, the same bowlers and how often they score
+  big from `GET /compare-page`, which still draws all of bowling. Linked from the player page's years card.
+- **Behind a row** (`look/Trail.jsx`, `GET /sides-behind`): "Pace › Good length › Drive", three cuts deep and one more for a bowler, a length and a line, with a switch for the part of the
+  innings. `row` and `part` in the address, so back undoes a step and a link opens there.
+- **One row for everything** (`look/rows.js`): how often (bar, the field's tick) and how well (dot, one signed figure: runs per 100 balls against the field). In Tests an out counts as 30 runs; in
+  T20s and ODIs outs are left out of the figure and said in words when luck can't explain them. The pale band is where luck alone would put an ordinary batter. Nothing with 6 balls is hidden.
+- **The field** is the year's 150 busiest batters who bat the same way round, without the player himself: results matched on year, country (Tests), part of the innings and pace or spin; shares
+  on year, country and type of bowler. A T20's competition is *not* matched on: trying it moved Ishan Kishan's 2026 against pace from +30 to +22.
+- **"Changed" / "clearly different"**: 2.8 times luck for rows the page has, 3.3 for what is only found by going further in, with 25 outs (Tests) or 400 balls on both sides. By the player's own spread;
+  the band uses the field's.
+- **Traps found on the way:** the feed redrew wide/outside off in 2018 (kept as one line); a push and a block weren't told apart before 2018 (one shot outside T20s); T20 false shots went from 12% to 27%
+  of balls as marking changed (not used); raw wagon zones are places on the ground (flip for left-handers).
+- **New tables** `field_cells`, `field_pool`, `field_outs` (migration 053, about 100 MB), filled by `scripts/build_field_cells.py` (`--all` once, then this year and last nightly).
+  **Order of release:** migration, `--all`, server, site. Without the tables `/sides-page` fails.
+- Checked against the reviewed prototype: 5,892 figures in ten comparisons and three formats, none different in balls, runs or outs.
+- Not done: bowlers then and now; matchups that widen; ways out don't open.

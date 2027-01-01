@@ -1,0 +1,114 @@
+import { INK, clamp, lines, num, svg, text, wheel } from './kit';
+import { TYPE } from './matchupCards';
+import { call } from './names';
+import { total } from './periods';
+import { clearly, cuts, rowsPic, worth } from './rows';
+
+/**
+ * Two sides as pictures: one player in two periods, or two players over the same years. Every row is the same thing twice: a tick for the field, a pale band for
+ * what luck alone would give on that many balls, and a dot for the player. Every row with 6 balls is shown, with its balls and outs; a thin one has a wide band.
+ * A side is [from, to], the years, and for a player .name. Colours are --s1 and --s2 (see .tn-two).
+ */
+const f1 = (v) => v.toFixed(1); export const cap = (s) => s[0].toUpperCase() + s.slice(1);
+export const span = (s) => s.name || (s[0] === s[1] ? s[0] : `${s[0]}–${s[1].slice(2)}`);
+export const of = (s) => `${s.name ? 'for' : 'in'} ${span(s)}`;
+export const show = (key, v) => (key === 'fs' || key === 'share' ? `${v.toFixed(0)}%` : key === 'ra' ? `${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : ''}${Math.abs(Math.round(v))}` : v.toFixed(0));
+export const SIDE = ['var(--s1)', 'var(--s2)'];
+export const LENGTHS = { FULL: 'Full', GOOD_LENGTH: 'Good length', SHORT_OF_A_GOOD_LENGTH: 'Back of a length', SHORT: 'Short', YORKER: 'Yorkers', FULL_TOSS: 'Full tosses' };
+export const SHOTS = { PULL_HOOK: 'Pull, hook', CUT: 'Cut', DRIVE: 'Drive', FLICK_GLANCE: 'Flick, glance', SWEEP: 'Sweep', REVERSE: 'Reverse sweep', RAMP_SCOOP: 'Ramp, scoop', SLOG: 'Slog', WORK_PUSH: 'Push, dab', DEFENCE: 'Defence', LEAVE: 'Leave' };
+export const shotsIn = (format) => (format === 'T20' ? SHOTS : { ...SHOTS, DEFENCE: 'Defence, push' }); // a push and a block weren't told apart before 2018
+export const LINES = { OFF: 'Outside off', STUMPS: 'At the stumps', LEG: 'Down leg' }; // wide or not isn't told apart: the feed redrew that edge in 2018
+export const AREAS = { 8: 'Third man', 7: 'Point', 6: 'Cover', 5: 'Long-off', 4: 'Long-on', 3: 'Midwicket', 2: 'Square leg', 1: 'Fine leg' };
+
+/** Two grounds next to each other, one a side (hand: each side's), from the site's own full-width ones: their small print is left off and written again at a size to read. */
+const PAIR = 212;
+const grounds = (two, spans, hand, under, size) => svg(`0 0 380 ${PAIR}`, two.map((one, i) => {
+  const c = i ? 286 : 94; const inner = one.replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/<text x="(0|380)" y="246"[^>]*>(Off|Leg)<\/text>/g, '').replace(/<path d="M2\.0 7\.0l8[^>]*\/>/g, '').replace(/<text x="17" y="16"[^>]*>[^<]*<\/text>/, '').replace(/font-size="(15|20)"/g, `font-size="${f1(14.5 / size)}"`);
+  const [l, r] = hand[i] === 'LHB' ? ['Leg', 'Off'] : ['Off', 'Leg'];
+  return `${text(c, 14, span(spans[i]), `text-anchor="middle" ${INK}`, 15)}<g transform="translate(${f1(c - 190 * size)} ${f1(108 - 143 * size)}) scale(${size})">${inner}</g>${text(c - 90, 206, l, '', 13.9)}${text(c + 90, 206, r, 'text-anchor="end"', 13.9)}${under ? text(c, 206, under[i], `text-anchor="middle" ${INK}`, 13.9) : ''}`;
+}).join(''), two.map((one, i) => `${span(spans[i])}: ${(/aria-label="([^"]*)"/.exec(one) || [])[1]}${under ? `, ${under[i]}` : ''}`).join('; '));
+/** Where the runs went in each period: [{area: runs}, {area: runs}]. tap(area): what tapping it opens, if anything. */
+export const areaPair = (runs, then, now, hand, tap) => { const pic = grounds(runs.map((t, i) => { let a = 0; return wheel(Array.from({ length: 8 }, (_, n) => ({ size: t[8 - n] || 0, tone: 0 })), 'where the runs came', { hand: hand[i] }).replace(/fill="var\(--mid\)"/g, `fill="${SIDE[i]}"`).replace(/<polygon /g, (m) => { a += 1; const go = tap && tap(9 - a); return go ? `<polygon data-tap="${go}" role="button" tabindex="${i ? 0 : -1}" aria-label="${AREAS[9 - a]}: open" ` : m; }); }), [then, now], hand, null, 0.5); return tap ? pic.replace('role="img"', 'role="group"') : pic; };
+/** Year by year over the field's. onYear: tapping a year starts "now" there. */
+const yearly = (page, then, now, of, unit, onYear) => {
+  const test = unit === 'av'; const Y = Object.keys(page.years).filter((y) => y >= then[0] && y <= now[1]);
+  const at = Y.map((y) => ({ y, ...of(y) })).filter((q) => Number.isFinite(q.v) && Number.isFinite(q.u)); if (at.length < 3) return null;
+  const solid = at.filter((q) => !q.thin); const use = solid.length ? solid : at; const hi = Math.max(...use.map((q) => q.v), ...at.map((q) => q.u)); const lo = test ? 0 : Math.min(...use.map((q) => q.v), ...at.map((q) => q.u)); const room = (hi - lo) * 0.14; const top = hi + room; const low = test ? 0 : lo - room;
+  const step = 344 / (at.length - 1); const X = (i) => 18 + i * step; const T = 22; const F = 172; const V = (v) => F - (clamp(v, low, top) - low) / (top - low) * (F - T); const from = at.findIndex((q) => q.y >= now[0]); const cut = from > 0 ? X(from) - step / 2 : 0; const every = at.length > 9 ? 2 : 1;
+  const line = (k) => at.map((q, i) => `${i ? 'L' : 'M'}${f1(X(i))} ${f1(V(q[k]))}`).join('');
+  return {
+    svg: svg('0 0 380 200', `${cut ? `<rect x="${f1(cut)}" y="6" width="${f1(380 - cut)}" height="${F - 2}" rx="6" fill="var(--s2)" opacity=".1"/>` : ''}<path d="${line('u')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="2 4"/><path d="${line('v')}" fill="none" stroke="var(--ring)" stroke-width="2"/>${at.map((q, i) => `<circle cx="${f1(X(i))}" cy="${f1(V(q.v))}" r="${q.thin ? 4 : 6}" fill="${q.thin ? 'var(--card)' : q.y >= now[0] ? SIDE[1] : SIDE[0]}" stroke="var(--s2)" stroke-width="1.5"/>${q.thin && at.length > 8 ? '' : text(f1(X(i)), f1(V(q.v) + (q.v < q.u - 2 ? 21 : -11)), show(unit, q.v), `text-anchor="middle" ${INK}`, 13.9)}${(at.length - 1 - i) % every ? '' : text(f1(X(i)), 194, `’${q.y.slice(2)}`, 'text-anchor="middle"', 13.9)}`).join('')}`,
+      at.map((q) => `${q.y}: ${show(unit, q.v)}, the field ${show(unit, q.u)}`).join('; ')),
+    hits: { from: 0.03, to: 1, across: at.map((_, i) => `${f1(i && i < at.length - 1 ? step : 18 + step / 2)}fr`).join(' '), items: at.map((q, i) => (i ? { label: `Split at ${q.y}`, onClick: () => onYear(q.y) } : { label: q.y })) },
+  };
+};
+
+/** Two players year by year: a line each, and the field's. hollow: a thin year. */
+const duo = (Y, then, now, of2, unit) => {
+  const ys = [...new Set(Object.keys(Y).map((y) => y.slice(1)))].sort(); const P = [then, now].map((s2) => ys.map((y) => { const k = s2[0][0] + y; const q = Y[k] && of2(k); return q && Number.isFinite(q.v) ? { ...q, y } : null; })); const all = P.flat().filter(Boolean); if (ys.length < 2 || !all.length) return null;
+  const hi = Math.max(...all.map((q) => Math.max(q.v, q.u))) * 1.1; const lo = unit === 'av' ? 0 : Math.min(...all.map((q) => Math.min(q.v, q.u))) * 0.95; const X = (i) => 18 + i * 344 / (ys.length - 1); const V2 = (v) => 172 - (v - lo) / (hi - lo) * 150;
+  return { svg: svg('0 0 380 200', `${P.map((l, k) => `<path d="${l.map((q, i) => q && `${f1(X(i))} ${f1(V2(q.v))}`).filter(Boolean).map((d, i) => `${i ? 'L' : 'M'}${d}`).join('')}" fill="none" stroke="${SIDE[k]}" stroke-width="2.5"/>`).join('')}${P.map((l, k) => l.map((q, i) => (q ? `<circle cx="${f1(X(i))}" cy="${f1(V2(q.v))}" r="5.5" fill="${q.thin ? 'var(--card)' : SIDE[k]}" stroke="${SIDE[k]}" stroke-width="2"/>${text(f1(X(i)), f1(V2(q.v) + (P[1 - k][i] && P[1 - k][i].v > q.v ? 20 : -11)), show(unit, q.v), `text-anchor="middle" ${INK}`, 13.9)}` : '')).join('')).join('')}${ys.map((y, i) => text(f1(X(i)), 194, `’${y.slice(2)}`, 'text-anchor="middle"', 13.9)).join('')}`, P.map((l, k) => `${span([then, now][k])}: ${l.filter(Boolean).map((q) => `${q.y} ${show(unit, q.v)}`).join(', ')}`).join('; ')) };
+};
+
+const ROLE = { open: 'opening', '3 or 4': 'at No. 3 or 4', '5 or lower': 'at No. 5 or lower' };
+/** What was different besides the batting: his place in the order, when it changed. */
+export const around = (page) => {
+  const P = (page.order || []).map((m) => { const all = Object.values(m).reduce((a, n) => a + n, 0); const [k, n] = Object.entries(m).sort((a, b) => b[1] - a[1])[0] || ['', 0]; return [k, n / (all || 1)]; });
+  return P.length === 2 && P[0][0] !== P[1][0] && P[0][1] >= 0.55 && P[1][1] >= 0.55 ? `Mostly ${ROLE[P[0][0]]} then, mostly ${ROLE[P[1][0]]} since` : '';
+};
+
+const eight = ([, b, r2, w, ss, er, ew, es]) => [[b, r2, w, 0, 0, 0, 0, ss], [b, er, ew, 0, 0, 0, 0, es]];
+/** GET /sides-page as the page draws it: each side a [first, last] year; two batters' years are told apart by an A or a B in front, and their sides have names. */
+export const pageOf = (d) => {
+  const two = d.names.length > 1 ? d.names : null; const last = (n) => n.split(' ').pop(); const brief = (n) => (call(n).length < 10 ? call(n) : last(n)); // a row has room for one word: what the other cards call him, where that is one
+  const short = two && (brief(two[0]) === brief(two[1]) ? two.map((n) => `${n[0]} ${last(n)}`) : two.map(brief)); const years = {};
+  d.years.forEach((list, i) => Object.entries(list).forEach(([y, rows]) => { years[`${two ? 'AB'[i] : ''}${y}`] = { cells: rows.map((q) => [q[0], '', ...eight(q)]) }; }));
+  const sides = d.sides.map(([a, b], i) => { if (!two) return [String(a), String(b)]; const Y = Object.keys(d.years[i]); return Object.assign([`${'AB'[i]}${Y[0]}`, `${'AB'[i]}${Y[Y.length - 1]}`], { name: short[i] }); });
+  return { name: two ? short.join(' or ') : d.names[0], two, format: d.format, hand: d.hands, years, sides, nodes: d.nodes, more: d.more, ways: d.ways, usualWays: d.usual_ways, caught: d.caught, order: d.order };
+};
+
+const PHASES = { TEST: { new: 'New ball', old: 'Old ball' }, ODI: { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death' }, T20: { powerplay: 'Powerplay', middle: 'Middle overs', death: 'Death' } };
+const KINDS = [['pace', 'v pace'], ['spin', 'v spin']];
+/** One side of a node (behind.js). */
+const fromNode = (v) => (v?.length > 2 ? { b: v[0], r: v[1], w: v[2], ss: v[3], er: v[4], ew: v[5], es: v[7], all: v[6] } : { b: 0, few: !!v?.[0], r: 0, w: 0, er: null, all: v?.[1] || 0 }); const NONE = [[0, 0], [0, 0]];
+
+/**
+ * The page for two sides, five cards. page: pageOf the server's answer.
+ * open: cards showing every row. onYear(y): start "now" at y. A card with {more: n} has n rows held back, by length and never by what they say.
+ */
+export const periodCards = (page, then, now, { open = {}, onYear } = {}) => {
+  const F = page.format; const test = F === 'TEST'; const Y = page.years; const two = !!now.name; const sides = [then, now]; const cards = []; const balls = (n) => `${num(n)} balls`; const played = total(Y, then).b + total(Y, now).b; const { nodes } = page;
+  const keys = [{ name: span(then), mark: two ? 'p1' : 'then' }, { name: span(now), mark: two ? 'p2' : 'past' }, { name: 'the field', mark: 'bar' }]; const luck = [...keys, { name: 'luck', mark: 'luck' }]; const add = (c) => cards.push({ sample: balls(played), keys: luck, ...c }); const word = test ? 'average' : 'strike rate'; const hint = 'tap a row to see what’s behind it';
+  const many = (id, title, views, rest) => { const v = views.filter(Boolean); if (v.length) add({ id, title, ...v[0], views: v.length > 1 ? v : undefined, start: 0, ...rest }); };
+  /** Both sides on a cut. */
+  const at = (key) => (nodes[key] || NONE).map(fromNode);
+
+  const by = (pick) => (y) => { const t = total(Y, [y, y], pick); return test ? { v: t.w ? t.r / t.w : NaN, u: t.er / t.ew, thin: t.w < 8 } : { v: 100 * t.r / t.b, u: 100 * t.er / t.b, thin: t.b < 150 }; };
+  const V = [['All', by()], ...KINDS.map(([k, n]) => [n, by((q) => q === k)])].map(([name, of2]) => { const d = two ? duo(Y, then, now, of2, test ? 'av' : 'sr') : yearly(page, then, now, of2, test ? 'av' : 'sr', onYear); return d && { name, ...d }; }).filter(Boolean);
+  if (V.length) add({ id: 'years', title: 'Year by year', ...V[0], views: V, start: 0, keys: two ? keys.slice(0, 2) : keys, note: `${word}${two ? '; hollow: a thin year' : '; tap a year to split there'}` });
+
+  // The whole of it, and its big parts, with the figure everyone knows beside the one the rest of the page uses.
+  const plain = (t) => (t.b < 6 ? null : test ? (t.w ? (t.r / t.w).toFixed(0) : `${t.r}*`) : (100 * t.r / t.b).toFixed(0)); const whole = (name, key) => { const t = at(key); return { name, tap: key, n: t.map((q) => q.b), plain: t.map(plain), raw: t, well: t.map((q) => worth(q, F)), apart: clearly(t[0], t[1], F, key) }; };
+  const unit = test ? 'Runs for every 100 balls better or worse than the field, each time out counting as 30 runs, about what a wicket is worth.' : 'Runs for every 100 balls better or worse than the field. Getting out isn’t counted in it, and is said in words when it happens more or less than luck explains.';
+  add({ id: 'overall', title: 'Overall', svg: rowsPic([{ rows: [whole('Every ball', ''), ...KINDS.map(([k]) => whole(`Against ${k}`, `kind=${k}`)), ...Object.entries(PHASES[F]).map(([k, n]) => whole(n, `phase=${k}`))].filter((q) => Math.max(...q.n) >= 6) }], then, now, { heads: [word, 'runs per 100 balls, v the field'] }), note: hint,
+    about: { what: `${unit} The field is the year’s 150 busiest batters who bat the same way round, on the same balls: the same year, kind of bowling, part of the innings${test ? ' and country' : ''}.`, method: `The pale band is where luck alone would put an ordinary batter on that many balls, 95 times in 100: wide when there are few. A dot outside it is worth a look, however few the balls. “${two ? 'Clearly different' : 'Changed'}” is a higher bar: the two sides are nearly three times as far apart as luck makes them, about once in 100 by chance or rarer, with at least ${test ? '25 outs' : '400 balls'} on both. ` } });
+
+  const fold = (groups, id) => { const most = groups.length > 1 ? 5 : 9; const more = open[id] ? 0 : groups.reduce((t, g) => t + Math.max(0, g.rows.length - most), 0); return { groups: open[id] || more < 2 ? groups : groups.map((g) => ({ ...g, rows: g.rows.slice(0, most) })), more: more < 2 ? 0 : more }; };
+  const view = (name, groups, heads, note) => { const g = groups.filter((q) => q.rows.length); if (!g.length) return null; const c = fold(g, 'faced'); return { name, svg: rowsPic(c.groups, then, now, { heads }), more: c.more, note }; }; const heads = ['how often', 'runs per 100 balls, v the field'];
+  const types = Object.keys(TYPE).filter((k) => k !== 'pace' && k !== 'spin').map((k) => ({ name: cap(TYPE[k]), key: `type=${k}`, tap: `type=${k}`, sides: at(`type=${k}`) }));
+  const split = (dim, words) => KINDS.map(([k, n]) => ({ title: n, rows: cuts(Object.keys(words).map((c) => { const key = [`kind=${k}`, `${dim}=${c}`].sort().join('|'); return { name: words[c], key, tap: `kind=${k}|${dim}=${c}`, sides: at(key) }; }), F) }));
+  const extra = (list) => list.map(([t, l, c, ...got]) => { const key = [`type=${t}`, `length=${l}`, `line=${c}`].sort().join('|'); const two2 = at(key); return { name: `${cap(TYPE[t])}, ${LENGTHS[l].toLowerCase()}, ${LINES[c].toLowerCase()}`, tap: `type=${t}|length=${l}|line=${c}`, n: got.map((q) => q[0]), share: got.map(([b, usual]) => (b >= 6 ? b / (usual || 1) : 0)), usual: [1, 1], raw: two2, well: two2.map((q) => worth(q, F)) }; });
+  const { more } = page; const note = hint;
+  many('faced', 'Balls faced', [view('Type', [{ rows: cuts(types, F, { ticks: false }) }], heads, note), view('Length', split('length', LENGTHS), heads, note), view('Line', split('line', LINES), heads, note), view('Shot', split('shot', shotsIn(F)), heads, note),
+    more && view('Given more', two ? [{ title: span(then), rows: extra(more[0]) }, { title: span(now), rows: extra(more[1]) }] : [{ rows: extra(more[1]) }], ['v others', heads[1]], `balls given more often than other batters get from the same type of bowler${two ? '' : ` in ${span(now)}`}`)],
+  { about: { what: `The bar is how often, out of all the balls of that kind; its tick is how often the field gets it or plays it, from the same types of bowler in the same year${test ? ' and country' : ''}. The dot is how well: ${unit.charAt(0).toLowerCase()}${unit.slice(1)}`, method: 'A figure needs 30 balls (100 in Tests); a thinner row still has its dot and a wide band. “Given more” shows what happens, not what a captain meant: getting more of a ball and doing badly on it has been no better a sign of trouble ahead than doing badly alone.' } });
+
+  // The ground: where the runs come, and where the catches go.
+  const where = { what: 'Nobody records where the fielders stood, so this shows where the ball went, not why. A captain who moves a fielder changes it as much as the batter does.' };
+  const areas = (k, name) => { const key = (z) => [k && `kind=${k}`, `zone=${z}`].filter(Boolean).join('|'); const T = sides.map((_, i2) => Object.fromEntries(Object.keys(AREAS).map((z) => [z, at(key(z))[i2].r]))); if (T.some((t) => Object.values(t).reduce((a, n) => a + n, 0) < 30)) return null; return { name, svg: areaPair(T, then, now, page.hand, key), note: 'share of runs; tap an area' }; };
+  many('areas', 'Scoring areas', [areas('', 'All'), ...KINDS.map(([k, n]) => areas(k, n))], { about: where, keys: undefined });
+  const catches = (k, name) => { const C = page.caught.map((list) => list.filter((q) => !k || q[0] === k).map(([, x, y]) => [x, y])); if (!C.every((c) => c.length)) return null; return { name, sample: `${C[0].length + C[1].length} catches`, svg: grounds(C.map((c) => lines([], c, 'where the catches were taken')), sides, page.hand, C.map((c) => `${c.length} caught`), 0.7), note: 'from above, batter facing down' }; };
+  const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0) || 1; const ways = ['Caught', 'Bowled', 'LBW', 'Run out', 'Stumped'].map((k) => ({ name: k, n: page.ways.map((o) => o[k] || 0), share: page.ways.map((o) => 100 * (o[k] || 0) / sum(o)), usual: page.usualWays.map((o) => 100 * (o[k] || 0) / sum(o)) })).filter((q) => q.n[0] + q.n[1]).sort((x, y) => y.n[0] + y.n[1] - x.n[0] - x.n[1]);
+  many('out', 'How out', [ways.length > 1 && { name: 'Ways', keys, svg: rowsPic([{ rows: ways }], then, now, { unit: 'outs' }), sample: `${num(ways.reduce((t, q) => t + q.n[0] + q.n[1], 0))} outs`, note: 'share of outs' }, catches('', 'Catches'), catches('pace', 'off pace'), catches('spin', 'off spin')], { about: where, keys: undefined });
+  return cards;
+};
