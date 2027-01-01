@@ -2281,7 +2281,7 @@ Four parts: the ask box, the day's picture, the next matches, the recent games. 
 - **Gone:** LandingPage, the innings carousel, the lookup questions, the day's-post slot, the ratings card. `/recent-matches/big` and
   `/landing/featured-innings` stay up but the site no longer calls them.
 
-### 2027-01-01: Compare: a batter then and now, or two, and what is behind every row (Claude Code) (not live yet)
+### 2027-01-01: Compare: a batter then and now, or two, and what is behind every row (Claude Code) (LIVE, #414)
 The owner wanted to set a player against himself ("is Smith really in decline?"), then to tap any row for what is behind it, turn by turn. Prototype, two advisors' reviews, then this.
 - **`/compare` for batting** is now `look/TwoSides.jsx` over `GET /sides-page`: the same name twice is then and now (`split`, the first year of "now"; `from`), two names are two batters
   (`since`). Five cards: year by year, overall, balls faced (type, length, line, shot, given more), scoring areas, how out. Two batters keep Impact, the same bowlers and how often they score
