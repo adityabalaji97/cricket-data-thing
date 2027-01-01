@@ -25,7 +25,7 @@ from services.query_dimensions import COUNTRY
 from services.shot_families import FAMILIES
 from services.tracking_guard import MIN_GROUP_BALLS
 
-VERSION = "s4"
+VERSION = "s5"
 FIRST = {"T20": 2015, "ODI": 2015, "TEST": 2014}   # line, length and shot are tagged from here
 POOL = 150
 ENOUGH, YEAR_ENOUGH = 300, 50                      # balls the field needs: in one place, and over a whole year
@@ -329,7 +329,7 @@ def build(db, a: str, b: Optional[str], fmt: str, scope: str, since: Optional[in
     ids = [_player_ids([n], db) or [-1] for n in names]
     shown = [names_of(db, i[:1]).get(i[0]) or n for i, n in zip(ids, names)]
     last = date.today().year
-    first = max(since or 0, FIRST[fmt])
+    first = max(since or 0, FIRST[fmt]) if b else FIRST[fmt]  # one batter's years are all found, and since is where "then" starts
     out: Dict[str, Any] = {"version": VERSION, "format": fmt, "scope": scope, "names": shown}
     who = [_q(db, fmt, f"SELECT dd.bat_hand, dd.year::int, COUNT(*) FROM delivery_details dd WHERE {w.sql} AND dd.p_bat = ANY(:me) GROUP BY 1, 2", **w.params, me=i) for i in ids for w in [where_of(fmt, scope, first, last)]]
     years = [sorted({y for _, y, _ in q}) for q in who]
@@ -344,7 +344,7 @@ def build(db, a: str, b: Optional[str], fmt: str, scope: str, since: Optional[in
         out["career"] = [years[0][0], years[0][-1]]
         if not cut:
             return {**out, "short": True}  # nothing before to set him against
-        spans = [(years[0][0], cut - 1), (cut, years[0][-1])]
+        spans = [(then_from(years[0], cut, since), cut - 1), (cut, years[0][-1])]
         sides = [(ids[0], *q) for q in spans]
     s = Sides(db, fmt, scope, sides, hands if b else hands * 2)
     nodes = s.nodes(PAGE_SETS)
@@ -376,6 +376,11 @@ def build(db, a: str, b: Optional[str], fmt: str, scope: str, since: Optional[in
         years_of = [career(s, 0, s.rows[0] + s.rows[1])]
         out["order"] = places(db, fmt, scope, ids[0], spans)
     return {**out, "hands": s.hands, "sides": [list(q) for q in spans], "years": years_of, "nodes": nodes, "more": more, "ways": ways, "usual_ways": usual, "caught": caught}
+
+
+def then_from(years: Sequence[int], cut: int, since: Optional[int]) -> int:
+    """The first year of "then": the one asked for, where he played between it and the cut, else his first."""
+    return next((y for y in years if since and since <= y < cut), years[0])
 
 
 def parse_path(path: str) -> List[Tuple[str, str]]:
@@ -415,7 +420,7 @@ def build_behind(db, a: str, b: Optional[str], fmt: str, scope: str, spans: Sequ
 def get_page(db, a: str, b: Optional[str] = None, fmt: str = "T20", scope: str = "strong", since: Optional[int] = None, split: Optional[int] = None) -> Dict[str, Any]:
     from services.page_builds import get_or_build
 
-    key = {"kind": "sides_page", "v": VERSION, "a": a.strip(), "b": (b or "").strip(), "fmt": fmt, "scope": "all" if fmt == "TEST" else scope, "since": since if b else None, "split": None if b else split}
+    key = {"kind": "sides_page", "v": VERSION, "a": a.strip(), "b": (b or "").strip(), "fmt": fmt, "scope": "all" if fmt == "TEST" else scope, "since": since, "split": None if b else split}
     return get_or_build(db, key, lambda s: build(s, key["a"], key["b"] or None, fmt, key["scope"], key["since"], key["split"]), patience=12)
 
 

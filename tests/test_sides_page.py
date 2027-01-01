@@ -122,3 +122,19 @@ def test_only_a_tests_country_is_matched_on_not_a_t20s_competition(monkeypatch):
     assert "'' AS place" in asked[0] and "competition, '') AS place" not in asked[0]
     assert "'' AS place" not in asked[1].replace("'') AS place", "")
     assert "competition" in sp.columns("T20")["place"]   # but it is kept with the field's counts
+
+
+def test_then_starts_where_it_is_asked_to():
+    years = [2014, 2015, 2019, 2021, 2024, 2026]
+    assert sp.then_from(years, 2024, 2020) == 2021   # he didn't play in 2020
+    assert sp.then_from(years, 2024, None) == 2014
+    assert sp.then_from(years, 2024, 2025) == 2014   # after the cut: no such "then"
+
+
+def test_the_asked_for_years_are_part_of_what_is_kept(monkeypatch):
+    from services import page_builds
+    keys = []
+    monkeypatch.setattr(page_builds, "get_or_build", lambda db, key, build, **_: keys.append(key))
+    sp.get_page(None, "A", None, "TEST", "all", 2020, 2024)
+    sp.get_page(None, "A", None, "TEST", "all", None, 2024)
+    assert keys[0] != keys[1] and keys[0]["since"] == 2020
