@@ -17,11 +17,12 @@ class Nothing:
         return list(self.pool)
 
 
-def sides(monkeypatch, mine, field, hands=("RHB", "RHB"), who=((1,), (1,)), spans=((2020, 2022), (2023, 2025)), pool=(), fmt="TEST"):
-    """mine: {pids: rows}; field: {hand: rows}, both by COLS."""
-    def faced(db, f, scope, pids, a, z, path=None, by=sp.COLS):
+def sides(monkeypatch, mine, field, hands=("RHB", "RHB"), who=((1,), (1,)), spans=((2020, 2022), (2023, 2025)), pool=(), fmt="TEST", on={}):
+    """mine: {pids: rows}; field: {hand: rows}, both by COLS; on: {id(row): day}, for those not bowled in the middle of their year."""
+    def faced(db, f, scope, pids, a, z, path=None, by=sp.COLS, cuts=()):
         rows = [q for q in mine[tuple(pids)] if a <= q[0] <= z and all(str(q[sp.COLS.index(k)]) == v for k, v in (path or {}).items())]
-        return rows if by == sp.COLS else [(*q[:5], *q[-6:]) for q in rows]
+        rows = [(on.get(id(q), f"{q[0]}-07-01"), q if by == sp.COLS else (*q[:5], *q[-6:])) for q in rows]
+        return [[q for d, q in rows if sum(d >= c for c in cuts) == i] for i in range(len(cuts) + 1)]
 
     def raw(self, sets, whole, hand):
         out = {}
@@ -135,8 +136,8 @@ def test_the_asked_for_years_are_part_of_what_is_kept(monkeypatch):
     from services import page_builds
     keys = []
     monkeypatch.setattr(page_builds, "get_or_build", lambda db, key, build, **_: keys.append(key))
-    sp.get_page(None, "A", None, "TEST", "all", 2020, 2024)
-    sp.get_page(None, "A", None, "TEST", "all", None, 2024)
+    sp.get_page(None, "A", None, "TEST", "all", 2020, "2024")
+    sp.get_page(None, "A", None, "TEST", "all", None, "2024")
     assert keys[0] != keys[1] and keys[0]["since"] == 2020
 
 
@@ -153,3 +154,61 @@ def test_false_shots_need_enough_balls(monkeypatch):
     mine = {(1,): [ball(y=2021, b=20, f=5, n=20), ball(y=2024, b=40, f=8, n=40)]}
     nodes = sides(monkeypatch, mine, {"RHB": [ball(y=y, b=1000, f=100, n=1000) for y in (2021, 2024)]}).nodes([()], control=True)
     assert nodes[""][0][8] is None and nodes[""][1][8] == [20.0, 10.0]
+
+
+# -- spells by the day ------------------------------------------------------------------------------------------------------
+
+def test_a_year_can_be_cut_by_a_day_and_keeps_its_field(monkeypatch):
+    early, late = ball(y=2025, b=100, r=50), ball(y=2025, b=100, r=90)
+    s = sides(monkeypatch, {(1,): [ball(y=2024, b=100, r=40), early, late]}, {"RHB": [ball(y=2024, b=1000, r=400), ball(y=2025, b=1000, r=600)]}, hands=("RHB",) * 3, who=((1,),) * 3,
+              spans=(("2024-03-01", "2025-05-22"), ("2025-05-23", "2025-09-30"), ("2025-10-01", "2025-12-20")), on={id(early): "2025-05-22", id(late): "2025-05-23"})
+    a, b, c = s.nodes([()])[""]
+    assert a[:2] == [200, 90] and a[4] == 100.0   # 40 of 2024's, 60 of 2025's
+    assert b[:2] == [100, 90] and b[4] == 60.0
+    assert c == [0, 0]
+
+
+def test_all_of_a_batters_year_leaves_his_own_field_whatever_the_spells(monkeypatch):
+    early, late = ball(y=2025, b=200, r=200), ball(y=2025, b=200, r=200)
+    s = sides(monkeypatch, {(1,): [early, late]}, {"RHB": [ball(y=2025, b=1000, r=700)]}, who=((1,),) * 2, pool=[(2025, 1)], spans=(("2025-01-10", "2025-05-22"), ("2025-05-23", "2025-12-20")), on={id(early): "2025-02-01"})
+    assert s.nodes([()])[""][0][4] == round(200 * 300 / 600, 1)
+
+
+def test_the_days_a_batters_balls_are_cut_at():
+    assert sp.cuts_of([(2014, 2019), (2020, 2026)]) == ["2020-01-01"]
+    assert sp.cuts_of([("2016-04-11", "2025-05-22"), ("2025-05-23", "2026-12-24")]) == ["2016-04-11", "2025-05-23", "2026-12-25"]
+
+
+def test_spells_are_years_until_a_day_is_asked_for():
+    played = ["2016-04-11", "2020-01-05", "2025-05-23", "2026-12-24"]
+    assert sp.spells(played, [2020], None) == [(2016, 2019), (2020, 2026)]
+    assert sp.spells(played, [2020, 2026], None) == [(2016, 2019), (2020, 2025), (2026, 2026)]
+    assert sp.spells(played, ["2025-05-23", "2026-04-29"], None) == [("2016-04-11", "2025-05-22"), ("2025-05-23", "2026-04-28"), ("2026-04-29", "2026-12-24")]
+    assert sp.spells(played, ["2025-05-23"], 2020)[0] == ("2020-01-05", "2025-05-22")
+    assert sp.spells(["2025-02-01", "2026-03-01"], [], None) is None
+
+
+@pytest.mark.parametrize("bad", ["2025-02-30", "2020,2021,2022", "1999", "soon"])
+def test_a_split_is_one_or_two_years_or_days(bad):
+    with pytest.raises(ValueError):
+        sp.days_of(bad)
+
+
+@pytest.mark.parametrize("bad", ["2019-2014,2020-2021", "2014,2015", "2014:2025-05-22,2026-2026", "2014-2015,2016-2017,2018-2019,2020-2021"])
+def test_each_sides_years_are_a_first_and_a_last(bad):
+    with pytest.raises(ValueError):
+        sp.spans_of(bad)
+
+
+def matches(*runs):
+    """A match a day of 30 balls for the runs given, where the field makes 39."""
+    import datetime
+    return [[(datetime.date(2020, 1, 1) + datetime.timedelta(days=i)).isoformat(), 30, r, 1, 39.0, 1.0] for i, r in enumerate(runs)]
+
+
+def test_breaks_are_found_where_they_are_and_not_where_there_are_none():
+    flat = [39 + 9 * (-1) ** i for i in range(90)]
+    assert sp.breaks(matches(*flat), "T20") == []
+    assert sp.breaks(matches(*flat[:45], *(r + 25 for r in flat[45:])), "T20") == ["2020-02-15"]
+    assert sp.breaks(matches(*flat[:40], *(r + 25 for r in flat[40:60]), *flat[60:]), "T20") == ["2020-02-10", "2020-03-01"]   # a rise lost again
+    assert sp.breaks(matches(*flat[:10]), "T20") == []

@@ -12,6 +12,7 @@ router = APIRouter(tags=["Pages"])
 
 CACHE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
 BUSY = {"Retry-After": "10"}
+DAY = r"^\d{4}(-\d{2}-\d{2})?$"
 
 
 @router.get("/auction/data")
@@ -347,16 +348,22 @@ def _batters(a: str = Query(..., min_length=2, max_length=80), b: Optional[str] 
 
 
 @router.get("/sides-page")
-def sides_page(response: Response, who=Depends(_batters), since: Optional[int] = Query(default=None, ge=2014, le=2100, description="First year: of both sides for two batters, of 'then' for one"),
-               split: Optional[int] = Query(default=None, ge=2015, le=2100, description="First year of 'now', for one"), db: Session = Depends(get_session)):
+def sides_page(response: Response, who=Depends(_batters), since: Optional[str] = Query(default=None, pattern=DAY, description="First year: of both sides for two batters; for one, the first year or day looked at"),
+               split: Optional[str] = Query(default=None, pattern=f"{DAY[:-1]}(,{DAY[1:-1]})?$", description="For one: the first year or day of his next spell, or of his next two: '2020', '2025-05-23,2026-04-29'"), db: Session = Depends(get_session)):
     """One batter then and now, or two batters, each against the field of the same balls (services/sides_page.py)."""
     from services.compare_page import default_since
     from services.page_builds import PageBuilding
-    from services.sides_page import get_page
+    from services.sides_page import days_of, get_page
 
     a, b, fmt, scope = who
     try:
-        page = get_page(db, a, b, fmt, scope, since or (default_since(fmt) if b else None), split)
+        start, _ = (days_of(since) or [None])[0], days_of(split)
+        if b and isinstance(start, str):
+            raise ValueError("two batters are set side by side over whole years")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="No such day")
+    try:
+        page = get_page(db, a, b, fmt, scope, start or (int(default_since(fmt)) if b else None), split)
     except PageBuilding:
         raise HTTPException(status_code=503, detail="Working this comparison out; try again in a few seconds", headers=BUSY)
     response.headers["Cache-Control"] = CACHE
@@ -364,16 +371,16 @@ def sides_page(response: Response, who=Depends(_batters), since: Optional[int] =
 
 
 @router.get("/sides-behind")
-def sides_behind(response: Response, who=Depends(_batters), path: str = Query(..., max_length=160, description="'kind=pace|length=GOOD_LENGTH'"), years: str = Query(..., pattern=r"^\d{4}-\d{4}(,\d{4}-\d{4})?$", description="'2014-2019,2020-2026': each side's years"),
+def sides_behind(response: Response, who=Depends(_batters), path: str = Query(..., max_length=160, description="'kind=pace|length=GOOD_LENGTH'"), years: str = Query(..., max_length=80, description="Each side's years, '2014-2019,2020-2026', or days, '2016-04-11:2025-05-22,2025-05-23:2026-12-25'"),
                  db: Session = Depends(get_session)):
     """What is behind a row of that page: the balls within a set of filters, and each way of cutting them further."""
-    from services.sides_page import get_behind, parse_path
+    from services.sides_page import get_behind, parse_path, spans_of
 
     a, b, fmt, scope = who
-    spans = [[int(y) for y in q.split("-")] for q in years.split(",")]
     try:
         parse_path(path)
-        if any(not 2014 <= y <= 2100 for q in spans for y in q) or any(q[0] > q[1] for q in spans) or (not b and len(spans) != 2):
+        spans = spans_of(years)
+        if len(spans) > 2 and b or len(spans) < 2 and not b:
             raise ValueError("years")
     except ValueError:
         raise HTTPException(status_code=422, detail="No such balls")
