@@ -38,7 +38,7 @@ const answer = { names: ['Steven Smith'], format: 'TEST', hands: ['RHB', 'RHB'],
 
 describe('the page', () => {
   it('draws five cards for one batter, and never a count under 6', () => {
-    const page = pageOf(answer); const cards = periodCards(page, page.sides[0], page.sides[1]); expect(cards.map((c) => c.id)).toEqual(['years', 'overall', 'faced', 'out']); // no scoring areas in this answer
+    const page = pageOf(answer); const cards = periodCards(page); expect(cards.map((c) => c.id)).toEqual(['years', 'overall', 'faced', 'out']); // no scoring areas in this answer
     const length = cards[2].views.find((v) => v.name === 'Length').svg; expect(length).toContain('200 and under 6 balls');
   });
   it('tells two batters apart by name', () => {
@@ -46,17 +46,29 @@ describe('the page', () => {
   });
   it('calls a man what the other cards do', () => { expect(pageOf({ ...answer, names: ['Ishan Kishan', 'Rohit Sharma'], years: [answer.years[0], answer.years[0]] }).name).toBe('Kishan or Rohit'); });
   it('goes behind a row, in a part of the innings too', () => {
-    const page = pageOf(answer); const [then, now] = page.sides; const path = readPath('kind=pace'); expect(writePath(path)).toBe('kind=pace'); expect(readPath('p_bat=1|kind=pace')).toEqual([['kind', 'pace']]);
-    expect(inside(page, then, now, page.nodes, path, '').left).toBe('1,500 balls in 2014–19, 1,000 in 2020–26'); expect(inside(page, then, now, page.nodes, path, 'old')).toBeNull(); expect(phasesOf('TEST', page.nodes, path).map((p) => p.balls.join('/'))).toEqual(['1,500/1,000', '700/500', '0/0']);
+    const page = pageOf(answer); const path = readPath('kind=pace'); expect(writePath(path)).toBe('kind=pace'); expect(readPath('p_bat=1|kind=pace')).toEqual([['kind', 'pace']]);
+    expect(inside(page, page.nodes, path, '').left).toBe('1,500 balls in 2014–19, 1,000 in 2020–26'); expect(inside(page, page.nodes, path, 'old')).toBeNull(); expect(phasesOf('TEST', page.nodes, path).map((p) => p.balls.join('/'))).toEqual(['1,500/1,000', '700/500', '0/0']);
   });
 });
 
 it('shows false shots behind a row where there are any', () => {
-  const page = pageOf(answer); const [then, now] = page.sides; const path = readPath('kind=pace'); const svg = (nodes) => inside(page, then, now, nodes, path, '').parts.find((p) => p.id === 'known').svg; expect(svg(page.nodes)).not.toContain('False shots');
+  const page = pageOf(answer); const path = readPath('kind=pace'); const svg = (nodes) => inside(page, nodes, path, '').parts.find((p) => p.id === 'known').svg; expect(svg(page.nodes)).not.toContain('False shots');
   const more = { ...page.nodes, 'kind=pace': [[...page.nodes['kind=pace'][0], [11.1, 17.2]], [...page.nodes['kind=pace'][1], null]] }; expect(svg(more)).toContain('False shots'); expect(svg(more)).toMatch(/11%<tspan[^>]*> v 17%/);
 });
 
 it('finds the year a batter changed only when it stands out', () => {
   const year = (avg) => ({ cells: [['pace', '', [1000, avg * 20, 20, 0, 0, 0, 0, avg * 60], [1000, 600, 20, 0, 0, 0, 0, 1800]]] }); const page = (list) => ({ format: 'TEST', years: Object.fromEntries(list.map((a, i) => [String(2014 + i), year(a)])) });
   expect(turn(page([80, 80, 80, 30, 30, 30])).year).toBe('2017'); expect(turn(page([40, 38, 42, 39, 41, 40]))).toBeNull();
+});
+
+describe('three spells, cut by the day', () => {
+  const n3 = (...v) => v.map(([b, r, w]) => node(b, r, w)); const form = Array.from({ length: 60 }, (_, i) => [`202${i < 20 ? 4 : i < 40 ? 5 : 6}-0${1 + (i % 9)}-1${i % 10}`, 20, i >= 20 && i < 40 ? 40 : 26, 1, 27, 1]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const page = pageOf({ ...answer, format: 'T20', names: ['Ishan Kishan'], hands: ['LHB', 'LHB', 'LHB'], days: ['2024-01-10', '2026-09-19'], sides: [['2024-01-10', '2025-05-22'], ['2025-05-23', '2026-04-28'], ['2026-04-29', '2026-09-19']], form, breaks: ['2025-05-23', '2026-04-29'], order: [{}, {}, {}], ways: [{ Caught: 9 }, { Caught: 5 }, { Caught: 7 }], usual_ways: [{ Caught: 8 }, { Caught: 5 }, { Caught: 7 }], caught: [[], [], []], more: [[], [], []],
+    nodes: { '': [[8000, 10400, 300, 31200, 10400, 300, 8000, 31200], [2000, 4000, 60, 12000, 2800, 80, 2000, 8400], [2400, 3720, 90, 11160, 3400, 100, 2400, 10200]], 'kind=pace': n3([1200, 1600, 50], [300, 600, 12], [300, 480, 14]), 'kind=pace|length=FULL': [node(200, 300, 9), [1, 30], node(40, 60, 2)] } });
+  it('names them so a row has room', () => { expect(page.sides.map((s) => s.label)).toEqual(['to May ’25', 'to Apr ’26', 'since']); expect(page.sides.map((s) => s.full)).toEqual(['2024–May ’25', 'May ’25–Apr ’26', 'since Apr ’26']); });
+  it('draws all three in every row, and starts with the matches', () => {
+    const cards = periodCards(page); expect(cards[0].views[0].name).toBe('By match'); expect(cards[0].views.every((v) => 'tap' in v && 'hits' in v && !(v.tap && v.hits))).toBe(true); /* else a switch of view keeps the last one's */ const svg = cards.find((c) => c.id === 'overall').svg; expect(svg).toContain('8,000, 2,000 and 2,400 balls'); expect(svg.match(/>since</g).length).toBe(2); expect(svg).toContain('changed twice');
+    expect(cards.find((c) => c.id === 'faced').svg).toContain('200, under 6 and 40 balls');
+  });
+  it('goes behind a row with the same days', () => { expect(yearsOf(page)).toBe('2024-01-10:2025-05-22,2025-05-23:2026-04-28,2026-04-29:2026-09-19'); expect(inside(page, page.nodes, readPath('kind=pace'), '').left).toBe('1,200 balls to May ’25, 300 to Apr ’26, 300 since'); });
 });

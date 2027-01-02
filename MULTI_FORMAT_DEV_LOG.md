@@ -2303,3 +2303,14 @@ The owner wanted to set a player against himself ("is Smith really in decline?")
 - **Same day, after the first look at Smith year by year (LIVE):** "Before starts in" did nothing for one batter (the year was dropped on the server); fixed. False shots are back, one line in the
   table behind a row, Tests and ODIs only, against the field playing the same shots in the same year (`Sides.misses`; migration 054 adds `f` and `n` to `field_cells`, then `--all`). They carry the
   finding averages miss: his results against pace fell around 2020, his control (13% to 20%, others 18% and 19%) only from 2024.
+
+### 2027-01-02: Compare: periods that start on any day, two or three of them, and where a batter changed (Claude Code) (LIVE)
+Ishan Kishan's T20 career has three spells that calendar years blur (to May 2025, to April 2026, since), so a then-and-now link couldn't show them.
+- **Address:** `split` is now one or two years or days (`2020`, `2020,2024`, `2025-05-23,2026-04-29`), `from` a year or a day. Every old link means what it did. `/sides-behind` takes days as `years=from:to,…`.
+- **Server** (`services/sides_page.py`, s7): a batter's balls are counted apart by day (`cuts_of`, `faced`); the field stays by year, so `field_cells` is unchanged and there is no migration. `Sides` takes any number of sides.
+- **`breaks`:** the best one cut of his matches (runs against the field's; an out is 30 runs in Tests), then one more in either half, or the best two at once where no single cut stands out; kept only if shuffled
+  matches cut as cleanly under 1 time in 100, with 12 matches either side. Offered as "Where it changed". Of the 40 busiest batters, 11 have one in T20s and 4 in Tests. The day is a best guess: Ishan's first is May 2025
+  over every T20 and January 2026 against strong sides only.
+- **Page:** `By match` (each period's own figure as a step over a rolling line), a picker with years or a date, three colours, a third ground under the two. Ball counts go under the words when there is no room beside them
+  (they used to be dropped).
+- **Checked:** old code against new on the same data, 34,455 figures in seven comparisons, none different. Tests: 13 new on the server, 3 on the site; the 5 that fail fail without this too.
